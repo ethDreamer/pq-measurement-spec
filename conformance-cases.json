@@ -1,0 +1,183 @@
+{
+  "schema_version": "pq.measurement/0.1-draft3",
+  "positive": [
+    {
+      "name": "publication_and_receipt",
+      "message_id": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected_dissemination_ns": "300000000",
+      "expected_receive_to_usable_ns": "45000000",
+      "expected_validation_queue_ns": "15000000",
+      "expected_validation_execution_ns": "20000000"
+    },
+    {
+      "name": "rejected_aggregate",
+      "message_id": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "expected_validation": "rejected",
+      "expected_usable": false
+    },
+    {
+      "name": "committee_proof",
+      "operation": {
+        "process_id": "11111111-1111-4111-8111-111111111111",
+        "id": "committee-proof"
+      },
+      "expected_queue_ns": "50000000",
+      "expected_backend_ns": "500000000",
+      "expected_output_processing_ns": "50000000"
+    },
+    {
+      "name": "merge_improvement",
+      "operation": {
+        "process_id": "11111111-1111-4111-8111-111111111111",
+        "id": "merge-2"
+      },
+      "expected_queue_ns": "50000000",
+      "expected_backend_ns": "2000000000",
+      "expected_added_claims": 64,
+      "expected_input_sum": 384,
+      "expected_unique_input": 320
+    }
+  ],
+  "additional_cases": [
+    {
+      "name": "duplicate_export",
+      "action": "Replay an identical (process_id,event_seq) record.",
+      "expected": "Exactly one logical record; differing payload under the same key is a conflict."
+    },
+    {
+      "name": "different_context",
+      "action": "Change client version or context ID on a receiver without changing its chain/topic/gossip ID.",
+      "expected": "Message join still succeeds."
+    },
+    {
+      "name": "unfinished_operation",
+      "action": "Remove the completed summary for an admitted operation.",
+      "expected": "Operation remains unfinished/unknown, never successful or zero-duration."
+    },
+    {
+      "name": "restart",
+      "action": "Reuse a local operation ID under a new process UUID.",
+      "expected": "Distinct operation; monotonic clocks cannot be subtracted across processes."
+    },
+    {
+      "name": "batch",
+      "action": "Two accepted messages reference one batch with 20000000 ns execution.",
+      "expected": "One batch execution of 20000000 ns; not 40000000 ns CPU cost."
+    },
+    {
+      "name": "deferred",
+      "action": "Emit deferred result, then a second attempt for the same message referencing the original receipt.",
+      "expected": "One message receipt, two processing attempts; no second message-arrival sample."
+    },
+    {
+      "name": "external_rpc",
+      "action": "Set timing_scope=rpc, with RPC times and not_exposed backend timestamps.",
+      "expected": "RPC duration remains separate; no fabricated backend duration."
+    },
+    {
+      "name": "late_published",
+      "action": "Publication occurs after the duty broadcast deadline.",
+      "expected": "outcome=published and late=true; retain both actual time and missed cutoff."
+    },
+    {
+      "name": "clock_uncertainty",
+      "action": "Receiver UTC is earlier than publication or clock precision is unknown.",
+      "expected": "Flag interval; never clamp or silently report precise latency."
+    },
+    {
+      "name": "metric_units",
+      "action": "Report traffic with decompressed bytes or without duplicate copies.",
+      "expected": "Mapping declares incompatible accounting; do not combine as compressed all-copy traffic."
+    },
+    {
+      "name": "hybrid_merge",
+      "action": "Supply proofs and raw signatures; also test zero proofs with nonzero raw signatures.",
+      "expected": "Both valid; count messages and claims across both sources. Zero proofs plus zero raw signatures is invalid."
+    },
+    {
+      "name": "multi_call_plan",
+      "action": "Link two backend operations to one plan with call ordinals 1 and 2.",
+      "expected": "Two backend samples; intermediate readiness is not proposal readiness. plan_ready is recorded only after final prepared result installation."
+    },
+    {
+      "name": "async_caller",
+      "action": "Capture caller submission/resolution and native worker entry/call return.",
+      "expected": "Caller elapsed includes async queueing. Native API elapsed can include internal lock waiting; neither is CPU time."
+    },
+    {
+      "name": "decode_failure",
+      "action": "Receive a malformed object with known topic/ID and terminate at decode.",
+      "expected": "Receipt retained; queued/started/finished/usable are not_reached, terminal_stage=decode, reason=decode_error."
+    },
+    {
+      "name": "queue_drop",
+      "action": "Reject validation enqueue because the queue is full.",
+      "expected": "validation_outcome=dropped, terminal_stage=queue, reason=queue_full; execution and usability not_reached."
+    },
+    {
+      "name": "deferred_insertion_failure",
+      "action": "Validation accepts but the later pool insertion callback fails.",
+      "expected": "Keep validation accepted, pool_outcome=error, terminal_stage=pool, reason=pool_error; usable not_reached. Finish the same attempt summary after callback."
+    },
+    {
+      "name": "publication_without_id",
+      "action": "Library publish fails before computing its gossip ID.",
+      "expected": "message contains topic and missing=not_created; outcome=failed. No fabricated ID or latency join."
+    },
+    {
+      "name": "duplicate_publication",
+      "action": "Library suppresses a duplicate publication.",
+      "expected": "Keep duplicate_suppressed reason and recipient count if exposed; do not count as evidence of transmission."
+    },
+    {
+      "name": "retained_not_input",
+      "action": "Replace an older retained proposal result without feeding it to the prover.",
+      "expected": "Use previous_retained_result, omit baseline; do not infer recursive input from retained-result comparison."
+    },
+    {
+      "name": "native_failure",
+      "action": "An async native call throws after entering its worker.",
+      "expected": "Retain caller and native failure times when exposed; missing timing is explicit, not zero."
+    },
+    {
+      "name": "reusable_preparation",
+      "action": "Prepare a cached vote-slot proof before an owning proposal duty is chosen; later two duties select it.",
+      "expected": "purpose=reusable_preparation; no fabricated duty or proposal_slot. One measured operation, two later duty references."
+    },
+    {
+      "name": "proposer_committee_proof",
+      "action": "A proposer proves raw committee signatures while preparing its block.",
+      "expected": "kind=committee, purpose=proposal_preparation, vote_slot identifies signed votes, proposal_slot and duty identify real proposal; no invented aggregator duty."
+    },
+    {
+      "name": "deferred_but_usable",
+      "action": "A deferred gossip verdict still places the object in the production proposal pool for later eligible packing.",
+      "expected": "validation_outcome=deferred and pool_outcome=inserted with a real usable timestamp; a dependency holding queue does not qualify."
+    },
+    {
+      "name": "submission_snapshot",
+      "action": "Submit while one other job runs and two other jobs wait. Start the new job later.",
+      "expected": "Submission counts are active=1, queued=2, excluding the new job; completion repeats the original snapshot unchanged. Do not substitute execution-start counts."
+    },
+    {
+      "name": "traffic_bucket_boundaries",
+      "action": "Use a one-second window beginning at monotonic 8000000000; account a message at 8200000000.",
+      "expected": "Message belongs to bucket index 2 ([8200000000,8300000000)); exact right boundary belongs to the next bucket."
+    },
+    {
+      "name": "traffic_recipient_copies",
+      "action": "Enqueue a 180000-byte aggregate for four peers.",
+      "expected": "TX bucket gains 720000 payload bytes and 4 copies; not a claim of wire delivery or NIC bytes."
+    },
+    {
+      "name": "traffic_missing",
+      "action": "Start observation midway through a bucket or lose a window; alternatively lack a pre-dedup receive hook.",
+      "expected": "Partial bucket is not_observed, absent window remains unknown, unsupported RX is not_exposed; none becomes zero."
+    },
+    {
+      "name": "traffic_zero",
+      "action": "Observe a complete bucket with no aggregate traffic.",
+      "expected": "Explicit zero counts, distinct from missing observation."
+    }
+  ]
+}

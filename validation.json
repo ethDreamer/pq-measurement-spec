@@ -1,0 +1,13 @@
+{
+  "schema_valid": true,
+  "example_records_validated": 18,
+  "additional_valid_shapes": 23,
+  "invalid_shapes_rejected": 22,
+  "expected_timing_and_claim_calculations": "passed",
+  "context_and_admission_links": "passed",
+  "note": "Local structural/arithmetic validation only. Live client hooks, real gossip-ID fixture and integration cases still require team validation.",
+  "schema_version": "pq.measurement/0.1-draft3",
+  "traffic_bucket_arithmetic_and_missing_coverage": "passed",
+  "submission_snapshot_preservation": "passed",
+  "saved_conformance_shapes": "passed"
+}
