@@ -178,6 +178,36 @@
       "name": "traffic_zero",
       "action": "Observe a complete bucket with no aggregate traffic.",
       "expected": "Explicit zero counts, distinct from missing observation."
+    },
+    {
+      "name": "decoded_invalid_copy",
+      "action": "Deliver duplicate, graylisted and invalid-envelope publish entries, each with identifiable topic and complete payload; include one empty payload.",
+      "expected": "Every delivered entry counts once, including zero bytes for the empty copy; dedup/application rejection does not remove RX counts."
+    },
+    {
+      "name": "undecodable_frame",
+      "action": "Reject an incomplete/oversized whole frame before topic/payload decoding.",
+      "expected": "No fabricated aggregate payload count; the frame is outside decoder-delivered scope and may appear in transport metrics."
+    },
+    {
+      "name": "post_enqueue_loss",
+      "action": "Accept a peer queue insertion then expire/remove the message or disconnect the peer; also attempt a separate insertion into a full queue.",
+      "expected": "Accepted handoff remains counted; failed enqueue adds no TX copy."
+    },
+    {
+      "name": "late_window_timer",
+      "action": "Wake the window driver late after several nominal boundaries while payload callbacks carry monotonic times.",
+      "expected": "Each callback goes in its proper half-open bucket; boundary UTC uses the fixed paired anchor, not the wakeup clock. Evicted/unobserved intervals are not zero-filled."
+    },
+    {
+      "name": "traffic_clock_step",
+      "action": "Step wall time after the initial traffic clock anchor.",
+      "expected": "Monotonic bucket assignments and encoded anchor offset remain unchanged; clock metadata flags cross-node uncertainty. No silent re-anchoring or claim of actual boundary clock reads."
+    },
+    {
+      "name": "traffic_observation_loss",
+      "action": "Lose a payload observation to contention or overflow.",
+      "expected": "Affected direction/bucket becomes not_observed; surviving partial counters are not presented as complete."
     }
   ]
 }
