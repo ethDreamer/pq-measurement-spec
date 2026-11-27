@@ -1,10 +1,10 @@
 # PQ Gasper measurement event contract
 
-**Implementation draft 3 · 27 November 2026**
+**Version 0.1 · 27 November 2026**
 
 This contract defines comparable measurements of aggregate dissemination, verification, committee proving, merging, and duty outcomes. It covers actual network activity and duties. Collection must not change subscriptions or schedule additional proving work.
 
-The accompanying [schema.json](schema.json) defines exact field names, types, required fields, and permitted enum values. [examples.json](examples.json) contains complete illustrative records. [conformance-cases.json](conformance-cases.json) defines expected calculations and additional interoperability cases. [conformance-shapes.json](conformance-shapes.json) provides independent valid/invalid structural test records. This draft is a proposed contract for client-team review, not an already deployed standard.
+The accompanying [schema.json](schema.json) defines exact field names, types, required fields, and permitted enum values. [examples.json](examples.json) contains complete illustrative records. [conformance-cases.json](conformance-cases.json) defines expected calculations and additional interoperability cases. [conformance-shapes.json](conformance-shapes.json) provides independent valid/invalid structural test records. This contract defines implementation requirements; publication does not establish deployment or cross-client conformance.
 
 For a plain-language overview, see [measurement requirements](requirements.md). Collector/Xatu implementers should also read the [ingestion guide](INGESTION.md). Implementers should use this contract and schema together; structural schema validation does not replace the lifecycle and timing rules below.
 
@@ -14,7 +14,7 @@ Every record has these required fields:
 
 | Field | Type and meaning |
 | --- | --- |
-| `schema_version` | Literal `pq.measurement/0.1-draft3`. |
+| `schema_version` | Literal `pq.measurement/0.1`. |
 | `event_name` | One of the ten event names below. |
 | `node_id` | Stable, operator-assigned logical BN identity, shared with its associated VC/prover. |
 | `process_id` | UUID generated on each emitting process start. |
@@ -233,6 +233,6 @@ Expected calculations in `conformance-cases.json` include:
 
 Structural validation is necessary but insufficient. Clients/routers also implement the lifecycle, reference and arithmetic rules above. Check duplicate export, restart, incomplete operation, batched/deferred validation, native/caller/RPC timing, hybrid and zero-child proposal work, multi-call plans, malformed receipt, queue drops, deferred insertion failure, pre-ID publication failure, late publication, incompatible metric units and clock uncertainty. Do not require timestamp delivery order or subtract clocks from different processes.
 
-Before freezing this draft, teams must compare their named code hooks and test a real signed aggregate across two clients: the same bytes/topic must produce the same existing gossip ID, and publication/receipt must join. Supply a shared captured message fixture with the expected ID for the chosen network version; illustrative IDs here do not test the gossip algorithm. Verify instrumentation overhead with matched collection-off/on runs, including an unavailable collector.
+Before declaring cross-client conformance, teams must compare their named code hooks and test a real signed aggregate across two clients: the same bytes/topic must produce the same existing gossip ID, and publication/receipt must join. Supply a shared captured message fixture with the expected ID for the chosen network version; illustrative IDs here do not test the gossip algorithm. Verify instrumentation overhead with matched collection-off/on runs, including an unavailable collector.
 
-Draft 3 incorporates completed source-hook feasibility reviews of Lighthouse, Lodestar, Prysm and Teku, plus submission snapshots and short traffic buckets. Implemented hooks still need conformance testing; no live cross-client/exporter compatibility test has been completed.
+Version 0.1 incorporates completed source-hook feasibility reviews of Lighthouse, Lodestar, Prysm and Teku, plus submission snapshots and short traffic buckets. Implemented hooks still need conformance testing; no live cross-client/exporter compatibility test has been completed.

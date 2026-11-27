@@ -1,6 +1,6 @@
 # PQ measurement ingestion guide
 
-Target contract: `pq.measurement/0.1-draft3`.
+Target contract: `pq.measurement/0.1`.
 
 This guide is for the collector/router and Xatu implementation. The [client contract](README.md), [schema](schema.json), and [examples](examples.json) define the canonical records. No receiver address or deployed ingestion support is assumed here.
 

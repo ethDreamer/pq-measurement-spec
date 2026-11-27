@@ -1,6 +1,6 @@
 # PQ Gasper measurement requirements
 
-**Draft · 27 November 2026**
+**Version 0.1 · 27 November 2026**
 
 ## Purpose
 
