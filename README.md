@@ -6,7 +6,7 @@ This contract defines comparable measurements of aggregate dissemination, verifi
 
 The accompanying [schema.json](schema.json) defines exact field names, types, required fields, and permitted enum values. [examples.json](examples.json) contains complete illustrative records. [conformance-cases.json](conformance-cases.json) defines expected calculations and additional interoperability cases. [conformance-shapes.json](conformance-shapes.json) provides independent valid/invalid structural test records. This draft is a proposed contract for client-team review, not an already deployed standard.
 
-For a plain-language overview, see [measurement requirements](requirements.md). Implementers should use this contract and schema together; structural schema validation does not replace the lifecycle and timing rules below.
+For a plain-language overview, see [measurement requirements](requirements.md). Collector/Xatu implementers should also read the [ingestion guide](INGESTION.md). Implementers should use this contract and schema together; structural schema validation does not replace the lifecycle and timing rules below.
 
 ## 1. Encoding and identity
 
