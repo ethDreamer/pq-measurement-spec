@@ -1,5 +1,5 @@
 {
-  "schema_version": "pq.measurement/0.1",
+  "schema_version": "eth.telemetry/0.2",
   "positive": [
     {
       "name": "publication_and_receipt",
@@ -208,6 +208,41 @@
       "name": "traffic_observation_loss",
       "action": "Lose a payload observation to contention or overflow.",
       "expected": "Affected direction/bucket becomes not_observed; surviving partial counters are not presented as complete."
+    },
+    {
+      "name": "individual_validation_has_no_batch",
+      "action": "Run a client path with individually timed aggregate validation and validation_batching=individual.",
+      "expected": "Per-attempt summaries, no fabricated validation_batch events or batch references."
+    },
+    {
+      "name": "shared_batch_applicability",
+      "action": "Run an actual inseparable batch API, including a real invocation with one member.",
+      "expected": "One batch record with correct unique membership; per-member outcomes reference it and use not_applicable for inseparable timing. Batch elapsed is counted once."
+    },
+    {
+      "name": "events_without_traces",
+      "action": "Enable --telemetry-events=pq with standard OTLP logs environment variables while tracing and ordinary log export remain disabled.",
+      "expected": "Only the selected measurement event family is exported; trace sampling and log levels do not suppress it."
+    },
+    {
+      "name": "transport_configuration_does_not_enable_hooks",
+      "action": "Set OTEL_EXPORTER_OTLP_LOGS_ENDPOINT without --telemetry-events.",
+      "expected": "No event hooks or measurement export are implicitly enabled."
+    },
+    {
+      "name": "old_wire_version",
+      "action": "Present a pq.measurement/0.1 record with structured Body to the 0.2 intake.",
+      "expected": "No silent relabeling; explicit unsupported-version handling or separately configured old-format intake."
+    },
+    {
+      "name": "bounded_export_and_shutdown",
+      "action": "Stall the collector, exhaust the event queue, then shut down normally.",
+      "expected": "Duties do not wait for export; loss/unconfirmed delivery remains visible, producer cleanup precedes bounded drain, shutdown ends by its deadline."
+    },
+    {
+      "name": "nested_attribute_roundtrip",
+      "action": "Round-trip timing, missing-value and workload objects and traffic bucket arrays as log attributes through the collector/router.",
+      "expected": "Types, nested keys, decimal-string nanoseconds and ordered arrays preserved; optional display Body does not affect identity."
     }
   ]
 }

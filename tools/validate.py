@@ -1,0 +1,139 @@
+"""Validate examples, saved negative cases, representative lifecycle arithmetic and OTLP mapping."""
+import argparse
+import copy
+import json
+from pathlib import Path
+import subprocess
+import sys
+from jsonschema import Draft202012Validator, FormatChecker
+from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
+from otlp import VERSION, encode, decode, any_value
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def read(name):
+    return json.loads((ROOT / name).read_text())
+
+
+def validate():
+    schema = read("schema.json")
+    envelope = read("envelope.schema.json")
+    for item in (schema, envelope):
+        Draft202012Validator.check_schema(item)
+    validator = Draft202012Validator(schema, format_checker=FormatChecker())
+    envelope_validator = Draft202012Validator(envelope, format_checker=FormatChecker())
+    for key, definition in envelope["properties"].items():
+        if key != "event_name":
+            assert schema["properties"][key] == definition, f"Envelope drift: {key}"
+    assert schema["required"] == envelope["required"]
+    assert schema["properties"].keys() == envelope["properties"].keys()
+    examples = read("examples.json")
+    shapes = read("conformance-shapes.json")
+    records = examples + [case["record"] for case in shapes["valid"]]
+    for index, record in enumerate(records):
+        validator.validate(record)
+        envelope_validator.validate(record)
+        # Encode, serialize to actual protobuf wire, parse, decode. Display text
+        # is deliberately not part of normalized identity or the event payload.
+        for body in (None, "Illustrative measurement"):
+            request = encode([record], display_body=body)
+            parsed = ExportLogsServiceRequest.FromString(request.SerializeToString())
+            assert decode(parsed) == [record], index
+    for case in shapes["invalid"]:
+        assert not validator.is_valid(case["record"]), case["name"]
+    assert shapes["schema_version"] == read("conformance-cases.json")["schema_version"] == VERSION
+    # New wire/identity invariants are negative tests, not inferred from valid examples.
+    for key, value in [("schema_version", "pq.measurement/0.1"), ("service_name", ""),
+                       ("process_id", "1234"), ("event_seq", 9007199254740992),
+                       ("timestamp_unix_ns", 1800000000000000000)]:
+        bad = copy.deepcopy(examples[0]); bad[key] = value
+        assert not validator.is_valid(bad), key
+    future = copy.deepcopy(examples[0])
+    future.update(event_name="eth.cl.block.received", data={})
+    assert envelope_validator.is_valid(future)
+    assert not validator.is_valid(future), "Unknown family must not pass PQ validation"
+    invalid_wire = []
+    req = encode([examples[0]])
+    log = req.resource_logs[0].scope_logs[0].log_records[0]
+    log.body.CopyFrom(any_value({"old": "structured body"})); invalid_wire.append(req)
+    req = encode([examples[0]])
+    log = req.resource_logs[0].scope_logs[0].log_records[0]
+    log.attributes.add().CopyFrom(log.attributes[0]); invalid_wire.append(req)
+    req = encode([examples[0]])
+    log = req.resource_logs[0].scope_logs[0].log_records[0]
+    log.attributes[0].value.string_value = "pq.measurement/0.1"; invalid_wire.append(req)
+    req = encode([examples[0]])
+    req.resource_logs[0].scope_logs[0].log_records[0].event_name = ""; invalid_wire.append(req)
+    for request in invalid_wire:
+        try:
+            decode(request)
+        except (ValueError, KeyError):
+            pass
+        else:
+            raise AssertionError("Invalid wire record accepted")
+    # A structured attribute cannot be JSON-stringified to bypass nested validation.
+    record = next(e for e in examples if e["event_name"] == "pq.aggregate_received")
+    request = encode([record]); log = request.resource_logs[0].scope_logs[0].log_records[0]
+    message = next(a for a in log.attributes if a.key == "pq.message")
+    message.value.CopyFrom(any_value(json.dumps(record["data"]["message"])))
+    assert not validator.is_valid(decode(request)[0])
+    # Duplicate nested-map keys must also be rejected.
+    request = encode([record]); log = request.resource_logs[0].scope_logs[0].log_records[0]
+    message = next(a for a in log.attributes if a.key == "pq.message")
+    message.value.kvlist_value.values.add().CopyFrom(message.value.kvlist_value.values[0])
+    try: decode(request)
+    except ValueError: pass
+    else: raise AssertionError("Duplicate nested key accepted")
+    check_examples(examples)
+    subprocess.run([sys.executable, str(ROOT / "tools/build_registry.py"), "--check"], check=True)
+    return {"schema_version": VERSION, "schema_valid": True, "example_records_validated": len(examples),
+            "saved_valid_shapes": len(shapes["valid"]), "saved_invalid_shapes_rejected": len(shapes["invalid"]),
+            "otlp_protobuf_roundtrip_records": len(records), "roundtrip_body_variants": 2,
+            "wire_and_envelope_negative_checks": "passed", "registry_projection_drift_check": "passed",
+            "representative_lifecycle_and_arithmetic_checks": "passed",
+            "note": "Fixture/helper checks only. Does not certify live client hooks, Xatu ingestion, cross-client gossip IDs, SDK performance or every prose conformance case."}
+
+
+def check_examples(examples):
+    def by(event, field, ident):
+        return next(e["data"] for e in examples if e["event_name"] == "pq." + event and e["data"][field]["id"] == ident)
+    def delta(end, start):
+        assert end["process_id"] == start["process_id"], "Mixed monotonic clock domains"
+        return int(end["mono_ns"]) - int(start["mono_ns"])
+    pub = by("aggregate_published", "publication", "pub-1")
+    rec = by("aggregate_received", "attempt", "recv-1")
+    proc = by("aggregate_processed", "attempt", "recv-1")
+    assert int(rec["received"]["unix_ns"]) - int(pub["requested"]["unix_ns"]) == 300_000_000
+    assert delta(proc["usable"], rec["received"]) == 45_000_000
+    assert delta(proc["started"], proc["queued"]) == 15_000_000
+    assert delta(proc["finished"], proc["started"]) == 20_000_000
+    rejected = by("aggregate_processed", "attempt", "recv-2")
+    assert rejected["validation_outcome"] == "rejected" and rejected["usable"] == {"missing": "not_reached"}
+    for ident, duration in [("committee-proof", 500_000_000), ("merge-1", 2_000_000_000), ("merge-2", 2_000_000_000)]:
+        completed = by("operation_completed", "operation", ident)
+        admitted = by("operation_admitted", "operation", ident)
+        assert all(completed[k] == value for k, value in admitted.items())
+        assert delta(completed["started"], completed["queued"]) == 50_000_000
+        assert delta(completed["backend_finished"], completed["started"]) == duration
+        assert delta(completed["ready"], completed["backend_finished"]) == 50_000_000
+    assert by("operation_completed", "operation", "merge-2")["claims"] == {
+        "input_sum": 384, "input_unique": 320, "baseline_unique": 256, "output_unique": 320, "added_unique": 64}
+    keys = [(r["process_id"], r["event_seq"]) for r in examples]
+    assert len(keys) == len(set(keys))
+    contexts = {(r["process_id"], r["context_id"]) for r in examples if r["event_name"] == "pq.context"}
+    assert all((r["process_id"], r["context_id"]) in contexts for r in examples)
+    for record in examples:
+        if record["event_name"] == "pq.aggregate_traffic":
+            data = record["data"]
+            assert len(data["buckets"]) == 10 and data["bucket_ns"] == "100000000"
+            assert int(record["timestamp_unix_ns"]) - int(data["window_start"]["unix_ns"]) == 1_000_000_000
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--write-result", action="store_true")
+    args = parser.parse_args()
+    result = validate()
+    if args.write_result:
+        (ROOT / "validation.json").write_text(json.dumps(result, indent=2) + "\n")
+    print(json.dumps(result, indent=2))

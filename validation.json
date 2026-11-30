@@ -1,13 +1,45 @@
 {
+  "schema_version": "eth.telemetry/0.2",
   "schema_valid": true,
   "example_records_validated": 18,
-  "additional_valid_shapes": 23,
-  "invalid_shapes_rejected": 22,
-  "expected_timing_and_claim_calculations": "passed",
-  "context_and_admission_links": "passed",
-  "note": "Local structural/arithmetic validation only. Live client hooks, real gossip-ID fixture and integration cases still require team validation.",
-  "schema_version": "pq.measurement/0.1",
-  "traffic_bucket_arithmetic_and_missing_coverage": "passed",
-  "submission_snapshot_preservation": "passed",
-  "saved_conformance_shapes": "passed"
+  "saved_valid_shapes": 21,
+  "saved_invalid_shapes_rejected": 11,
+  "otlp_protobuf_roundtrip_records": 39,
+  "roundtrip_body_variants": 2,
+  "wire_and_envelope_negative_checks": "passed",
+  "registry_projection_drift_check": "passed",
+  "representative_lifecycle_and_arithmetic_checks": "passed",
+  "note": "Fixture/helper checks only. Does not certify live client hooks, Xatu ingestion, cross-client gossip IDs, SDK performance or every prose conformance case.",
+  "weaver_version": "0.28.0",
+  "weaver_registry_check": "passed (--future)",
+  "weaver_markdown_generation": "passed",
+  "weaver_live_otlp_records": 39,
+  "weaver_live_event_families": {
+    "pq.aggregate_processed": 7,
+    "pq.duty_completed": 2,
+    "pq.aggregate_traffic": 3,
+    "pq.operation_admitted": 4,
+    "pq.context": 2,
+    "pq.aggregate_published": 3,
+    "pq.duty_scheduled": 2,
+    "pq.operation_completed": 12,
+    "pq.aggregate_received": 2,
+    "pq.validation_batch": 2
+  },
+  "weaver_live_advice_levels": {
+    "information": 169,
+    "improvement": 685
+  },
+  "weaver_negative_required_attribute": "detected; exit 1",
+  "weaver_negative_advice_levels": {
+    "improvement": 684,
+    "violation": 1,
+    "information": 169
+  },
+  "nested_structure_validation": "JSON Schema remains required; Weaver structured attributes use any",
+  "weaver_live_advice_types": {
+    "not_stable": 685,
+    "conditionally_required_attribute_not_present": 19,
+    "opt_in_attribute_not_present": 150
+  }
 }

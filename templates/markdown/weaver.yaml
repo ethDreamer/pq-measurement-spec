@@ -1,0 +1,8 @@
+whitespace_control:
+  trim_blocks: true
+  lstrip_blocks: true
+templates:
+  - template: events.md.j2
+    filter: '{events: [.groups[] | select(.type == "event") | .attributes |= map(. + {presence: (if (.requirement_level | type) == "string" then .requirement_level else "conditional; see contract" end)})]}'
+    application_mode: single
+    file_name: events.md

@@ -1,6 +1,6 @@
 # PQ Gasper measurement requirements
 
-**Version 0.1 · 27 November 2026**
+**Version 0.2 · 29 November 2026**
 
 ## Purpose
 
@@ -50,7 +50,7 @@ Retain evidence of admitted requests that never finish, so completed requests al
 
 Measure full application validation using the timestamps in section 1. This includes state checks and cryptographic verification.
 
-Where the client already exposes it, also retain the duration of aggregate-proof verification separately. Identify whether a duration covers one aggregate or a batch. A batch measurement includes its message count and links to the affected messages.
+Where the client already exposes it, also retain the duration of aggregate-proof verification separately. Identify whether a duration covers one aggregate or a batch. A batch measurement includes its message count and links to the affected messages. Emit it only for an actual inseparable validation batch, not independent validations grouped by a queue or exporter. Clients doing only individual validation need not emit batch events; document applicability in the hook mapping.
 
 Do not assign a batch's full execution cost independently to every message. Proof-verification time contained within full validation time must not be added to that time again.
 
@@ -123,3 +123,9 @@ Measurements must be collected without blocking duties. Compare matched runs wit
 The data should support distributions of arrival, validation, proving, and merging times; queue delays; margins before broadcast and proposal; useful participation gained; traffic rates; and missed-duty rates. Report sample counts and incomplete observations alongside timing percentiles.
 
 Compare committee geometries under documented hardware, connectivity, bandwidth, and scheduling conditions. Testnet dissemination measurements explain differences within those conditions; extrapolating to a larger network still requires assumptions about topology and load.
+
+## Collection interface
+
+Enable this family with `--telemetry-events=pq`. Configure the independently enabled OpenTelemetry logs signal with standard `OTEL_EXPORTER_OTLP_LOGS_*` settings. This must not turn on general tracing or ordinary log export. Use `service.instance.id` for the per-process UUID and a separate `eth.node.id` for stable node grouping.
+
+Events use a shared Ethereum telemetry envelope and named `pq.*` conventions. Structured details are typed log attributes; the optional Body is a display string only. A Weaver registry supports tooling, while the JSON Schema and behavioral checks preserve exact timing, identity and nested-value requirements. Later event families can reuse the envelope without being part of this measurement scope.

@@ -1,0 +1,1082 @@
+groups:
+- id: registry.eth_telemetry
+  type: attribute_group
+  brief: Reusable telemetry metadata, resource identity and PQ payload attributes.
+  stability: development
+  attributes:
+  - id: eth.telemetry.schema_version
+    type: string
+    brief: Wire contract version; selects the normalized record and OTLP mapping.
+    stability: development
+    examples:
+    - eth.telemetry/0.2
+  - id: eth.telemetry.event_seq
+    type: int
+    brief: Logical sequence assigned before export admission; unique within the process instance.
+    stability: development
+    examples:
+    - 42
+  - id: eth.telemetry.context_id
+    type: string
+    brief: Immutable context identifier scoped to the emitting process instance.
+    stability: development
+    examples:
+    - context-1
+  - id: eth.telemetry.mode
+    type: string
+    brief: Production observations, separate experiments, or replayed workloads.
+    stability: development
+    examples:
+    - production
+  - id: eth.node.id
+    type: string
+    brief: Stable operator-assigned logical node grouping; shared by associated BN and VC processes.
+    stability: development
+    examples:
+    - lighthouse-1
+  - id: service.name
+    type: string
+    brief: Logical service name; reuse the OpenTelemetry service.name convention.
+    stability: stable
+    examples:
+    - lighthouse-bn
+  - id: service.instance.id
+    type: string
+    brief: Unique process-lifetime service instance UUID, regenerated on restart; reuse the OpenTelemetry service.instance.id
+      convention.
+    stability: stable
+    examples:
+    - 11111111-1111-4111-8111-111111111111
+  - id: error.type
+    type: string
+    brief: Bounded failure reason or outcome derived by the event contract; standard OpenTelemetry error classification.
+    stability: stable
+    examples:
+    - backend_error
+    - queue_full
+  - id: pq.aggregator_position
+    type: int
+    brief: Aggregator position; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.attempt
+    type: any
+    brief: Process-qualified validation attempt reference.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.attestation_records
+    type: int
+    brief: Attestation records; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.available_signers
+    type: int
+    brief: Available signers; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.backend_finished
+    type: any
+    brief: Actual backend API return timestamp, including failures.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.batch
+    type: any
+    brief: Process-qualified reference to an actual inseparable validation batch.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.broadcast_unix_ns
+    type: string
+    brief: Broadcast unix ns; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.bucket_ns
+    type: string
+    brief: Bucket ns; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - '100000000'
+  - id: pq.buckets
+    type: any
+    brief: Exactly ten ordered 100 ms RX/TX payload byte/copy observations or explicit missing values.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.caller_finished
+    type: any
+    brief: Caller finished; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.caller_started
+    type: any
+    brief: Caller started; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.claims
+    type: any
+    brief: Actual input/output/baseline unique-claim counts where exposed.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.claims_by_slot
+    type: any
+    brief: Claims by slot; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.client_commit
+    type: string
+    brief: Client commit; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.collection_closed
+    type: any
+    brief: Collection closed; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.collection_unix_ns
+    type: string
+    brief: Collection unix ns; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.committee_index
+    type: int
+    brief: Committee index; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.committee_members
+    type: int
+    brief: Committee members; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.committees_per_slot
+    type: int
+    brief: Committees per slot; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.concurrency
+    type: any
+    brief: Execution-start pool snapshot with this job included among active jobs.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.credited
+    type: any
+    brief: Participation-credit comparison with its exact parent/state, units and definition.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.duty
+    type: any
+    brief: Process-qualified owning/observed validator duty reference.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.duty_revision
+    type: int
+    brief: Duty revision; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.effective_prover_threads
+    type: int
+    brief: Effective prover threads; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.finished
+    type: any
+    brief: Captured execution-finish boundary, or an explicit missing reason.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.genesis_root
+    type: string
+    brief: Genesis root; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.genesis_unix_ns
+    type: string
+    brief: Genesis unix ns; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.gossip_id_algorithm
+    type: string
+    brief: Gossip id algorithm; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.handoff
+    type: any
+    brief: Handoff; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.hardware_ref
+    type: string
+    brief: Hardware ref; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.hooks
+    type: any
+    brief: Actual code boundaries and timing scopes; unavailable hooks are explicit.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.instrumentation_revision
+    type: string
+    brief: Instrumentation revision; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.kind
+    type: string
+    brief: Kind; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - committee
+  - id: pq.known
+    type: any
+    brief: Known; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.late
+    type: boolean
+    brief: Late; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.member_count
+    type: int
+    brief: Number of unique member attempt references in the real batch.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.members
+    type: any
+    brief: Unique process-qualified member-attempt references for a real validation batch.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.message
+    type: any
+    brief: Full gossip topic and existing message ID, or pre-publication ID absence.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.metrics_node_ref
+    type: string
+    brief: Metrics node ref; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.network
+    type: string
+    brief: Network; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.operation
+    type: any
+    brief: Process-qualified reference to one actual backend call.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.outcome
+    type: string
+    brief: Event-specific terminal or publication outcome; interpret using this event's schema.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - accepted
+  - id: pq.output_proof_bytes
+    type: int
+    brief: Output proof bytes; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.parent_root
+    type: string
+    brief: Parent root; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.plan_ready
+    type: any
+    brief: Plan ready; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.pool_outcome
+    type: string
+    brief: Actual proposal-pool insertion or coverage outcome; rejection is not availability.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - inserted
+  - id: pq.proof_parameters
+    type: any
+    brief: Proof parameters; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.proof_verify_ns
+    type: string
+    brief: Nested proof-verification elapsed nanoseconds as an exact decimal string; not additive to validation.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.proof_verify_scope
+    type: string
+    brief: Proof verify scope; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - backend
+  - id: pq.proposal_unix_ns
+    type: string
+    brief: Proposal unix ns; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.prover_revision
+    type: string
+    brief: Prover revision; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.publication
+    type: any
+    brief: Process-qualified reference to one actual library publish invocation.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.published_at
+    type: any
+    brief: Published at; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.queued
+    type: any
+    brief: Captured eligibility/admission boundary, or an explicit missing reason.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.ready
+    type: any
+    brief: Result installation for its consumer, or an explicit missing reason.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.ready_kind
+    type: string
+    brief: Ready kind; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - committee
+  - id: pq.reason
+    type: string
+    brief: Bounded reason for the recorded outcome; normal success uses none.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - none
+  - id: pq.receipt_attempt
+    type: any
+    brief: Original first-receipt attempt reference across deferred retries.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.received
+    type: any
+    brief: First application delivery timestamp; not socket arrival.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.recipient_count
+    type: int
+    brief: Recipient count; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.requested
+    type: any
+    brief: Timestamp immediately before the real libp2p publish call.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.returned
+    type: any
+    brief: Actual libp2p publish result timestamp, or an explicit missing reason.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.reused_messages
+    type: any
+    brief: Reused messages; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.revision
+    type: int
+    brief: Revision; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.rpc_finished
+    type: any
+    brief: Rpc finished; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.rpc_started
+    type: any
+    brief: Rpc started; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.rx_scope
+    type: any
+    brief: Actual RX accounting hook, payload encoding and copy basis.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.schedule_ref
+    type: string
+    brief: Schedule ref; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.selected_operations
+    type: any
+    brief: Selected operations; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.selected_signers
+    type: int
+    brief: Selected signers; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.selection_time
+    type: any
+    brief: Selection time; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.sizes
+    type: any
+    brief: Sizes; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.slot
+    type: int
+    brief: Slot; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.slot_ns
+    type: string
+    brief: Slot ns; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.started
+    type: any
+    brief: Captured execution-start boundary, or an explicit missing reason.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.submission_concurrency
+    type: any
+    brief: Cheap pre-admission active/queued snapshot excluding this request.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.terminal
+    type: any
+    brief: Actual terminal observation timestamp.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.terminal_stage
+    type: string
+    brief: Processing stage at which this attempt ends.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - decode
+  - id: pq.timing_scope
+    type: string
+    brief: Timing scope; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - backend
+  - id: pq.topic
+    type: string
+    brief: Topic; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.tx_scope
+    type: any
+    brief: Actual TX queue-handoff accounting hook, payload encoding and copy basis.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.unavailable
+    type: string[]
+    brief: Unavailable; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - - example
+  - id: pq.usable
+    type: any
+    brief: Actual installation in the production proposal pool, or an explicit missing reason.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.validation_outcome
+    type: string
+    brief: Application validation verdict, independent of proposal-pool availability.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - accepted
+  - id: pq.vote
+    type: any
+    brief: Vote; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.window_start
+    type: any
+    brief: Nominal UTC/monotonic window boundary mapped from a fixed clock anchor.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.worker_started
+    type: any
+    brief: Worker started; exact meaning is defined per event in the PQ contract.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.workload
+    type: any
+    brief: Actual per-call computation shape, purpose, inputs and preparation-plan identity.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+- id: resource.eth_telemetry
+  type: entity
+  brief: Process service instance participating in an operator-defined node group.
+  stability: development
+  name: eth.telemetry.service
+  attributes:
+  - ref: eth.node.id
+    requirement_level: required
+  - ref: service.name
+    requirement_level: required
+  - ref: service.instance.id
+    requirement_level: required
+- id: event.pq.context
+  type: event
+  name: pq.context
+  brief: Immutable chain, implementation, clock/hook and deployment context.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.network
+    requirement_level: required
+  - ref: pq.genesis_root
+    requirement_level: required
+  - ref: pq.genesis_unix_ns
+    requirement_level: required
+  - ref: pq.slot_ns
+    requirement_level: required
+  - ref: pq.client_commit
+    requirement_level: required
+  - ref: pq.prover_revision
+    requirement_level: opt_in
+  - ref: pq.proof_parameters
+    requirement_level: opt_in
+  - ref: pq.hardware_ref
+    requirement_level: required
+  - ref: pq.metrics_node_ref
+    requirement_level: required
+  - ref: pq.effective_prover_threads
+    requirement_level: opt_in
+  - ref: pq.schedule_ref
+    requirement_level: required
+  - ref: pq.gossip_id_algorithm
+    requirement_level: required
+  - ref: pq.instrumentation_revision
+    requirement_level: required
+  - ref: pq.hooks
+    requirement_level: required
+  - ref: pq.unavailable
+    requirement_level: required
+  note: See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
+    require schema.json validation; conditions are not fully expressed by this registry projection.
+- id: event.pq.aggregate_received
+  type: event
+  name: pq.aggregate_received
+  brief: First application receipt of an aggregate, before validation is queued.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.message
+    requirement_level: required
+  - ref: pq.attempt
+    requirement_level: required
+  - ref: pq.received
+    requirement_level: required
+  - ref: pq.vote
+    requirement_level: opt_in
+  - ref: pq.sizes
+    requirement_level: opt_in
+  note: See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
+    require schema.json validation; conditions are not fully expressed by this registry projection.
+- id: event.pq.aggregate_processed
+  type: event
+  name: pq.aggregate_processed
+  brief: Terminal observation of a validation attempt and its proposal-pool outcome.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.message
+    requirement_level: required
+  - ref: pq.attempt
+    requirement_level: required
+  - ref: pq.receipt_attempt
+    requirement_level: required
+  - ref: pq.vote
+    requirement_level: opt_in
+  - ref: pq.sizes
+    requirement_level: opt_in
+  - ref: pq.queued
+    requirement_level: required
+  - ref: pq.started
+    requirement_level: required
+  - ref: pq.finished
+    requirement_level: required
+  - ref: pq.usable
+    requirement_level: required
+  - ref: pq.validation_outcome
+    requirement_level: required
+  - ref: pq.pool_outcome
+    requirement_level: required
+  - ref: pq.reason
+    requirement_level: required
+  - ref: pq.batch
+    requirement_level: opt_in
+  - ref: pq.proof_verify_ns
+    requirement_level: opt_in
+  - ref: pq.terminal_stage
+    requirement_level: required
+  - ref: pq.proof_verify_scope
+    requirement_level: opt_in
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in README section 7; derived from
+        reason or outcome.
+  note: See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
+    require schema.json validation; conditions are not fully expressed by this registry projection.
+- id: event.pq.aggregate_published
+  type: event
+  name: pq.aggregate_published
+  brief: Actual libp2p publication API result, including failure and suppression.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.message
+    requirement_level: required
+  - ref: pq.publication
+    requirement_level: required
+  - ref: pq.requested
+    requirement_level: required
+  - ref: pq.returned
+    requirement_level: required
+  - ref: pq.outcome
+    requirement_level: required
+  - ref: pq.reason
+    requirement_level: required
+  - ref: pq.operation
+    requirement_level: opt_in
+  - ref: pq.duty
+    requirement_level: opt_in
+  - ref: pq.duty_revision
+    requirement_level: opt_in
+  - ref: pq.vote
+    requirement_level: opt_in
+  - ref: pq.sizes
+    requirement_level: opt_in
+  - ref: pq.handoff
+    requirement_level: opt_in
+  - ref: pq.recipient_count
+    requirement_level: opt_in
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in README section 7; derived from
+        reason or outcome.
+  note: See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
+    require schema.json validation; conditions are not fully expressed by this registry projection.
+- id: event.pq.validation_batch
+  type: event
+  name: pq.validation_batch
+  brief: Terminal observation of an actual inseparable validation batch; not an export batch.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.batch
+    requirement_level: required
+  - ref: pq.queued
+    requirement_level: required
+  - ref: pq.started
+    requirement_level: required
+  - ref: pq.finished
+    requirement_level: required
+  - ref: pq.members
+    requirement_level: required
+  - ref: pq.member_count
+    requirement_level: required
+  - ref: pq.outcome
+    requirement_level: required
+  - ref: pq.proof_verify_ns
+    requirement_level: opt_in
+  - ref: pq.proof_verify_scope
+    requirement_level: opt_in
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in README section 7; derived from
+        reason or outcome.
+  note: See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
+    require schema.json validation; conditions are not fully expressed by this registry projection.
+- id: event.pq.operation_admitted
+  type: event
+  name: pq.operation_admitted
+  brief: Admission of one actual backend computation request with fixed inputs.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.operation
+    requirement_level: required
+  - ref: pq.duty
+    requirement_level: opt_in
+  - ref: pq.duty_revision
+    requirement_level: opt_in
+  - ref: pq.workload
+    requirement_level: required
+  - ref: pq.queued
+    requirement_level: required
+  - ref: pq.submission_concurrency
+    requirement_level: opt_in
+  note: See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
+    require schema.json validation; conditions are not fully expressed by this registry projection.
+- id: event.pq.operation_completed
+  type: event
+  name: pq.operation_completed
+  brief: Terminal observation of one backend call and result installation.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.operation
+    requirement_level: required
+  - ref: pq.duty
+    requirement_level: opt_in
+  - ref: pq.duty_revision
+    requirement_level: opt_in
+  - ref: pq.workload
+    requirement_level: required
+  - ref: pq.queued
+    requirement_level: required
+  - ref: pq.started
+    requirement_level: required
+  - ref: pq.backend_finished
+    requirement_level: required
+  - ref: pq.ready
+    requirement_level: required
+  - ref: pq.terminal
+    requirement_level: required
+  - ref: pq.timing_scope
+    requirement_level: required
+  - ref: pq.rpc_started
+    requirement_level: opt_in
+  - ref: pq.rpc_finished
+    requirement_level: opt_in
+  - ref: pq.outcome
+    requirement_level: required
+  - ref: pq.reason
+    requirement_level: required
+  - ref: pq.output_proof_bytes
+    requirement_level: opt_in
+  - ref: pq.claims
+    requirement_level: opt_in
+  - ref: pq.credited
+    requirement_level: opt_in
+  - ref: pq.concurrency
+    requirement_level: opt_in
+  - ref: pq.caller_started
+    requirement_level: opt_in
+  - ref: pq.caller_finished
+    requirement_level: opt_in
+  - ref: pq.worker_started
+    requirement_level: opt_in
+  - ref: pq.ready_kind
+    requirement_level: opt_in
+  - ref: pq.plan_ready
+    requirement_level: opt_in
+  - ref: pq.submission_concurrency
+    requirement_level: opt_in
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in README section 7; derived from
+        reason or outcome.
+  note: See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
+    require schema.json validation; conditions are not fully expressed by this registry projection.
+- id: event.pq.duty_scheduled
+  type: event
+  name: pq.duty_scheduled
+  brief: Actual discovery or revised scheduling of a validator duty.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.duty
+    requirement_level: required
+  - ref: pq.revision
+    requirement_level: required
+  - ref: pq.kind
+    requirement_level: required
+  - ref: pq.slot
+    requirement_level: required
+  - ref: pq.known
+    requirement_level: required
+  - ref: pq.collection_unix_ns
+    requirement_level: opt_in
+  - ref: pq.broadcast_unix_ns
+    requirement_level: opt_in
+  - ref: pq.proposal_unix_ns
+    requirement_level: opt_in
+  - ref: pq.aggregator_position
+    requirement_level: opt_in
+  - ref: pq.committee_index
+    requirement_level: opt_in
+  - ref: pq.committee_members
+    requirement_level: opt_in
+  - ref: pq.committees_per_slot
+    requirement_level: opt_in
+  note: See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
+    require schema.json validation; conditions are not fully expressed by this registry projection.
+- id: event.pq.duty_completed
+  type: event
+  name: pq.duty_completed
+  brief: Terminal observation of one scheduled duty revision.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.duty
+    requirement_level: required
+  - ref: pq.revision
+    requirement_level: required
+  - ref: pq.kind
+    requirement_level: required
+  - ref: pq.slot
+    requirement_level: required
+  - ref: pq.terminal
+    requirement_level: required
+  - ref: pq.outcome
+    requirement_level: required
+  - ref: pq.reason
+    requirement_level: required
+  - ref: pq.late
+    requirement_level: required
+  - ref: pq.collection_closed
+    requirement_level: opt_in
+  - ref: pq.available_signers
+    requirement_level: opt_in
+  - ref: pq.selected_signers
+    requirement_level: opt_in
+  - ref: pq.selection_time
+    requirement_level: opt_in
+  - ref: pq.parent_root
+    requirement_level: opt_in
+  - ref: pq.selected_operations
+    requirement_level: opt_in
+  - ref: pq.reused_messages
+    requirement_level: opt_in
+  - ref: pq.publication
+    requirement_level: opt_in
+  - ref: pq.published_at
+    requirement_level: opt_in
+  - ref: pq.attestation_records
+    requirement_level: opt_in
+  - ref: pq.claims_by_slot
+    requirement_level: opt_in
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in README section 7; derived from
+        reason or outcome.
+  note: See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
+    require schema.json validation; conditions are not fully expressed by this registry projection.
+- id: event.pq.aggregate_traffic
+  type: event
+  name: pq.aggregate_traffic
+  brief: Ten complete or explicitly unknown 100 ms payload-copy buckets for one topic.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.topic
+    requirement_level: required
+  - ref: pq.window_start
+    requirement_level: required
+  - ref: pq.bucket_ns
+    requirement_level: required
+  - ref: pq.rx_scope
+    requirement_level: required
+  - ref: pq.tx_scope
+    requirement_level: required
+  - ref: pq.buckets
+    requirement_level: required
+  note: See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
+    require schema.json validation; conditions are not fully expressed by this registry projection.
