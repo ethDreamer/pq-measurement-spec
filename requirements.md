@@ -1,6 +1,6 @@
 # PQ Gasper measurement requirements
 
-**Version 0.2 · 29 November 2026**
+**Version 0.3 · 30 November 2026**
 
 ## Purpose
 
@@ -22,7 +22,7 @@ Match the same aggregate across nodes using its existing gossip message ID, goss
 | Validation finished | When validation returns, with an accepted, rejected, ignored, deferred, or error outcome. |
 | Usable time | When the accepted aggregate is installed in the production proposal pool, or the reason it was not inserted. |
 
-Include the vote slot, committee index, AttestationData root, signer count, and message size when available. Identify retries separately while retaining the original message ID and receipt time.
+Processing and publication summaries carry decoded vote slot, committee index, the complete original AttestationData root, signer count, compact signer bitlist and exact available size measurements, with explicit reasons for unavailable fields. Malformed and never-decoded messages are exempt. Do not delay first receipt for decoding. The bitlist allows unique usable participation to be computed without another sentry observing the aggregate; committee state must still be resolved before unioning positions across reorgs. Decoding alone does not authenticate votes, and historical pool availability does not prove continued packing eligibility. Identify retries separately while retaining the original message ID and receipt time.
 
 Publication-to-receipt measures dissemination from the publish API boundary, including library-internal work, but excluding earlier application-to-network queueing. Record an earlier handoff separately when available. Receipt-to-validation-start includes decoding, cheap prechecks and local waiting; validation-start-to-finish measures validation work; validation-finish-to-usable measures the remaining delay before packing can use the result.
 

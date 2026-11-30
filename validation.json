@@ -1,45 +1,64 @@
 {
-  "schema_version": "eth.telemetry/0.2",
+  "schema_version": "eth.telemetry/0.3",
   "schema_valid": true,
   "example_records_validated": 18,
   "saved_valid_shapes": 21,
   "saved_invalid_shapes_rejected": 11,
-  "otlp_protobuf_roundtrip_records": 39,
+  "otlp_protobuf_roundtrip_records": 53,
   "roundtrip_body_variants": 2,
   "wire_and_envelope_negative_checks": "passed",
   "registry_projection_drift_check": "passed",
   "representative_lifecycle_and_arithmetic_checks": "passed",
+  "metadata_valid_records": 14,
+  "metadata_invalid_records_rejected": 26,
+  "metadata_valid_sequences": 9,
+  "metadata_invalid_sequences_rejected": 5,
+  "bitlist_encoding_popcount_and_join_checks": "passed",
   "note": "Fixture/helper checks only. Does not certify live client hooks, Xatu ingestion, cross-client gossip IDs, SDK performance or every prose conformance case.",
-  "weaver_version": "0.28.0",
-  "weaver_registry_check": "passed (--future)",
-  "weaver_markdown_generation": "passed",
-  "weaver_live_otlp_records": 39,
-  "weaver_live_event_families": {
-    "pq.aggregate_processed": 7,
-    "pq.duty_completed": 2,
-    "pq.aggregate_traffic": 3,
-    "pq.operation_admitted": 4,
-    "pq.context": 2,
-    "pq.aggregate_published": 3,
-    "pq.duty_scheduled": 2,
-    "pq.operation_completed": 12,
-    "pq.aggregate_received": 2,
-    "pq.validation_batch": 2
+  "registry_check": {
+    "tool": "Weaver 0.28.0",
+    "future_policy_check": "passed",
+    "generated_docs": "passed"
   },
-  "weaver_live_advice_levels": {
-    "information": 169,
-    "improvement": 685
+  "live_check": {
+    "records_observed": 53,
+    "advice_levels": {
+      "improvement": 1005,
+      "information": 180
+    },
+    "events_observed": {
+      "pq.aggregate_processed": 20,
+      "pq.validation_batch": 2,
+      "pq.aggregate_received": 2,
+      "pq.context": 2,
+      "pq.operation_admitted": 4,
+      "pq.aggregate_published": 4,
+      "pq.duty_completed": 2,
+      "pq.aggregate_traffic": 3,
+      "pq.duty_scheduled": 2,
+      "pq.operation_completed": 12
+    },
+    "note": "Fixture-only loopback OTLP/gRPC; development/optional-field advisories are expected."
   },
-  "weaver_negative_required_attribute": "detected; exit 1",
-  "weaver_negative_advice_levels": {
-    "improvement": 684,
-    "violation": 1,
-    "information": 169
-  },
-  "nested_structure_validation": "JSON Schema remains required; Weaver structured attributes use any",
-  "weaver_live_advice_types": {
-    "not_stable": 685,
-    "conditionally_required_attribute_not_present": 19,
-    "opt_in_attribute_not_present": 150
+  "live_check_negative": {
+    "records_observed": 53,
+    "advice_levels": {
+      "improvement": 1004,
+      "information": 180,
+      "violation": 1
+    },
+    "events_observed": {
+      "pq.aggregate_published": 4,
+      "pq.aggregate_traffic": 3,
+      "pq.context": 2,
+      "pq.operation_completed": 12,
+      "pq.duty_completed": 2,
+      "pq.validation_batch": 2,
+      "pq.duty_scheduled": 2,
+      "pq.aggregate_processed": 20,
+      "pq.operation_admitted": 4,
+      "pq.aggregate_received": 2
+    },
+    "note": "Fixture-only loopback OTLP/gRPC; development/optional-field advisories are expected."
   }
 }

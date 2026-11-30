@@ -1,5 +1,5 @@
 {
-  "schema_version": "eth.telemetry/0.2",
+  "schema_version": "eth.telemetry/0.3",
   "positive": [
     {
       "name": "publication_and_receipt",
@@ -231,7 +231,7 @@
     },
     {
       "name": "old_wire_version",
-      "action": "Present a pq.measurement/0.1 record with structured Body to the 0.2 intake.",
+      "action": "Present a pq.measurement/0.1 or eth.telemetry/0.2 record to the 0.3 intake.",
       "expected": "No silent relabeling; explicit unsupported-version handling or separately configured old-format intake."
     },
     {
@@ -243,6 +243,41 @@
       "name": "nested_attribute_roundtrip",
       "action": "Round-trip timing, missing-value and workload objects and traffic bucket arrays as log attributes through the collector/router.",
       "expected": "Types, nested keys, decimal-string nanoseconds and ordered arrays preserved; optional display Body does not affect identity."
+    },
+    {
+      "name": "decoded_rejected_deferred_dropped_metadata",
+      "action": "Decode an aggregate successfully, then reject its proof, drop its queued validation or defer for missing state.",
+      "expected": "metadata_status remains decoded; original vote fields/bitlist and sizes are retained with explicit hook gaps. Decoding is never treated as proof validity. Reprocessing keeps receipt_attempt and message identity."
+    },
+    {
+      "name": "original_payload_vote_identity",
+      "action": "Use two aggregate fixtures with identical slot/committee/block/checkpoints but a different original AttestationData payload vote/index.",
+      "expected": "The complete original attestation_data_root differs; never hash a copy with its index replaced by committee_index. Do not union those votes."
+    },
+    {
+      "name": "reorg_committee_interpretation",
+      "action": "Reprocess one message against a different state, or compare two clients with unresolved committee assignments.",
+      "expected": "Immutable decoded metadata remains equal, but committee context may differ. Resolve ordered assignment equality before unioning bit positions; missing state identity is a coverage gap. Do not replace either mapping with the current canonical state."
+    },
+    {
+      "name": "metadata_receipt_before_decode",
+      "action": "Delay aggregate SSZ decoding and metadata extraction.",
+      "expected": "Receipt time is captured/emitted before that work. The summary joins its own original receipt even when another collector never sees this gossip ID."
+    },
+    {
+      "name": "usable_signer_union",
+      "action": "Two known same-assignment/same-data aggregates have bitlists 0x0906 and 0x0a04, each logical length 10. Both enter the production pool before the cutoff; replay/reprocess their records.",
+      "expected": "Cumulative historically usable union contains positions 0,1,3,9 exactly once. If one result is only accepted, unresolved, invalid or published, it contributes no usable positions. Later pool removal is outside this event contract."
+    },
+    {
+      "name": "compressed_size_unobserved",
+      "action": "The decoded object/proof lengths are exposed, but the actual compressed bytes are not.",
+      "expected": "Record exact exposed lengths and compressed_payload_bytes={missing:not_exposed}; do not recompress, estimate, or substitute uncompressed bytes."
+    },
+    {
+      "name": "metadata_bound_and_loss",
+      "action": "Decode a bitlist exceeding 2048 positions, or exceed the exporter record limit.",
+      "expected": "Oversized bitlist is represented with its actual bit_length and missing=limit_exceeded, never a truncated prefix. A whole record that cannot fit is dropped/counted, not silently attribute-truncated."
     }
   ]
 }

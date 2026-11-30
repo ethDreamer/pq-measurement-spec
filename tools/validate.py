@@ -5,9 +5,10 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from otlp import VERSION, encode, decode, any_value
+from metadata import bit_positions, check_metadata, check_metadata_sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,10 +30,12 @@ def validate():
     assert schema["properties"].keys() == envelope["properties"].keys()
     examples = read("examples.json")
     shapes = read("conformance-shapes.json")
-    records = examples + [case["record"] for case in shapes["valid"]]
+    metadata_cases = read("conformance-metadata.json")
+    records = examples + [case["record"] for case in shapes["valid"]] + [case["record"] for case in metadata_cases["valid"]]
     for index, record in enumerate(records):
         validator.validate(record)
         envelope_validator.validate(record)
+        check_metadata(record)
         # Encode, serialize to actual protobuf wire, parse, decode. Display text
         # is deliberately not part of normalized identity or the event payload.
         for body in (None, "Illustrative measurement"):
@@ -41,9 +44,38 @@ def validate():
             assert decode(parsed) == [record], index
     for case in shapes["invalid"]:
         assert not validator.is_valid(case["record"]), case["name"]
-    assert shapes["schema_version"] == read("conformance-cases.json")["schema_version"] == VERSION
+    for case in metadata_cases["invalid"]:
+        try:
+            validator.validate(case["record"])
+            check_metadata(case["record"])
+        except (ValueError, ValidationError):
+            pass
+        else:
+            raise AssertionError(f"Invalid metadata accepted: {case['name']}")
+    for category in ("valid_sequences", "invalid_sequences"):
+        for case in metadata_cases[category]:
+            # These fixtures isolate cross-event errors: each record is valid alone.
+            for record in case["records"]:
+                validator.validate(record)
+                check_metadata(record)
+            try:
+                result = check_metadata_sequence(case["records"])
+            except ValueError:
+                assert category == "invalid_sequences", case["name"]
+            else:
+                assert category == "valid_sequences", case["name"]
+                for field in ("unresolved_receipts", "unresolved_contexts"):
+                    if "expected_" + field in case:
+                        assert result[field] == case["expected_" + field], case["name"]
+    for vector in metadata_cases["bitlist_vectors"]:
+        assert sorted(bit_positions({k: vector[k] for k in ("bit_length", "ssz")})) == vector["positions"]
+    union = metadata_cases["union_example"]
+    assert sorted(bit_positions(union["left"]) | bit_positions(union["right"])) == union["expected_union_positions"]
+    joins = check_metadata_sequence(examples)
+    assert joins["unresolved_receipts"] == joins["unresolved_contexts"] == 0
+    assert metadata_cases["schema_version"] == shapes["schema_version"] == read("conformance-cases.json")["schema_version"] == VERSION
     # New wire/identity invariants are negative tests, not inferred from valid examples.
-    for key, value in [("schema_version", "pq.measurement/0.1"), ("service_name", ""),
+    for key, value in [("schema_version", "pq.measurement/0.1"), ("schema_version", "eth.telemetry/0.2"), ("service_name", ""),
                        ("process_id", "1234"), ("event_seq", 9007199254740992),
                        ("timestamp_unix_ns", 1800000000000000000)]:
         bad = copy.deepcopy(examples[0]); bad[key] = value
@@ -91,6 +123,11 @@ def validate():
             "otlp_protobuf_roundtrip_records": len(records), "roundtrip_body_variants": 2,
             "wire_and_envelope_negative_checks": "passed", "registry_projection_drift_check": "passed",
             "representative_lifecycle_and_arithmetic_checks": "passed",
+            "metadata_valid_records": len(metadata_cases["valid"]),
+            "metadata_invalid_records_rejected": len(metadata_cases["invalid"]),
+            "metadata_valid_sequences": len(metadata_cases["valid_sequences"]),
+            "metadata_invalid_sequences_rejected": len(metadata_cases["invalid_sequences"]),
+            "bitlist_encoding_popcount_and_join_checks": "passed",
             "note": "Fixture/helper checks only. Does not certify live client hooks, Xatu ingestion, cross-client gossip IDs, SDK performance or every prose conformance case."}
 
 

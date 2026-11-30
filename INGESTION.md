@@ -1,6 +1,6 @@
 # Ethereum telemetry ingestion — PQ event family
 
-Target contract: `eth.telemetry/0.2`.
+Target contract: `eth.telemetry/0.3`.
 
 This guide is for the collector/router and Xatu implementation. The [client contract](README.md), [schema](schema.json), and [examples](examples.json) define the canonical records. No receiver address or deployed ingestion support is assumed here.
 
@@ -24,12 +24,12 @@ The deployment needs to supply the receiver address, TLS/authentication configur
 
 | Normalized JSON field | OTLP source |
 | --- | --- |
-| `event_name` | LogRecord EventName. No legacy event-name attribute fallback in 0.2. |
+| `event_name` | LogRecord EventName. No legacy event-name attribute fallback. |
 | `timestamp_unix_ns` | LogRecord Timestamp, converted to an exact decimal string. |
 | `node_id` | Resource attribute `eth.node.id`. |
 | `service_name` | Standard resource attribute `service.name`. |
 | `process_id` | Standard resource attribute `service.instance.id`. |
-| `schema_version` | Log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.2`. |
+| `schema_version` | Log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.3`. |
 | `event_seq` | Log attribute `eth.telemetry.event_seq`, integer. |
 | `context_id` | Log attribute `eth.telemetry.context_id`. |
 | `mode` | Log attribute `eth.telemetry.mode`. |
@@ -98,8 +98,22 @@ The repository's [validation result](validation.json) records the checks actuall
 
 ## 6. Version transition and future families
 
-Version 0.2 is deliberately incompatible with `pq.measurement/0.1`. Old Lighthouse images through source commit `2fd31f14` emit the old structured Body format and use `--pq-measurement-otlp-endpoint`; this specification update does not modify those images. Keep old records labeled/quarantined separately until an explicit old-format ingestion path is chosen. Do not relabel them or silently guess a mapping. Dual-format exporter support is not required.
+Version 0.3 strengthens aggregate-summary metadata and bitlist requirements relative to `eth.telemetry/0.2`; it retains the envelope layout, attribute mapping and enable/configuration controls. Route 0.2 and 0.3 through their own schema versions. Existing 0.2 metadata omissions cannot be upgraded into measured signer sets; do not relabel records or derive a bitlist from a signer count. The [0.2 source contract](https://github.com/ethDreamer/pq-measurement-spec/tree/54e255b742ef6046262ffca48193682fc80f7452) remains available. Earlier `pq.measurement/0.1` records also need a separate mapping; their structured Body is not the current wire format. Dual-format exporter support is not required.
 
 For rollout, coordinate new client images, the event enable switch, receiver protocol/auth settings and the router mapping. Test a real new-format record before enabling a fleet. Do not assume a published specification means the client or Xatu router has been upgraded.
 
 The shared envelope and resource identity are usable by future registered `eth.cl.*` and `eth.el.*` families. Route by version and registered event name, then apply that family's schema. Unknown names must not be accepted as PQ data merely because the generic envelope validates. Preserve unknown families only through an explicit bounded/versioned intake policy.
+
+## 7. Decoded metadata and unique usable participation
+
+Preserve `pq.metadata_status`, `pq.vote`, and `pq.sizes` on processing/publication summaries as typed attributes. Do not expect metadata on early receipt records. Join a processing summary to its own first receipt using `(receipt_attempt.process_id, receipt_attempt.id)` and check its full `message` identity; the summary's attempt is different on reprocessing. Do not depend on a second Xatu sentry having seen that message. Retain unresolved references and unavailable fields as coverage gaps. Out-of-order export and later reprocessing may fill gaps but cannot retroactively change the captured receipt time.
+
+After schema validation, run the arithmetic checks in [tools/metadata.py](tools/metadata.py): bitlist byte length, delimiter and zero unused bits, signer popcount, applicable committee-length equality and proof-versus-object size. Use [conformance-metadata.json](conformance-metadata.json) for valid/invalid records and cross-event joins. Weaver alone cannot validate these nested relationships. The SSZ bytes are a bounded lowercase hex string including the delimiter (up to 257 bytes, 516 characters); configure attribute-value limits accordingly and reject truncation. Do not export/store full proofs to recover this information.
+
+Store complete AttestationData roots unchanged. They include the original payload-vote/index field; neither the committee index nor an observer's rewritten AttestationData is a replacement. For the same chain/topic/gossip ID, conflict-check exposed immutable decoded fields and uncompressed sizes across summaries. State-dependent committee contexts may differ between attempts; observed compressed lengths may differ between publication paths. Do not resolve conflicting immutable values with an arbitrary first/any row.
+
+For each node/assignment and cutoff, union bit positions for each full data root using only summaries with captured production-pool `usable` time by that cutoff. A repeated processing attempt or export retry adds no signers. Keep invalid claims, accepted-but-not-inserted messages and published-only observations outside that usable union. A deferred but inserted aggregate is historically pool available, not necessarily eligible in the current block. This minimum does not track later pool removals/reorg invalidations, so the result is cumulative availability, not guaranteed current packing eligibility.
+
+Resolved committee assignment is essential: slot/index alone can become ambiguous after a reorg. Map actual state identities to their ordered committees, or prove assignment equality; do not infer equality solely from slot/index or silently substitute the canonical state. Different state roots do not necessarily mean different committees. Missing committee/root/bitlist values must be reported in the analysis denominator. Without assignment resolution, retain per-message timing/counts and flag or partition signer unions as ambiguous. Absolute validator identities and eventual canonical inclusion require the corresponding state/committee and canonical-claim join; bitlists do not make that join automatic.
+
+Record missing-field/status counts, including `limit_exceeded`, by client/hook revision. Malformed and never-decoded messages are intentionally exempt from decoded metadata. Successfully decoded but invalid/deferred/dropped messages retain the metadata that exists; it is not evidence of verification. Compressed size is measured only; never recompress or estimate it in the router.

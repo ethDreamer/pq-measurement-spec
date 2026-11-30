@@ -1,8 +1,8 @@
-"""Reference lossless mapping for eth.telemetry/0.2, not a production exporter."""
+"""Reference lossless mapping for eth.telemetry/0.3, not a production exporter."""
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from opentelemetry.proto.common.v1.common_pb2 import AnyValue, KeyValue
 
-VERSION = "eth.telemetry/0.2"
+VERSION = "eth.telemetry/0.3"
 META = {k: f"eth.telemetry.{k}" for k in
         ("schema_version", "event_seq", "context_id", "mode")}
 RESOURCE = {"node_id": "eth.node.id", "service_name": "service.name",
@@ -81,7 +81,7 @@ def encode(records, display_body=None):
         resource.resource.attributes.extend(attributes({wire: record[key] for key, wire in RESOURCE.items()}))
         scope = resource.scope_logs.add()
         scope.scope.name = "eth.telemetry.spec.fixtures"
-        scope.scope.version = "0.2.0"
+        scope.scope.version = "0.3.0"
         log = scope.log_records.add()
         log.event_name = record["event_name"]
         log.time_unix_nano = int(record["timestamp_unix_ns"])
@@ -107,7 +107,7 @@ def decode(request):
         for scope in resource.scope_logs:
             for log in scope.log_records:
                 if log.HasField("body") and log.body.WhichOneof("value") != "string_value":
-                    raise ValueError("Structured Body is not valid for 0.2 events")
+                    raise ValueError("Structured Body is not valid for 0.3 events")
                 attrs = attribute_map(log.attributes)
                 if attrs.get(META["schema_version"]) != VERSION:
                     raise ValueError("Unsupported wire version")

@@ -9,7 +9,7 @@ groups:
     brief: Wire contract version; selects the normalized record and OTLP mapping.
     stability: development
     examples:
-    - eth.telemetry/0.2
+    - eth.telemetry/0.3
   - id: eth.telemetry.event_seq
     type: int
     brief: Logical sequence assigned before export admission; unique within the process instance.
@@ -302,6 +302,14 @@ groups:
     stability: development
     note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
+  - id: pq.metadata_status
+    type: string
+    brief: Whether a complete aggregate object was decoded/constructed; decoded claims are not verified votes.
+    stability: development
+    note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - decoded
   - id: pq.metrics_node_ref
     type: string
     brief: Metrics node ref; exact meaning is defined per event in the PQ contract.
@@ -526,7 +534,8 @@ groups:
       Weaver's type check alone is insufficient.
   - id: pq.sizes
     type: any
-    brief: Sizes; exact meaning is defined per event in the PQ contract.
+    brief: Exact whole-object SSZ, observed compressed payload and inner proof byte lengths, or explicit unavailable
+      values.
     stability: development
     note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
@@ -616,7 +625,8 @@ groups:
     - accepted
   - id: pq.vote
     type: any
-    brief: Vote; exact meaning is defined per event in the PQ contract.
+    brief: Required decoded vote fields, bounded SSZ signer bitlist and state-dependent committee context, with
+      explicit field gaps.
     stability: development
     note: The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
@@ -716,10 +726,6 @@ groups:
     requirement_level: required
   - ref: pq.received
     requirement_level: required
-  - ref: pq.vote
-    requirement_level: opt_in
-  - ref: pq.sizes
-    requirement_level: opt_in
   note: See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
     require schema.json validation; conditions are not fully expressed by this registry projection.
 - id: event.pq.aggregate_processed
@@ -768,6 +774,8 @@ groups:
     requirement_level: required
   - ref: pq.proof_verify_scope
     requirement_level: opt_in
+  - ref: pq.metadata_status
+    requirement_level: required
   - ref: error.type
     requirement_level:
       conditionally_required: When the event reports a failure outcome defined in README section 7; derived from
@@ -814,6 +822,8 @@ groups:
     requirement_level: opt_in
   - ref: pq.recipient_count
     requirement_level: opt_in
+  - ref: pq.metadata_status
+    requirement_level: required
   - ref: error.type
     requirement_level:
       conditionally_required: When the event reports a failure outcome defined in README section 7; derived from

@@ -1,6 +1,6 @@
 # Ethereum telemetry events — PQ measurement family
 
-**Version 0.2 · 29 November 2026**
+**Version 0.3 · 30 November 2026**
 
 This repository defines a reusable OpenTelemetry event envelope and its first event family, `pq.*`. Future families such as `eth.cl.block.*` and `eth.el.block.*` can use the same envelope, identity, export configuration and registry. They are not defined or enabled by this version. This is an experimental community registry, not an upstream OpenTelemetry standard.
 
@@ -8,7 +8,7 @@ The PQ family defines comparable measurements of aggregate dissemination, verifi
 
 The [Weaver registry/tooling guide](REGISTRY.md) describes registry checks, generated documentation and live OTLP tests.
 
-The accompanying [schema.json](schema.json) defines exact field names, types, required fields, and permitted enum values. [examples.json](examples.json) contains complete illustrative records. [conformance-cases.json](conformance-cases.json) defines expected calculations and additional interoperability cases. [conformance-shapes.json](conformance-shapes.json) provides independent valid/invalid structural test records. This contract defines implementation requirements; publication does not establish deployment or cross-client conformance.
+The accompanying [schema.json](schema.json) defines exact field names, types, required fields, and permitted enum values. [examples.json](examples.json) contains complete illustrative records. [conformance-cases.json](conformance-cases.json) defines expected calculations and additional interoperability cases. [conformance-shapes.json](conformance-shapes.json) provides independent valid/invalid structural test records, and [conformance-metadata.json](conformance-metadata.json) tests bitlist arithmetic and metadata joins. This contract defines implementation requirements; publication does not establish deployment or cross-client conformance.
 
 For a plain-language overview, see [measurement requirements](requirements.md). Collector/Xatu implementers should also read the [ingestion guide](INGESTION.md). Implementers should use this contract and schema together; structural schema validation does not replace the lifecycle and timing rules below.
 
@@ -20,7 +20,7 @@ Every record has these required fields:
 
 | Field | Type and meaning |
 | --- | --- |
-| `schema_version` | Literal `eth.telemetry/0.2`. |
+| `schema_version` | Literal `eth.telemetry/0.3`. |
 | `event_name` | Registered event name; this version defines the ten `pq.*` events below. |
 | `node_id` | Stable, operator-assigned logical node/group identity. For PQ, shared by an associated BN and VC/prover. |
 | `service_name` | Nonempty service identity, mapped to standard `service.name`; identify the client and role, for example `lighthouse-bn`. |
@@ -66,8 +66,8 @@ All named timing fields remain present in summaries. Missing required boundaries
 | Event | Required identity and timing |
 | --- | --- |
 | `pq.aggregate_received` | `message`, first processing `attempt`, and `received` point. Envelope time equals receipt time. |
-| `pq.aggregate_processed` | `message`, processing `attempt`, original `receipt_attempt`, `queued`, `started`, `finished`, `usable`, `validation_outcome`, `pool_outcome`, `terminal_stage`, and `reason`. Envelope time is when this processing attempt ends. |
-| `pq.aggregate_published` | `message`, unique `publication` reference, `requested`, `returned`, `outcome`, and `reason`. Envelope time is the API result time, or final observation time if outcome is unknown. |
+| `pq.aggregate_processed` | `message`, processing `attempt`, original `receipt_attempt`, `queued`, `started`, `finished`, `usable`, `validation_outcome`, `pool_outcome`, `terminal_stage`, `reason`, and `metadata_status` (with decoded `vote`/`sizes` or explicit gaps). Envelope time is when this processing attempt ends. |
+| `pq.aggregate_published` | `message`, unique `publication` reference, `requested`, `returned`, `outcome`, `reason`, and `metadata_status` (with decoded `vote`/`sizes` or explicit gaps). Envelope time is the API result time, or final observation time if outcome is unknown. |
 | `pq.validation_batch` | Unique `batch`, queued/start/finish points, member attempt references, `member_count`, and outcome. Envelope time is batch termination time. |
 
 Timing boundaries:
@@ -94,7 +94,47 @@ In a batch, `members` lists unique attempt references and its length equals `mem
 
 Parallel cryptographic intervals are not additive CPU costs. If a batch is actually a loop of individually timed verifier calls, record those calls individually; only genuinely inseparable timings use a shared batch.
 
-Optional `vote` fields are decoded slot, committee index, AttestationData root and signer count. Do not fill them from guesses on invalid input. Optional `sizes` distinguishes exact full-object uncompressed SSZ bytes, measured compressed gossip payload bytes, and proof-only bytes. Do not recompress a reconstructed object to claim measured traffic size.
+### Decoded aggregate metadata and signer coverage
+
+Every `aggregate_processed` and `aggregate_published` summary has `metadata_status`:
+
+| Status | Meaning and required fields |
+| --- | --- |
+| `decoded` | The complete aggregate was decoded, or a locally constructed aggregate is available. Both `vote` and `sizes` are required, with every field below present as a value or its permitted explicit missing reason. |
+| `malformed` | Full SSZ decoding failed. No `vote` or `sizes`; do not salvage partial fields as trusted metadata. For a processing summary this ends at `decode` with `reason=decode_error`. |
+| `not_decoded` | The path ended before full decoding/object construction. No `vote` or `sizes`. Do not decode solely for telemetry. |
+| `not_exposed` | Instrumentation cannot determine whether a decoded object exists. No `vote` or `sizes`; this is a declared coverage gap, not malformed input. |
+
+Accepted validation, an inserted/already-available production-pool result, and accepted publication require `metadata_status=decoded`. These paths have an aggregate object; missing instrumentation must be reported on individual fields, not by pretending decoding was skipped. Decode success remains `decoded` if subsequent checks reject, ignore, defer or drop the message. A full decoded object with a bad proof, invalid committee bits or a wrong committee length is still decoded. **Decoded metadata describes the message's claims; it does not authenticate them.**
+
+`vote` contains:
+
+| Field | Meaning |
+| --- | --- |
+| `slot` | The aggregate's original `AttestationData.slot`. |
+| `committee_index` | The single committee selected by the original aggregate's committee bits for forks using committee bits, or the fork's actual committee-index field. Never substitute a repurposed payload-vote/index field. Zero or multiple selected committees use `{missing: "invalid_committee_bits"}`. |
+| `attestation_data_root` | `hash_tree_root` of the **complete original fork-specific AttestationData**, including all fields such as payload vote/index. It is neither a signing root nor a root reconstructed after replacing its index with the committee index. Reuse a cached root or compute only this small container's root; never hash the whole proof for telemetry. |
+| `signers` | Popcount of the aggregate's aggregation bits, excluding the SSZ delimiter. Counts claimed positions, including on subsequently invalid input. |
+| `aggregation_bits` | The canonical compact SSZ bitlist described below. |
+| `committee` | The committee assignment actually consulted for this attempt, or an explicit unavailable reason as described below. |
+
+The four scalar fields permit `{missing: "not_exposed"}` only when the hook genuinely cannot expose that value. Populate every value available from the decoded object; this is not a sampling switch. Document unavailable fields and their actual hook limitation in the context hook mapping. Such records retain useful timing but cannot support analyses needing the missing field. Do not replace unknown values with zero, infer them from another message, or discard available metadata merely because validation failed.
+
+`sizes` always contains `ssz_bytes`, `compressed_payload_bytes`, and `proof_bytes`, each an exact nonnegative byte count or `{missing: "not_exposed"}`. `ssz_bytes` is the full uncompressed SSZ gossip object (`SignedAggregateAndProof`, including its outer fields/signature); `proof_bytes` is the inner aggregate proof byte string only. Obtain lengths from already exposed bytes or cheap encoded-length accessors; do not serialize/copy the proof solely for telemetry. Compressed size is only the actual compressed gossip payload length observed on this message/publication path. Never recompress, estimate from proof size, or silently substitute uncompressed bytes. A received and published copy can expose different compressed lengths; their uncompressed object/proof lengths must agree when both are known. Missing size fields make that byte comparison unavailable; they do not invalidate the timing sample.
+
+The first-receipt record carries only identity/timing. Capture and emit it before SSZ decoding; metadata enrichment never moves that timestamp or requires the early receipt hook to wait. A terminal processing summary repeats its own available decoded metadata, including on deferred reprocessing. It joins the original receipt through `receipt_attempt` plus `message`. Immutable decoded fields must agree for the same chain/topic/gossip ID; later attempts may expose previously unavailable fields. `committee` can change when reprocessing uses another state. Never resolve a metadata conflict by choosing an arbitrary row, and never count reprocessing or export retries as additional signers. If retained telemetry state is evicted, count the loss; do not regenerate a receipt or invent unknown metadata. A summary that cannot fit the configured record bound is dropped with loss accounting, never truncated.
+
+#### Canonical aggregation bitlist
+
+For up to **2,048 data bits**, encode `aggregation_bits` as `{bit_length: N, ssz: "0x..."}`. The string is lowercase, even-length hex of the original canonical SSZ `Bitlist` serialization **including its delimiter**. No base64, textual bit strings or proof bytes are included. It has exactly `floor(N / 8) + 1` bytes. Within byte `i`, the least-significant bit is position `8*i`. Data positions are `0` through `N-1`; position `N` is a required `1` delimiter, and every bit above `N` in the final byte is zero. When N is divisible by eight, the final byte is exactly `01`. For N=0, the encoding is `0x01` and signers=0; whether an empty aggregate is valid is a separate protocol check. For N=10 and signer positions 0, 3 and 9, the encoding is `0x0906`, signers=3. There is no fixed-width padding.
+
+`bit_length` is the decoded list's logical length, not its popcount or an assumed committee size. Always check serialized length, delimiter/unused bits, and `signers=popcount(data bits)` when these fields are exposed. Never count the delimiter as a signer. If a decoded bitlist has more than 2,048 data bits, emit `{bit_length: N, missing: "limit_exceeded"}` and retain the other available metadata; do not export a prefix. This fixed telemetry bound keeps the normal maximum to 257 bytes (516 hex characters including `0x`), even for oversized-but-decodable invalid input. `{missing: "not_exposed"}` denotes a hook gap. Neither missing form permits reconstructing a signer set from its count. Valid workloads beyond this bound require a future contract change before claiming complete signer coverage.
+
+`committee` is either `{members: N, state_root: "0x..."}`, the same object with `state_root: {missing: "not_exposed"}`, or `{missing: "not_checked"|"missing_state"|"not_exposed"}`. `members` is the length of the actual ordered validator committee used by this attempt, and `state_root` identifies that exact state, not an unrelated head or target root. Expose an already known root; do not compute an entire beacon-state tree hash solely for measurement. `not_checked` means this path did not consult a committee; `missing_state` means the required state was unavailable; `not_exposed` means instrumentation lacks the assignment. A known committee whose length differs from the decoded bitlist may legitimately occur on a rejected message; retain both values. Accepted/usable aggregates and successful local publications must agree with the committee length when it is exposed, and must not report `invalid_committee_bits`.
+
+For a fixed, resolved committee assignment, union bit positions within `(chain, vote.slot, committee_index, attestation_data_root, assignment)` to obtain unique claimed signers. For **usable coverage**, include only attempts with an actual `usable` timestamp and deduplicate the union at that cutoff. An accepted verdict alone, a publication, or a holding queue is not usable. `already_available` adds no new usable time or signers without its earlier insertion record. A deferred-but-inserted result is pool available, not proof of current-block eligibility. These events describe historical pool availability; they do not track later eviction, reorg removal or final selection, so do not present the cumulative union as current packable coverage.
+
+Bit position j maps to element j of the committee under the state used by that attempt. Across reorgs/clients/states, equal slot/index alone does not prove equal ordered assignments. Use known state identities plus an authoritative committee mapping/equality check; distinct state roots can still have identical committees. Without that check, partition or flag the ambiguous records rather than unioning them. Missing state identity means cross-state equality is unproven, not that the current canonical committee can be substituted. This permits per-node, per-assignment usable participation without requiring another sentry to observe the aggregate, while keeping absolute validator-index and canonical-inclusion claims conditional on a sound state mapping. The full data root prevents different payload votes being combined, but it does not replace committee identity or signature validation.
 
 For a failed library publication before ID creation, `message` is `{topic, missing: "not_created"}`; only failed outcomes allow this shape. Optional `handoff` records an earlier application enqueue separately. Optional `recipient_count` is the library-reported count, not confirmed delivery. Preserve `duplicate_suppressed` and `accepted_zero_recipients` reasons where applicable; neither proves transmission. Exclude these from sender-attributed dissemination samples.
 
@@ -252,7 +292,7 @@ Generate `service.instance.id` once at process startup and use it as `process_id
 
 ### Wire representation
 
-Export through OTLP LogsService using **LogRecord EventName**, without requiring TraceId or SpanId. No legacy event-name attribute fallback is defined in version 0.2. Use default SeverityNumber `INFO` (9); producers may use `ERROR` (17) for a recorded local operation failure. Do not define a contract-specific SeverityText. Body may be absent or an optional human-readable display string; it must contain no structured event payload and is not used for calculations or retry identity.
+Export through OTLP LogsService using **LogRecord EventName**, without requiring TraceId or SpanId. No legacy event-name attribute fallback is defined in version 0.3. Use default SeverityNumber `INFO` (9); producers may use `ERROR` (17) for a recorded local operation failure. Do not define a contract-specific SeverityText. Body may be absent or an optional human-readable display string; it must contain no structured event payload and is not used for calculations or retry identity.
 
 | Normalized field | OTLP location |
 | --- | --- |
@@ -261,7 +301,7 @@ Export through OTLP LogsService using **LogRecord EventName**, without requiring
 | `node_id` | Resource attribute `eth.node.id`. |
 | `service_name` | Standard resource attribute `service.name`. |
 | `process_id` | Standard resource attribute `service.instance.id`. |
-| `schema_version` | String log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.2`. |
+| `schema_version` | String log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.3`. |
 | `event_seq` | Integer log attribute `eth.telemetry.event_seq`. |
 | `context_id` | String log attribute `eth.telemetry.context_id`. |
 | `mode` | String log attribute `eth.telemetry.mode`. |
@@ -285,7 +325,9 @@ The router reconstructs the normalized record before JSON Schema and lifecycle v
 
 [registry/](registry/) is a Weaver semantic-convention registry for the shared metadata/resources and all ten PQ events. [REGISTRY.md](REGISTRY.md) gives pinned commands for checking it, generating documentation and live-checking real OTLP. Scalar types and event attribute requirements are registered. Structurally meaningful maps/arrays use `any` in Weaver 0.28; **the JSON Schema remains required for their nested structure, conditional fields, ranges and lifecycle checks**. Weaver does not prove cross-client gossip-ID compatibility or correct measurement hooks.
 
-This is a breaking wire change from `pq.measurement/0.1`: renamed shared attributes, standard service instance identity, attributes instead of structured Body, required service identity, and separate enable/configuration controls. Do not decode 0.1 records as 0.2. Existing Lighthouse images through commit `2fd31f14` still emit 0.1 and use the old flag; publishing this spec does not update them. There is no required dual-format client or compatibility layer. Coordinate the exporter/router rollout and keep old records version-labeled.
+Version **0.3** makes decoded metadata explicit and requires bounded signer bitlists (or explicit field gaps) on aggregate summaries. It removes optional metadata from first-receipt records, keeping that hook before decoding. This strengthens the strict **0.2** schema incompatibly, so the wire version and registry version advance to `eth.telemetry/0.3` and `0.3.0`. The envelope layout, OTLP mapping, enable flag, event names and transport settings stay the same. The prior [0.2 contract is preserved at commit 54e255b](https://github.com/ethDreamer/pq-measurement-spec/tree/54e255b742ef6046262ffca48193682fc80f7452). Do not relabel 0.2 records or infer missing bitlists from counts; route by the declared version. Mixed-version timing comparisons may use genuinely equivalent fields, but report metadata/signer coverage separately.
+
+Version 0.2 previously changed the wire format from `pq.measurement/0.1`, including attribute mapping and enable/configuration controls. Those records likewise need their own versioned intake. No dual-format exporter or automatic migration is required. Publishing this contract does not update clients or ingestion; coordinate and test the rollout before claiming the new coverage.
 
 ## 8. Shared examples and acceptance
 
@@ -304,4 +346,4 @@ Structural validation is necessary but insufficient. Clients/routers also implem
 
 Before declaring cross-client conformance, teams must compare their named code hooks and test a real signed aggregate across two clients: the same bytes/topic must produce the same existing gossip ID, and publication/receipt must join. Supply a shared captured message fixture with the expected ID for the chosen network version; illustrative IDs here do not test the gossip algorithm. Verify instrumentation overhead with matched collection-off/on runs, including an unavailable collector.
 
-The measurement boundaries incorporate source-hook feasibility reviews of Lighthouse, Lodestar, Prysm and Teku. Version 0.2 changes packaging/export configuration and clarifies batch applicability; it does not certify any client implementation. The registry/fixture checks recorded in validation.json are local tooling checks, not a live client/Xatu pilot or cross-client gossip test.
+The measurement boundaries incorporate source-hook feasibility reviews of Lighthouse, Lodestar, Prysm and Teku. Version 0.3 adds metadata and bitlist requirements; it does not certify any client implementation. The registry/fixture checks recorded in validation.json are local tooling checks, not a live client/Xatu pilot or cross-client gossip test.

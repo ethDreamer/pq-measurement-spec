@@ -36,7 +36,7 @@ def main():
     version = subprocess.check_output([args.weaver, "--version"], text=True).strip()
     if version != "weaver 0.28.0":
         raise SystemExit(f"Use tested Weaver 0.28.0 (found {version})")
-    records = read("examples.json") + [c["record"] for c in read("conformance-shapes.json")["valid"]]
+    records = read("examples.json") + [c["record"] for c in read("conformance-shapes.json")["valid"]] + [c["record"] for c in read("conformance-metadata.json")["valid"]]
     grpc_port, admin_port = free_port(), free_port()
     while grpc_port == admin_port:
         admin_port = free_port()

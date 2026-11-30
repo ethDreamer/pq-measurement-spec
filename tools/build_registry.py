@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "schema.json").read_text())
 EVENTS = SCHEMA["properties"]["event_name"]["enum"]
 COMMON = {
-    "eth.telemetry.schema_version": ("string", "Wire contract version; selects the normalized record and OTLP mapping.", "eth.telemetry/0.2"),
+    "eth.telemetry.schema_version": ("string", "Wire contract version; selects the normalized record and OTLP mapping.", "eth.telemetry/0.3"),
     "eth.telemetry.event_seq": ("int", "Logical sequence assigned before export admission; unique within the process instance.", 42),
     "eth.telemetry.context_id": ("string", "Immutable context identifier scoped to the emitting process instance.", "context-1"),
     "eth.telemetry.mode": ("string", "Production observations, separate experiments, or replayed workloads.", "production"),
@@ -31,6 +31,9 @@ BRIEFS = {
     "aggregate_traffic": "Ten complete or explicitly unknown 100 ms payload-copy buckets for one topic.",
 }
 FIELD_BRIEFS = {
+    "metadata_status": "Whether a complete aggregate object was decoded/constructed; decoded claims are not verified votes.",
+    "vote": "Required decoded vote fields, bounded SSZ signer bitlist and state-dependent committee context, with explicit field gaps.",
+    "sizes": "Exact whole-object SSZ, observed compressed payload and inner proof byte lengths, or explicit unavailable values.",
     "queued": "Captured eligibility/admission boundary, or an explicit missing reason.",
     "started": "Captured execution-start boundary, or an explicit missing reason.",
     "finished": "Captured execution-finish boundary, or an explicit missing reason.",
