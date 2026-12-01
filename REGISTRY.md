@@ -66,6 +66,8 @@ The metadata semantic helper must run after JSON Schema validation. A passing We
 
 Neither Weaver nor JSON Schema proves that timestamps came from the stated code boundary, that backend and caller durations were not double counted, that an absent event reflects loss versus no applicable work, that a real cross-client gossip ID matches, or that collection overhead is acceptable. Keep the lifecycle scenarios in [conformance-cases.json](conformance-cases.json), compare actual hook mappings, and run a collection-off/on client pilot. `pq.validation_batch` is only applicable to a real inseparable validation batch; its absence on an individual-only path is correct.
 
+The [exporter-health contract](EXPORTER_HEALTH.md) is operational Prometheus conformance, separate from the event registry. Its counter and process-coverage scenarios in `conformance-cases.json` require controlled client/collector tests; the static/protobuf fixture checks do not execute or certify them. No registry or event-schema version change is required for these operational requirements.
+
 ## Reference sources
 
 - [OTel event conventions](https://opentelemetry.io/docs/specs/semconv/general/events/) — EventName, attributes, source timestamps, severity and display-only Body.

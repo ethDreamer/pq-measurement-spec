@@ -221,9 +221,13 @@ No additional per-message traffic or hardware event is required. The deployment 
 | Throttling/steal | Duration or ratio with exact metric definition and units, where available. |
 | Clock | Sync status, offset defined as local minus reference UTC in seconds, error estimate in seconds, and sample time. Unavailable precision is explicit. |
 | Coverage | Sync status, aggregate-topic subscription status, relevant subnet coverage and peer count over time. |
-| Measurement loss | Generated/dropped logical records by event family, plus summary-state evictions; cumulative per process, with retries excluded from generated counts. |
+| Measurement/exporter health | Generated and terminally dropped logical records by event, failed export calls, and applicable pre-record loss/summary-state evictions; cumulative per emitting process. See the mandatory [exporter-health contract](EXPORTER_HEALTH.md). |
 
 Record counter gaps and unsupported mappings. Host CPU/clock data may come from existing exporters; clients need not duplicate it. Histograms are supplemental, with documented boundaries and units, and cannot substitute for per-operation records. Use only current-slot vote fields for slot normalization; receipt slot is not vote slot.
+
+### Exporter health for every emitting process
+
+Clients and deployments **MUST** implement the [operational Prometheus requirements](EXPORTER_HEALTH.md), including separate VC processes. The minimum covers generated records, terminally dropped records and failed export calls, with bounded labels, visible zeros and explicit SDK limitations. Existing metric names can be mapped when their semantics agree. These are health metrics on each process's existing private endpoint, not an eleventh PQ event or new wire fields; the schema remains `eth.telemetry/0.3`.
 
 ### Short aggregate-traffic buckets
 
@@ -317,7 +321,7 @@ Use a documented instrumentation scope name/version for each emitter. No generic
 
 Reuse SDK batching rather than writing a second bespoke transport when practical, but verify behavior in the pinned SDK. SDK defaults do not establish conformance. Admission and summary state must be bounded, record size/depth bounded, and queue exhaustion must drop/count records instead of waiting for export. Constructing attributes and accessing internal locks still has a cost on the calling thread; test it. Configure attribute count/value limits so required fields are not silently truncated. If a complete record cannot be admitted without truncation, drop it and count the loss.
 
-Retain generated/dropped counts by event family, summary evictions and export failures. SDK retry/partial-rejection behavior must not silently turn loss into success. An export timeout can be ambiguous delivery; keep deduplication IDs across retries. If the SDK cannot expose exact per-family export loss, retain a thin accounting adapter or explicitly report unconfirmed delivery; do not claim unavailable precision. On shutdown, stop producers, preserve completed traffic windows/results, then drain within a bounded deadline before runtime teardown. Collector stalls must never extend shutdown indefinitely.
+Retain generated/dropped counts by event family, summary evictions and export failures according to the [exporter-health accounting boundaries](EXPORTER_HEALTH.md#minimum-counters-and-boundaries). Retriable export failures are not terminal record drops; pre-record observation loss is separate from generated records. SDK retry/partial-rejection behavior must not silently turn loss into success. An export timeout can be ambiguous delivery; keep deduplication IDs across retries. If the SDK cannot expose exact per-family export loss, retain a thin accounting adapter or explicitly report unconfirmed delivery; do not claim unavailable precision. On shutdown, stop producers, preserve completed traffic windows/results, then drain within a bounded deadline before runtime teardown. Collector stalls must never extend shutdown indefinitely.
 
 The router reconstructs the normalized record before JSON Schema and lifecycle validation. It preserves IDs, exact timestamps and context references. Additional OTel transport/resource metadata and display Body are stored separately, not inserted into the strict event payload. Xatu protobuf field numbering is a transport detail; round-trip the normalized record without loss. No attributes are added to gossip messages.
 

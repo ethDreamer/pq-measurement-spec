@@ -114,6 +114,8 @@ Capture timestamps at the measurement boundary, not when a record is exported. U
 
 Distinguish one native backend API call from async caller/promise or external RPC duration. Native elapsed time can include internal lock waiting and is not CPU time; caller time can also include worker queueing. Document conversion/serialization boundaries and retain failure timings. Exact internal lock-wait separation is not required. For all clients, label unavailable timing boundaries rather than substituting another interval under the same name.
 
+Every process emitting PQ events, including a separate VC, must expose and have collected the [exporter-health minimum](EXPORTER_HEALTH.md): generated records, terminally dropped records and failed export calls on its existing private Prometheus endpoint. Keep retries, pre-record observation loss and summary-state evictions distinct; expose supported counters at zero from startup, declare SDK blind spots, and retain process resets and scrape gaps. Export success does not prove durable ingestion.
+
 Track dropped measurement records and incomplete timing summaries. Distinguish absent values from zero, and measurement loss from failed duties. Preserve failed, cancelled, suppressed, and unfinished work alongside successful samples.
 
 Measurements must be collected without blocking duties. Compare matched runs with collection enabled and disabled to quantify its CPU, memory, traffic, and timing impact.

@@ -278,6 +278,56 @@
       "name": "metadata_bound_and_loss",
       "action": "Decode a bitlist exceeding 2048 positions, or exceed the exporter record limit.",
       "expected": "Oversized bitlist is represented with its actual bit_length and missing=limit_exceeded, never a truncated prefix. A whole record that cannot fit is dropped/counted, not silently attribute-truncated."
+    },
+    {
+      "name": "exporter_health_zero_and_process_coverage",
+      "action": "Start event-enabled BN and separate VC with no event traffic; also test an integrated BN/VC process and an unsupported hook.",
+      "expected": "Each emitting process has its own collected private metrics endpoint and mapped role. Supported minimum counters are visible at zero before increments; missing targets or unsupported hooks are not zero-loss evidence. Integrated BN/VC has one endpoint and one process total, not duplicate scrapes."
+    },
+    {
+      "name": "exporter_health_queue_overflow",
+      "action": "Construct ten logical records of one event name; admit seven and reject three because the exporter queue is full.",
+      "expected": "Generated increases by 10, terminally dropped by 3 (queue_full when reasons are exposed), and failed export calls by 0. The duty path does not wait for queue capacity. Record-invalid/record-too-large rejection after construction follows the same generated/drop rule with the corresponding bounded reason."
+    },
+    {
+      "name": "exporter_health_pre_record_loss",
+      "action": "Evict one retained summary-state entry before constructing a terminal record; separately lose a traffic observation to contention.",
+      "expected": "Separate state/observation-loss accounting increases in its declared units; neither loss fabricates a generated or dropped logical record. The traffic bucket is unknown. Do not infer one missing record per eviction or add overlapping loss counters."
+    },
+    {
+      "name": "exporter_health_retry_then_success",
+      "action": "Construct a ten-record batch; fail two observed exporter calls while retaining it, then successfully submit it. Include a replay of an existing context.",
+      "expected": "Generated increases once per new logical record, failed calls by 2 and terminal drops by 0. Replayed context does not increase generated. Retries retain record IDs/payloads. Hidden SDK network retries are not invented; successful submission is not durable delivery."
+    },
+    {
+      "name": "exporter_health_terminal_failure",
+      "action": "Construct a four-record batch; make three failed observed calls, then discard it after retry exhaustion. Separately exercise expiry and bounded shutdown discard.",
+      "expected": "Generated increases by 4, failed calls by 3 and terminal drops by 4 once, not 12; retry_exhausted is the recommended reason. Expiry/shutdown count each known discarded record once. Timeout abandonment can count a terminal local drop even if remote acceptance is uncertain."
+    },
+    {
+      "name": "exporter_health_partial_rejection",
+      "action": "Receive observable terminal partial-success rejection of two records from a ten-record single-family batch, then repeat with a mixed-family batch whose rejected identities are hidden.",
+      "expected": "Single-family terminal drops increase by 2; whole-call errors stay 0 for the successful partial-response call. Mixed-family known rejection total uses event=unknown unless attribution is exposed; do not distribute it or fabricate identities. The partial-success request is not retried; a warning with zero rejected records adds no drops. Replayed records do not inflate unique logical drops."
+    },
+    {
+      "name": "exporter_health_opaque_sdk",
+      "action": "Successfully submit ten records through an SDK that hides partial responses and terminal downstream losses.",
+      "expected": "Expose 10 unconfirmed record submissions and declare the SDK blind spot; do not report unavailable rejections as zero or claim ten durable records. Known queue drops and visible failed calls still count. An adapter exposing the actual responses is an alternative."
+    },
+    {
+      "name": "exporter_health_restart_and_scrape_gap",
+      "action": "Restart a VC under the same stable scrape target; also miss scrapes around a short-lived emitter.",
+      "expected": "Counters reset with the process, event process UUID changes, and the time-bounded mapping retains both lifetimes. Counter-aware rates are calculated per target before aggregation. Missing increments remain unknown; reconnect or context changes alone do not reset counters."
+    },
+    {
+      "name": "exporter_health_cardinality_and_overhead",
+      "action": "Exercise many slots, gossip IDs and errors while the collector is stalled; compare collection enabled/disabled in a controlled pilot.",
+      "expected": "Series count stays bounded by the fixed event/reason vocabulary and existing process targets. No per-record IDs or raw errors become labels; no recursive health events, queue walks, extra record serialization or blocking duty-path locks. Shutdown ends within its drain deadline; observed terminal discards remain counted."
+    },
+    {
+      "name": "exporter_health_layer_boundaries",
+      "action": "Observe client SDK success and advancing Xatu receiver acceptance while a downstream processor queue drops items.",
+      "expected": "Sender and receiver success are not interpreted as sink admission or durable storage. Processor drops remain visible beside client and receiver health, with retry/reset/scrape limitations. No generated-minus-dropped or sender-versus-receiver subtraction is claimed as exact durable delivery."
     }
   ]
 }
