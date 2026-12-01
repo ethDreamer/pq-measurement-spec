@@ -296,23 +296,58 @@
     },
     {
       "name": "exporter_health_retry_then_success",
-      "action": "Construct a ten-record batch; fail two observed exporter calls while retaining it, then successfully submit it. Include a replay of an existing context.",
-      "expected": "Generated increases once per new logical record, failed calls by 2 and terminal drops by 0. Replayed context does not increase generated. Retries retain record IDs/payloads. Hidden SDK network retries are not invented; successful submission is not durable delivery."
+      "action": "Where the exporter supports retries, construct a ten-record batch, fail two observed exporter calls while retaining it, and then acknowledge the retry. Record any separate context replay.",
+      "expected": "Generated increases by 10, failed calls by 2 and terminal drops by 0. Retries retain record IDs and payloads. Replaying an existing context adds no generation. Count observed calls at the declared boundary. For SDK-internal retries, compare receiver requests separately from the SDK call counter."
     },
     {
       "name": "exporter_health_terminal_failure",
-      "action": "Construct a four-record batch; make three failed observed calls, then discard it after retry exhaustion. Separately exercise expiry and bounded shutdown discard.",
-      "expected": "Generated increases by 4, failed calls by 3 and terminal drops by 4 once, not 12; retry_exhausted is the recommended reason. Expiry/shutdown count each known discarded record once. Timeout abandonment can count a terminal local drop even if remote acceptance is uncertain."
+      "action": "Construct a four-record batch. If call retries are supported, make three failed observed calls and then discard it after retry exhaustion. Otherwise discard it after the first failed call. Separately exercise expiry and bounded shutdown discard.",
+      "expected": "Generated increases by 4, failed calls match the 3 or 1 observed failures, and terminal drops increase by 4 once. Use retry_exhausted when appropriate. Expiry and shutdown count each known discarded record once. Timeout abandonment can count a terminal local drop even if remote acceptance is uncertain."
+    },
+    {
+      "name": "exporter_health_full_acknowledgement",
+      "action": "Over each supported transport, send ten fresh records of one family. Run once with partial_success unset and once with a decoded partial_success at its default value, zero count and empty message.",
+      "expected": "In each run generated increases by 10, failed calls and terminal drops stay unchanged, and the immediate receiver acknowledges 10 submissions. A mapped receiver-acknowledgement counter adds 10. Both variants take the full acknowledgement path. Check downstream ingestion separately."
     },
     {
       "name": "exporter_health_partial_rejection",
-      "action": "Receive observable terminal partial-success rejection of two records from a ten-record single-family batch, then repeat with a mixed-family batch whose rejected identities are hidden.",
-      "expected": "Single-family terminal drops increase by 2; whole-call errors stay 0 for the successful partial-response call. Mixed-family known rejection total uses event=unknown unless attribution is exposed; do not distribute it or fabricate identities. The partial-success request is not retried; a warning with zero rejected records adds no drops. Replayed records do not inflate unique logical drops."
+      "action": "Over each supported transport, send ten fresh records of one family and return gRPC OK or HTTP 200 with rejected_log_records=1. Exercise the deployed SDK path when it represents the acknowledgement as a typed error.",
+      "expected": "Generated increases by 10, terminal drops by 1 for that family, and failed calls by 0. The immediate receiver acknowledges 9 submissions and a mapped acknowledgement counter adds 9. Any parallel rejection diagnostic adds 1 submission and overlaps the drop. The receiver sees exactly one request for this batch."
+    },
+    {
+      "name": "exporter_health_all_rejected",
+      "action": "Return gRPC OK or HTTP 200 with rejected_log_records=10 for ten fresh records of one family.",
+      "expected": "Generated increases by 10, terminal drops by 10, failed calls by 0, and the acknowledged remainder is zero. The receiver sees exactly one request for this batch."
+    },
+    {
+      "name": "exporter_health_zero_rejection_warning",
+      "action": "Return gRPC OK or HTTP 200 with rejected_log_records=0 and a nonempty diagnostic message for ten fresh records.",
+      "expected": "Generated increases by 10, terminal drops and failed calls stay unchanged, and the immediate receiver acknowledges all 10. A warning diagnostic, if present, counts one response using bounded labels. The receiver sees exactly one request for this batch."
+    },
+    {
+      "name": "exporter_health_partial_mixed_family",
+      "action": "Send ten fresh PQ records drawn from two families. Return gRPC OK or HTTP 200 with rejected_log_records=3 and no record identities. For an exporter that segregates families, send both through the normal worker and verify request grouping on the wire.",
+      "expected": "For a mixed request generated increases once per fresh record for its own event, terminal dropped{event=unknown} by 3, and failed calls by 0. There are 7 receiver-acknowledged submissions in aggregate, with family attribution unresolved. For separate requests, each response applies to its own request and family. No partially acknowledged request is retried."
+    },
+    {
+      "name": "exporter_health_partial_context_reannouncement",
+      "action": "For an exporter that reannounces context, reject the retained context in a valid partial response. Observe the idle worker, then trigger an independent reannouncement using a later data batch or normal recovery. Admit it, then reject a later reannouncement. In a separate run, abandon an unacknowledged retained context at bounded shutdown. If fresh data and previously acknowledged context can share a wire request, reject one of those two submissions without an identity.",
+      "expected": "The valid partial response triggers no request retry. Reannouncement keeps the original key and payload and adds no generation. Count observed context rejections in submission units. An acknowledged context adds no logical drop on replay rejection. Abandoning context that was never acknowledged adds one logical drop once. With mixed eligibility and no rejected identity, report the exact submission rejection count with unresolved logical-drop attribution."
+    },
+    {
+      "name": "exporter_health_whole_request_failure",
+      "action": "Send ten fresh records and return a terminal unsuccessful gRPC or HTTP status for one observed call. In a separate run, withhold an acknowledgement until timeout and have the sender abandon the batch.",
+      "expected": "For each run generated increases by 10, failed calls by 1 and terminal drops by 10 once, with zero acknowledged submissions or partial-rejection increments. If data are retained under a retry policy, the terminal increment occurs only upon discard. A deadline records sender abandonment while leaving remote admission uncertain."
+    },
+    {
+      "name": "exporter_health_invalid_acknowledgement",
+      "action": "For actual requests with ten log records, return gRPC OK or HTTP 200 with rejected_log_records=-1 and then 11 in separate runs. Exercise multiple wire resource/scope groups if supported, and an undecodable response body where the transport can deliver one. Use terminal abandonment for the invalid replies.",
+      "expected": "In each run generated increases by 10, failed calls by 1 and terminal local drops by 10 once. No rejected-submission count or acknowledged remainder is inferred from the invalid reply. Count records in the wire request rather than resources, scopes or event names. The invalid count is neither clamped nor substituted for the actual rejection count."
     },
     {
       "name": "exporter_health_opaque_sdk",
-      "action": "Successfully submit ten records through an SDK that hides partial responses and terminal downstream losses.",
-      "expected": "Expose 10 unconfirmed record submissions and declare the SDK blind spot; do not report unavailable rejections as zero or claim ten durable records. Known queue drops and visible failed calls still count. An adapter exposing the actual responses is an alternative."
+      "action": "For a legacy opaque SDK path, have the receiver reject one of ten records in a structured partial acknowledgement that is hidden from the exporter. Exercise the SDK's success or failed return as applicable.",
+      "expected": "Declare a conformance gap for the transport and report rejection and acknowledgement counts as unknown. An opaque SDK success contributes 10 unconfirmed submissions. A failed SDK return with no usable acknowledgement contributes zero successful submissions and one observed failed call. Known queue losses and terminal local discards still count. Conformance requires exposing the structured acknowledgement."
     },
     {
       "name": "exporter_health_restart_and_scrape_gap",
@@ -326,8 +361,8 @@
     },
     {
       "name": "exporter_health_layer_boundaries",
-      "action": "Observe client SDK success and advancing Xatu receiver acceptance while a downstream processor queue drops items.",
-      "expected": "Sender and receiver success are not interpreted as sink admission or durable storage. Processor drops remain visible beside client and receiver health, with retry/reset/scrape limitations. No generated-minus-dropped or sender-versus-receiver subtraction is claimed as exact durable delivery."
+      "action": "In a controlled receiver/processor test, observe a local admission acknowledgement and then fail the admitted record's downstream processor export. For a legacy receiver whose acceptance precedes admission, observe downstream queue refusal separately.",
+      "expected": "Acknowledgements retain the receiver's documented boundary. Processor losses remain visible beside client and receiver health, with retry, reset and scrape limitations. Use independent storage and freshness evidence to establish downstream progress."
     }
   ]
 }

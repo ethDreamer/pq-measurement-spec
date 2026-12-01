@@ -66,7 +66,7 @@ The metadata semantic helper must run after JSON Schema validation. A passing We
 
 Neither Weaver nor JSON Schema proves that timestamps came from the stated code boundary, that backend and caller durations were not double counted, that an absent event reflects loss versus no applicable work, that a real cross-client gossip ID matches, or that collection overhead is acceptable. Keep the lifecycle scenarios in [conformance-cases.json](conformance-cases.json), compare actual hook mappings, and run a collection-off/on client pilot. `pq.validation_batch` is only applicable to a real inseparable validation batch; its absence on an individual-only path is correct.
 
-The [exporter-health contract](EXPORTER_HEALTH.md) is operational Prometheus conformance, separate from the event registry. Its counter and process-coverage scenarios in `conformance-cases.json` require controlled client/collector tests; the static/protobuf fixture checks do not execute or certify them. No registry or event-schema version change is required for these operational requirements.
+For operational Prometheus conformance, run the [exporter-health acceptance scenarios](EXPORTER_HEALTH.md#compatibility-and-conformance) in `conformance-cases.json` against the actual client exporter and a controlled receiver for each supported transport. Record the wire responses, request counts and counter deltas, including the no-retry check for populated valid partial success. The static/protobuf fixture tools cover event records. The transport scenarios require a client-specific test harness and leave the registry and event-schema version unchanged.
 
 ## Reference sources
 
