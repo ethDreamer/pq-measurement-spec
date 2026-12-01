@@ -1,4 +1,13 @@
 {
+  "cl_family": {
+    "examples": 8,
+    "valid_shapes": 13,
+    "invalid_shapes_rejected": 23,
+    "valid_sequences": 5,
+    "invalid_sequences_rejected": 9,
+    "protobuf_roundtrip_records": 21,
+    "mixed_family_and_wire_negatives": "passed"
+  },
   "schema_version": "eth.telemetry/0.3",
   "schema_valid": true,
   "example_records_validated": 18,
@@ -21,44 +30,82 @@
     "generated_docs": "passed"
   },
   "live_check": {
-    "records_observed": 53,
+    "records_observed": 74,
     "advice_levels": {
-      "improvement": 1005,
-      "information": 180
+      "improvement": 1367,
+      "information": 191
     },
     "events_observed": {
-      "pq.aggregate_processed": 20,
-      "pq.validation_batch": 2,
-      "pq.aggregate_received": 2,
       "pq.context": 2,
+      "pq.duty_scheduled": 2,
       "pq.operation_admitted": 4,
+      "pq.operation_completed": 12,
       "pq.aggregate_published": 4,
+      "pq.aggregate_received": 2,
+      "pq.aggregate_processed": 20,
       "pq.duty_completed": 2,
       "pq.aggregate_traffic": 3,
-      "pq.duty_scheduled": 2,
-      "pq.operation_completed": 12
+      "pq.validation_batch": 2,
+      "eth.cl.context": 2,
+      "eth.cl.object_published": 7,
+      "eth.cl.object_received": 4,
+      "eth.cl.object_processed": 8
     },
-    "note": "Fixture-only loopback OTLP/gRPC; development/optional-field advisories are expected."
+    "note": "Current mixed PQ/CL fixture-only loopback OTLP/gRPC. Positive exit 0; required-field negatives exit 1. Development/optional-field advisories expected. This replaces prior PQ-only fixture evidence, not deployed-client evidence."
   },
   "live_check_negative": {
-    "records_observed": 53,
+    "records_observed": 74,
     "advice_levels": {
-      "improvement": 1004,
-      "information": 180,
+      "improvement": 1366,
+      "violation": 1,
+      "information": 191
+    },
+    "events_observed": {
+      "pq.context": 2,
+      "pq.duty_scheduled": 2,
+      "pq.operation_admitted": 4,
+      "pq.operation_completed": 12,
+      "pq.aggregate_published": 4,
+      "pq.aggregate_received": 2,
+      "pq.aggregate_processed": 20,
+      "pq.duty_completed": 2,
+      "pq.aggregate_traffic": 3,
+      "pq.validation_batch": 2,
+      "eth.cl.context": 2,
+      "eth.cl.object_published": 7,
+      "eth.cl.object_received": 4,
+      "eth.cl.object_processed": 8
+    },
+    "note": "Current mixed PQ/CL fixture-only loopback OTLP/gRPC. Positive exit 0; required-field negatives exit 1. Development/optional-field advisories expected. This replaces prior PQ-only fixture evidence, not deployed-client evidence."
+  },
+  "live_check_cl_negative": {
+    "records_observed": 74,
+    "advice_levels": {
+      "improvement": 1366,
+      "information": 191,
       "violation": 1
     },
     "events_observed": {
-      "pq.aggregate_published": 4,
-      "pq.aggregate_traffic": 3,
       "pq.context": 2,
-      "pq.operation_completed": 12,
-      "pq.duty_completed": 2,
-      "pq.validation_batch": 2,
       "pq.duty_scheduled": 2,
-      "pq.aggregate_processed": 20,
       "pq.operation_admitted": 4,
-      "pq.aggregate_received": 2
+      "pq.operation_completed": 12,
+      "pq.aggregate_published": 4,
+      "pq.aggregate_received": 2,
+      "pq.aggregate_processed": 20,
+      "pq.duty_completed": 2,
+      "pq.aggregate_traffic": 3,
+      "pq.validation_batch": 2,
+      "eth.cl.context": 2,
+      "eth.cl.object_published": 7,
+      "eth.cl.object_received": 4,
+      "eth.cl.object_processed": 8
     },
-    "note": "Fixture-only loopback OTLP/gRPC; development/optional-field advisories are expected."
+    "note": "Current mixed PQ/CL fixture-only loopback OTLP/gRPC. Positive exit 0; required-field negatives exit 1. Development/optional-field advisories expected. This replaces prior PQ-only fixture evidence, not deployed-client evidence."
+  },
+  "validation_environment": {
+    "python": "Python 3.13; tools/requirements.txt",
+    "weaver": "0.28.0",
+    "scope": "Static and local-loopback fixtures only; no client or Xatu deployment test."
   }
 }

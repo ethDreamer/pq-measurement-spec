@@ -1,6 +1,6 @@
 # Registry and conformance tooling
 
-The reusable envelope and `pq.*` family are defined as a Weaver semantic-convention registry in [registry/](registry/). It includes event names, typed scalar attributes, shared metadata and resource identity. The committed [event attribute reference](docs/events.md) is generated from it.
+The reusable envelope and the independently enabled `pq.*` and `eth.cl.*` families are defined as a Weaver semantic-convention registry in [registry/](registry/). It includes event names, typed scalar attributes, shared metadata and resource identity. The committed [event attribute reference](docs/events.md) is generated from it.
 
 This is an experimental community registry. It is not a claim that these Ethereum/PQ conventions have been adopted upstream by OpenTelemetry. Standard `service.name`, `service.instance.id` and `error.type` semantics are reused; their local definitions make these checks self-contained/offline. The registry manifest URL identifies this source registry, not a hosted OpenTelemetry schema-migration document. Do not emit it as OTLP `SchemaUrl` or claim automatic schema translation.
 
@@ -24,6 +24,7 @@ Run from the repository root:
 ```sh
 python tools/validate.py
 python tools/build_registry.py --check
+python tools/build_cl_registry.py --check
 weaver registry check -r registry --future
 weaver registry generate markdown docs -r registry
 ```
@@ -37,6 +38,7 @@ weaver registry generate markdown docs -r registry
 ```sh
 python tools/live_check.py --weaver weaver
 python tools/live_check.py --weaver weaver --negative --output out/live-check-negative.json
+python tools/live_check.py --weaver weaver --negative --negative-family cl --output out/live-check-cl-negative.json
 ```
 
 This starts a temporary loopback Weaver receiver, sends the example and valid-shape records through actual OTLP/gRPC protobuf requests, reads its report, and shuts it down. It does **not** start a client, prove messages, or contact Pandaops/Xatu. The positive check must return no violations. The negative check removes a required envelope attribute and must detect a violation. Reports and logs go in ignored `out/`.
@@ -58,7 +60,7 @@ Run a client **implementing version 0.3** with `--telemetry-events=pq`, `OTEL_EX
 
 ## What Weaver does and does not validate
 
-Weaver checks registered event/attribute names, projected scalar types and unconditional required event attributes. The reference mapper/JSON Schema also checks required resource identity; do not assume an unmatched resource entity has been validated for required-field presence by Weaver. Version 0.28 supports nested OTLP values, but its registry projection represents these structured fields as `any`: timing points, references, workload objects, missing-value unions and ordered traffic buckets. Their nested keys/types/ranges and conditional requirements **must still be validated with schema.json after lossless reconstruction**. Strings containing JSON are not substitutes for nested AnyValues.
+Weaver checks registered event/attribute names, projected scalar types and unconditional required event attributes. The reference mapper/JSON Schema also checks required resource identity; do not assume an unmatched resource entity has been validated for required-field presence by Weaver. Version 0.28 supports nested OTLP values, but its registry projection represents these structured fields as `any`: timing points, references, workload objects, missing-value unions and ordered traffic buckets. Their nested keys/types/ranges and conditional requirements **must still be validated with the dispatched `schema.json` (PQ) or `cl.schema.json` (CL) after lossless reconstruction**. Strings containing JSON are not substitutes for nested AnyValues.
 
 Some attributes marked `opt_in` in the projection become required under conditions in the JSON Schema (for example owning-duty or caller timing fields). `error.type` is conditional on a failure; the reference mapping checks its exact derivation. A passing Weaver check alone does not establish these properties.
 
@@ -74,3 +76,5 @@ For operational Prometheus conformance, run the [exporter-health acceptance scen
 - [OTel service resources](https://opentelemetry.io/docs/specs/semconv/resource/service/) — `service.name` and `service.instance.id`.
 - [OTLP exporter configuration](https://opentelemetry.io/docs/specs/otel/protocol/exporter/) — standard logs-specific settings and endpoint precedence/path rules.
 - [Weaver 0.28.0 documentation](https://github.com/open-telemetry/weaver/tree/v0.28.0) — pinned registry/generation/live-check behavior used here.
+
+The CL projection is generated independently by `tools/build_cl_registry.py` into `registry/cl.yaml`; it leaves the PQ projection unchanged. Validate nested CL payloads with `cl.schema.json` and semantic joins with `tools/cl.py`. Registry package version 0.4.0 adds event definitions without changing wire envelope 0.3. The combined validator and live fixture check include CL records and mixed PQ/CL transport. New-family context, origin, whole-object boundaries and rollout requirements are defined in [CL.md](CL.md).

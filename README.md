@@ -1,8 +1,8 @@
-# Ethereum telemetry events — PQ measurement family
+# Ethereum telemetry events — PQ and CL object families
 
-**Version 0.3 · 30 November 2026**
+**Wire envelope 0.3 · Registry 0.4.0 · 1 December 2026**
 
-This repository defines a reusable OpenTelemetry event envelope and its first event family, `pq.*`. Future families such as `eth.cl.block.*` and `eth.el.block.*` can use the same envelope, identity, export configuration and registry. They are not defined or enabled by this version. This is an experimental community registry, not an upstream OpenTelemetry standard.
+This repository defines a reusable OpenTelemetry event envelope, the `pq.*` measurement family and the independently enabled [`eth.cl.*` consensus-object timing family](CL.md). Both use the unchanged `eth.telemetry/0.3` envelope, identity and OTLP Logs configuration. The PQ contract below is unchanged; CL has its own context, schema and `cl` selector. Other families, including `eth.el.*`, are not defined or enabled. This is an experimental community registry, not an upstream OpenTelemetry standard.
 
 The PQ family defines comparable measurements of aggregate dissemination, verification, committee proving, merging, and duty outcomes. It covers actual network activity and duties. Collection must not change subscriptions or schedule additional proving work.
 
@@ -21,7 +21,7 @@ Every record has these required fields:
 | Field | Type and meaning |
 | --- | --- |
 | `schema_version` | Literal `eth.telemetry/0.3`. |
-| `event_name` | Registered event name; this version defines the ten `pq.*` events below. |
+| `event_name` | Registered event name; the PQ schema defines the ten `pq.*` events below; [CL.md](CL.md) defines four independently dispatched CL events. |
 | `node_id` | Stable, operator-assigned logical node/group identity. For PQ, shared by an associated BN and VC/prover. |
 | `service_name` | Nonempty service identity, mapped to standard `service.name`; identify the client and role, for example `lighthouse-bn`. |
 | `process_id` | UUID generated on each emitting process start. |
@@ -31,7 +31,7 @@ Every record has these required fields:
 | `mode` | `production` for live gossip and actual duties. `experiment` and `replay` identify records from separate tooling and are excluded from actual-duty reports. |
 | `data` | Event-specific object in normalized JSON. Each top-level PQ field becomes a `pq.<field>` log attribute; nested values retain their structure. This object is **never** the OTLP Body. |
 
-Counts and indices are JSON integers between 0 and 2^53−1. Times and durations in nanoseconds are unsigned decimal strings; they must remain exact through serialization. IDs/hashes are lowercase `0x` hex with whole bytes. Roots are exactly 32 bytes. Null and extra undeclared fields are invalid. Optional fields are omitted when unavailable; absence never means zero.
+PQ counts and indices are JSON integers between 0 and 2^53−1. Times and durations in nanoseconds are unsigned decimal strings; they must remain exact through serialization. IDs/hashes are lowercase `0x` hex with whole bytes. Roots are exactly 32 bytes. Null and extra undeclared fields are invalid. Optional fields are omitted when unavailable; absence never means zero.
 
 `process_id` is a process-lifetime UUID, **not** an OS PID. It maps to standard `service.instance.id`. References and clock points keep their `process_id` spelling in normalized/nested objects and refer to the same UUID.
 
@@ -257,7 +257,7 @@ All clients expose:
 --telemetry-events=pq
 ```
 
-The value is a comma-separated list of registered event-family selectors, with no whitespace; selectors are case-sensitive. This version defines only `pq`, selecting all applicable `pq.*` events. The option may occur once; duplicate option occurrences are a configuration error. Omission disables these event hooks and export. Empty values/items, unknown selectors and wildcards are startup configuration errors; repeated selectors within the list are idempotent. This version does not enable future families implicitly. Clients may support more registered families in later versions without changing the envelope.
+The value is a comma-separated list of registered event-family selectors, with no whitespace; selectors are case-sensitive. The registered selectors are `pq`, selecting all applicable `pq.*` events, and `cl`, selecting the four [CL object events](CL.md). `pq,cl` explicitly enables both; `pq` alone is unchanged. The option may occur once; duplicate option occurrences are a configuration error. Omission disables these event hooks and export. Empty values/items, unknown selectors and wildcards are startup configuration errors; repeated selectors within the list are idempotent. This version does not enable future families implicitly. Clients may support more registered families in later versions without changing the envelope.
 
 This switch enables **measurement events only**. It must not implicitly enable general tracing, ordinary-log export, extra subnet subscriptions or observer proving experiments. Existing metrics are unaffected. `OTEL_*` variables configure transport/resources but do not, by themselves, enable these event hooks. Traces and ordinary application logs have their own switches. Trace sampling must not sample or suppress measurement events; queue/size/export losses remain explicitly counted.
 
@@ -315,7 +315,7 @@ For example, `data.reason="queue_full"` becomes `pq.reason="queue_full"`; `data.
 
 `error.type` is an additional bounded log attribute on failure outcomes: use the recorded non-`none` reason when one exists, otherwise the bounded outcome value. Failure outcomes here are aggregate validation `rejected|error|dropped|expired|cancelled`; publication `failed`; batch `failed|cancelled`; proof operation `failed|expired|cancelled|discarded_late`; duty `failed|unavailable|missed_deadline`. Do not attach `error.type` to ordinary duplicate suppression, successful publication, or an admitted operation. Its value is derived from the normalized record; it is not another free-form error string. Tools validate this mapping. An aggregate with `pool_outcome=error` also carries `error.type`, using its reason or `pool_error` when no reason is known, even when validation itself succeeded. The exact outcome sets in the schema remain authoritative.
 
-Use a documented instrumentation scope name/version for each emitter. No generic envelope field depends on PQ. Future families define their own payload attribute namespace, schema and enable selector while reusing the `eth.telemetry.*` metadata and resource identity. They must be registered before enablement; this release defines no `eth.cl.*`/`eth.el.*` payloads.
+Use a documented instrumentation scope name/version for each emitter. No generic envelope field depends on PQ. The CL family defines its own `eth.cl.*` payload namespace, schema, context and `cl` selector while reusing the `eth.telemetry.*` metadata and resource identity. Other families must be registered before enablement; this release defines no `eth.el.*` payloads.
 
 ### Bounded collection and delivery
 
@@ -327,7 +327,7 @@ The router reconstructs the normalized record before JSON Schema and lifecycle v
 
 ### Registry and compatibility
 
-[registry/](registry/) is a Weaver semantic-convention registry for the shared metadata/resources and all ten PQ events. [REGISTRY.md](REGISTRY.md) gives pinned commands for checking it, generating documentation and live-checking real OTLP. Scalar types and event attribute requirements are registered. Structurally meaningful maps/arrays use `any` in Weaver 0.28; **the JSON Schema remains required for their nested structure, conditional fields, ranges and lifecycle checks**. Weaver does not prove cross-client gossip-ID compatibility or correct measurement hooks.
+[registry/](registry/) is a Weaver semantic-convention registry for the shared metadata/resources, all ten PQ events and four CL object events. [REGISTRY.md](REGISTRY.md) gives pinned commands for checking it, generating documentation and live-checking real OTLP. Scalar types and event attribute requirements are registered. Structurally meaningful maps/arrays use `any` in Weaver 0.28; **the JSON Schema remains required for their nested structure, conditional fields, ranges and lifecycle checks**. Weaver does not prove cross-client gossip-ID compatibility or correct measurement hooks.
 
 Version **0.3** makes decoded metadata explicit and requires bounded signer bitlists (or explicit field gaps) on aggregate summaries. It removes optional metadata from first-receipt records, keeping that hook before decoding. This strengthens the strict **0.2** schema incompatibly, so the wire version and registry version advance to `eth.telemetry/0.3` and `0.3.0`. The envelope layout, OTLP mapping, enable flag, event names and transport settings stay the same. The prior [0.2 contract is preserved at commit 54e255b](https://github.com/ethDreamer/pq-measurement-spec/tree/54e255b742ef6046262ffca48193682fc80f7452). Do not relabel 0.2 records or infer missing bitlists from counts; route by the declared version. Mixed-version timing comparisons may use genuinely equivalent fields, but report metadata/signer coverage separately.
 
@@ -351,3 +351,7 @@ Structural validation is necessary but insufficient. Clients/routers also implem
 Before declaring cross-client conformance, teams must compare their named code hooks and test a real signed aggregate across two clients: the same bytes/topic must produce the same existing gossip ID, and publication/receipt must join. Supply a shared captured message fixture with the expected ID for the chosen network version; illustrative IDs here do not test the gossip algorithm. Verify instrumentation overhead with matched collection-off/on runs, including an unavailable collector.
 
 The measurement boundaries incorporate source-hook feasibility reviews of Lighthouse, Lodestar, Prysm and Teku. Version 0.3 adds metadata and bitlist requirements; it does not certify any client implementation. The registry/fixture checks recorded in validation.json are local tooling checks, not a live client/Xatu pilot or cross-client gossip test.
+
+### Additive CL registry release
+
+Registry package **0.4.0** adds the independently dispatched [CL object family](CL.md) under shared wire envelope `eth.telemetry/0.3`. `schema.json`, PQ fixtures and PQ required-field semantics remain unchanged. `cl.schema.json` is separate; `pq.context` never resolves CL context references. Deploy receiver/schema/storage support before selecting `cl`; older receivers may acknowledge and discard unsupported names. Changing shared envelope fields or existing PQ/context semantics would require a separate compatibility decision, which this addition does not make.

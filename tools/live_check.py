@@ -31,12 +31,14 @@ def main():
     parser.add_argument("--weaver", default="weaver")
     parser.add_argument("--output", type=Path, default=ROOT / "out/live-check.json")
     parser.add_argument("--negative", action="store_true", help="Remove one required event attribute; expect a finding")
+    parser.add_argument("--negative-family", choices=("pq", "cl"), default="pq", help="Family whose required attribute is removed with --negative")
     args = parser.parse_args()
     validate()
     version = subprocess.check_output([args.weaver, "--version"], text=True).strip()
     if version != "weaver 0.28.0":
         raise SystemExit(f"Use tested Weaver 0.28.0 (found {version})")
     records = read("examples.json") + [c["record"] for c in read("conformance-shapes.json")["valid"]] + [c["record"] for c in read("conformance-metadata.json")["valid"]]
+    records += read("cl.examples.json") + [c["record"] for c in read("cl.conformance.json")["valid"]]
     grpc_port, admin_port = free_port(), free_port()
     while grpc_port == admin_port:
         admin_port = free_port()
@@ -59,10 +61,11 @@ def main():
                 raise RuntimeError("Weaver listener did not start")
             wire = encode(records)
             if args.negative:
-                record = wire.resource_logs[0].scope_logs[0].log_records[0]
+                record = next(log for resource in wire.resource_logs for scope in resource.scope_logs for log in scope.log_records if log.event_name == ("eth.cl.object_received" if args.negative_family == "cl" else "pq.context"))
                 # Missing required envelope metadata should be caught by Weaver,
                 # independently of the full JSON-schema reference mapper.
-                index = next(i for i, a in enumerate(record.attributes) if a.key == "eth.telemetry.event_seq")
+                required_key = "eth.cl.received" if args.negative_family == "cl" else "eth.telemetry.event_seq"
+                index = next(i for i, a in enumerate(record.attributes) if a.key == required_key)
                 del record.attributes[index]
             with grpc.insecure_channel(f"127.0.0.1:{grpc_port}") as channel:
                 response = LogsServiceStub(channel).Export(wire, timeout=10)
@@ -80,7 +83,7 @@ def main():
             elif code != 0:
                 raise RuntimeError(f"Weaver reported violations; inspect {args.output}")
             print(json.dumps({"weaver": version, "otlp_records_sent": len(records),
-                              "negative": args.negative, "weaver_exit": code,
+                              "negative": args.negative, "negative_family": args.negative_family, "weaver_exit": code,
                               "report": str(args.output)}, indent=2))
         finally:
             if process.poll() is None:

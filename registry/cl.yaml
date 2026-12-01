@@ -1,0 +1,310 @@
+groups:
+- id: registry.eth_cl
+  type: attribute_group
+  brief: Consensus-object payload attributes.
+  stability: development
+  attributes:
+  - id: eth.cl.chain
+    type: any
+    brief: Chain; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.client_revision
+    type: string
+    brief: Client revision; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.instrumentation_revision
+    type: string
+    brief: Instrumentation revision; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.protocol
+    type: string
+    brief: Protocol; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.protocol_variant
+    type: string
+    brief: Protocol variant; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.gossip_id_rule
+    type: string
+    brief: Gossip id rule; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.deployment_ref
+    type: string
+    brief: Deployment ref; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.clock
+    type: any
+    brief: Clock; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.coverage
+    type: any
+    brief: Coverage; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.limits
+    type: any
+    brief: Limits; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.publication
+    type: any
+    brief: Publication; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.object_kind
+    type: string
+    brief: Object kind; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - beacon_block
+  - id: eth.cl.object
+    type: any
+    brief: Object; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.message
+    type: any
+    brief: Message; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.role
+    type: string
+    brief: Role; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - originator
+  - id: eth.cl.origin
+    type: any
+    brief: Origin; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.handoff
+    type: any
+    brief: Handoff; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.invoked
+    type: any
+    brief: Invoked; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.returned
+    type: any
+    brief: Returned; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.terminal
+    type: any
+    brief: Terminal; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.outcome
+    type: string
+    brief: Outcome; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - accepted
+  - id: eth.cl.reason
+    type: string
+    brief: Reason; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - none
+  - id: eth.cl.receipt
+    type: any
+    brief: Receipt; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.source
+    type: string
+    brief: Source; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - gossip
+  - id: eth.cl.received
+    type: any
+    brief: Received; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.attempt
+    type: any
+    brief: Attempt; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.decode_started
+    type: any
+    brief: Decode started; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.decode_finished
+    type: any
+    brief: Decode finished; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.validation_started
+    type: any
+    brief: Validation started; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.validation_finished
+    type: any
+    brief: Validation finished; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.readiness
+    type: any
+    brief: Readiness; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.admitted
+    type: any
+    brief: Admitted; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+- id: event.eth.cl.context
+  type: event
+  name: eth.cl.context
+  brief: Immutable consensus-object clock, protocol and hook coverage.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.cl.chain
+    requirement_level: required
+  - ref: eth.cl.client_revision
+    requirement_level: required
+  - ref: eth.cl.instrumentation_revision
+    requirement_level: required
+  - ref: eth.cl.protocol
+    requirement_level: required
+  - ref: eth.cl.protocol_variant
+    requirement_level: required
+  - ref: eth.cl.gossip_id_rule
+    requirement_level: required
+  - ref: eth.cl.deployment_ref
+    requirement_level: required
+  - ref: eth.cl.clock
+    requirement_level: required
+  - ref: eth.cl.coverage
+    requirement_level: required
+  - ref: eth.cl.limits
+    requirement_level: required
+  note: No structured Body. Validate cl.schema.json plus lifecycle invariants in CL.md; Weaver does not establish
+    actual hook coverage.
+- id: event.eth.cl.object_published
+  type: event
+  name: eth.cl.object_published
+  brief: One local signed-object handoff and networking result, including failures.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.cl.publication
+    requirement_level: required
+  - ref: eth.cl.object_kind
+    requirement_level: required
+  - ref: eth.cl.object
+    requirement_level: required
+  - ref: eth.cl.message
+    requirement_level: required
+  - ref: eth.cl.role
+    requirement_level: required
+  - ref: eth.cl.origin
+    requirement_level: required
+  - ref: eth.cl.handoff
+    requirement_level: required
+  - ref: eth.cl.invoked
+    requirement_level: required
+  - ref: eth.cl.returned
+    requirement_level: required
+  - ref: eth.cl.terminal
+    requirement_level: required
+  - ref: eth.cl.outcome
+    requirement_level: required
+  - ref: eth.cl.reason
+    requirement_level: required
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in CL.md; derived from reason or
+        outcome.
+  note: No structured Body. Validate cl.schema.json plus lifecycle invariants in CL.md; Weaver does not establish
+    actual hook coverage.
+- id: event.eth.cl.object_received
+  type: event
+  name: eth.cl.object_received
+  brief: First complete-object application receipt before application validation.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.cl.receipt
+    requirement_level: required
+  - ref: eth.cl.object_kind
+    requirement_level: required
+  - ref: eth.cl.message
+    requirement_level: required
+  - ref: eth.cl.source
+    requirement_level: required
+  - ref: eth.cl.received
+    requirement_level: required
+  note: No structured Body. Validate cl.schema.json plus lifecycle invariants in CL.md; Weaver does not establish
+    actual hook coverage.
+- id: event.eth.cl.object_processed
+  type: event
+  name: eth.cl.object_processed
+  brief: One processing attempt linked to its original receipt, with independent readiness.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.cl.attempt
+    requirement_level: required
+  - ref: eth.cl.receipt
+    requirement_level: required
+  - ref: eth.cl.object_kind
+    requirement_level: required
+  - ref: eth.cl.object
+    requirement_level: required
+  - ref: eth.cl.message
+    requirement_level: required
+  - ref: eth.cl.decode_started
+    requirement_level: required
+  - ref: eth.cl.decode_finished
+    requirement_level: required
+  - ref: eth.cl.validation_started
+    requirement_level: required
+  - ref: eth.cl.validation_finished
+    requirement_level: required
+  - ref: eth.cl.terminal
+    requirement_level: required
+  - ref: eth.cl.outcome
+    requirement_level: required
+  - ref: eth.cl.reason
+    requirement_level: required
+  - ref: eth.cl.readiness
+    requirement_level: required
+  - ref: eth.cl.admitted
+    requirement_level: required
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in CL.md; derived from reason or
+        outcome.
+  note: No structured Body. Validate cl.schema.json plus lifecycle invariants in CL.md; Weaver does not establish
+    actual hook coverage.
