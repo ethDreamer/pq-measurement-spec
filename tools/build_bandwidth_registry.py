@@ -1,4 +1,4 @@
-"""Project bandwidth event attributes; JSON Schema defines nested structures."""
+"""Project bandwidth context attributes; JSON Schema defines nested structures. Metrics are in bandwidth_metrics.yaml."""
 import argparse
 import json
 from pathlib import Path
@@ -23,7 +23,7 @@ def model():
                 fields[name]['examples'] = [shape.get('const', 'example')]
             attrs.append(dict(ref=name, requirement_level='required'))
         groups.append(dict(id='event.' + event, type='event', name=event,
-                           brief='Immutable traffic coverage and clock context.' if event.endswith('_context') else 'One second of bounded gossip payload-copy traffic in 100 ms buckets.',
+                           brief='Immutable traffic coverage, hook and encoding context for the eth.cl.gossip.* metrics.',
                            stability='development', attributes=attrs,
                            note='Optional bandwidth selector. Payload-copy accounting, not wire bandwidth. JSON Schema and semantic validation remain required.'))
     return {'groups': [dict(id='registry.eth_cl_traffic', type='attribute_group', brief='Bounded gossip traffic payload attributes.', stability='development', attributes=list(fields.values()))] + groups}

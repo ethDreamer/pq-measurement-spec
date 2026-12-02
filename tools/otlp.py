@@ -5,7 +5,7 @@ from opentelemetry.proto.common.v1.common_pb2 import AnyValue, KeyValue
 VERSION = "eth.telemetry/0.3"
 CL_EVENTS = {"eth.cl." + n for n in ("context", "object_published", "object_received", "object_processed", "object_stage")}
 
-BANDWIDTH_EVENTS = {"eth.cl.traffic_context", "eth.cl.traffic"}
+BANDWIDTH_EVENTS = {"eth.cl.traffic_context"}
 
 def payload_prefix(name):
     if name in BANDWIDTH_EVENTS:
@@ -96,7 +96,7 @@ def encode(records, display_body=None):
         resource.resource.attributes.extend(attributes({wire: record[key] for key, wire in RESOURCE.items()}))
         scope = resource.scope_logs.add()
         scope.scope.name = "eth.telemetry.spec.fixtures"
-        scope.scope.version = "0.7.0"
+        scope.scope.version = "0.8.0"
         log = scope.log_records.add()
         log.event_name = record["event_name"]
         log.time_unix_nano = int(record["timestamp_unix_ns"])

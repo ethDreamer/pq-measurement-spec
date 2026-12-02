@@ -9,7 +9,10 @@ import time
 from urllib.request import Request, urlopen
 import grpc
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2_grpc import LogsServiceStub
-from otlp import encode
+from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest
+from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2_grpc import MetricsServiceStub
+from opentelemetry.proto.metrics.v1.metrics_pb2 import AGGREGATION_TEMPORALITY_CUMULATIVE
+from otlp import encode, attributes
 from validate import read, validate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,12 +29,36 @@ def request(port, path, method="GET"):
         return response.read()
 
 
+def gossip_metrics(record):
+    wire = ExportMetricsServiceRequest()
+    resource = wire.resource_metrics.add()
+    resource.resource.attributes.extend(attributes({"eth.node.id": record["node_id"], "service.name": record["service_name"], "service.instance.id": record["process_id"]}))
+    scope = resource.scope_metrics.add()
+    scope.scope.name = "eth.telemetry.spec.fixtures"
+    start = int(record["timestamp_unix_ns"])
+    series = [(d["category"], d["representation"], direction) for d in record["data"]["descriptors"]
+              for key, direction in (("rx", "receive"), ("tx", "transmit")) if d[key]["status"] == "observed"]
+    for name, unit, value in (("eth.cl.gossip.io", "By", 1500), ("eth.cl.gossip.messages", "{message}", 3)):
+        metric = scope.metrics.add(name=name, unit=unit)
+        metric.sum.aggregation_temporality = AGGREGATION_TEMPORALITY_CUMULATIVE
+        metric.sum.is_monotonic = True
+        for category, representation, direction in series:
+            point = metric.sum.data_points.add(start_time_unix_nano=start, time_unix_nano=start + 100_000_000, as_int=value)
+            point.attributes.extend(attributes({"eth.cl.gossip.category": category, "eth.cl.gossip.representation": representation, "network.io.direction": direction}))
+    metric = scope.metrics.add(name="eth.cl.gossip.capture.dropped", unit="{message}")
+    metric.sum.aggregation_temporality = AGGREGATION_TEMPORALITY_CUMULATIVE
+    metric.sum.is_monotonic = True
+    point = metric.sum.data_points.add(start_time_unix_nano=start, time_unix_nano=start + 100_000_000, as_int=1)
+    point.attributes.extend(attributes({"network.io.direction": "receive"}))
+    return wire
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--weaver", default="weaver")
     parser.add_argument("--output", type=Path, default=ROOT / "out/live-check.json")
     parser.add_argument("--negative", action="store_true", help="Remove one required event attribute; expect a finding")
-    parser.add_argument("--negative-target", choices=("pq", "cl-receipt", "cl-stage", "bandwidth"), default="pq", help="Fixture whose required attribute is removed with --negative (not event selectors)")
+    parser.add_argument("--negative-target", choices=("pq", "cl-receipt", "cl-stage", "bandwidth", "gossip-metric"), default="pq", help="Fixture whose required attribute is removed with --negative (not event selectors)")
     args = parser.parse_args()
     validate()
     version = subprocess.check_output([args.weaver, "--version"], text=True).strip()
@@ -62,17 +89,23 @@ def main():
             else:
                 raise RuntimeError("Weaver listener did not start")
             wire = encode(records)
-            if args.negative:
-                record = next(log for resource in wire.resource_logs for scope in resource.scope_logs for log in scope.log_records if log.event_name == ({"pq":"pq.context", "cl-receipt":"eth.cl.object_received", "cl-stage":"eth.cl.object_stage", "bandwidth":"eth.cl.traffic"}[args.negative_target]))
+            if args.negative and args.negative_target != "gossip-metric":
+                record = next(log for resource in wire.resource_logs for scope in resource.scope_logs for log in scope.log_records if log.event_name == ({"pq":"pq.context", "cl-receipt":"eth.cl.object_received", "cl-stage":"eth.cl.object_stage", "bandwidth":"eth.cl.traffic_context"}[args.negative_target]))
                 # Missing required envelope metadata should be caught by Weaver,
                 # independently of the full JSON-schema reference mapper.
-                required_key = {"pq":"eth.telemetry.event_seq", "cl-receipt":"eth.cl.received", "cl-stage":"eth.cl.observed", "bandwidth":"eth.cl.traffic.series"}[args.negative_target]
+                required_key = {"pq":"eth.telemetry.event_seq", "cl-receipt":"eth.cl.received", "cl-stage":"eth.cl.observed", "bandwidth":"eth.cl.traffic.descriptors"}[args.negative_target]
                 index = next(i for i, a in enumerate(record.attributes) if a.key == required_key)
                 del record.attributes[index]
+            metrics = gossip_metrics(read("bandwidth.examples.json")[0])
+            if args.negative and args.negative_target == "gossip-metric":
+                del metrics.resource_metrics[0].scope_metrics[0].metrics[0].sum.data_points[0].attributes[2]
             with grpc.insecure_channel(f"127.0.0.1:{grpc_port}") as channel:
                 response = LogsServiceStub(channel).Export(wire, timeout=10)
                 if response.partial_success.rejected_log_records:
                     raise RuntimeError("Weaver rejected fixture transport")
+                response = MetricsServiceStub(channel).Export(metrics, timeout=10)
+                if response.partial_success.rejected_data_points:
+                    raise RuntimeError("Weaver rejected metric fixture transport")
             request(admin_port, "/stop", "POST")
             report = json.loads(request(admin_port, "/report"))
             args.output.write_text(json.dumps(report, indent=2) + "\n")

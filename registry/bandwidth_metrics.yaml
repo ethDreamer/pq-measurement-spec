@@ -1,0 +1,110 @@
+groups:
+- id: registry.eth_cl_gossip
+  type: attribute_group
+  brief: Bounded gossip payload accounting attributes.
+  stability: development
+  attributes:
+  - id: eth.cl.gossip.category
+    type:
+      members:
+      - id: attestation
+        value: attestation
+        brief: Individual attestation gossip on the subnets actually handled by the node.
+        stability: development
+      - id: aggregate
+        value: aggregate
+        brief: Signed aggregate-and-proof gossip.
+        stability: development
+      - id: beacon_block
+        value: beacon_block
+        brief: Complete signed beacon-block gossip.
+        stability: development
+      - id: execution_payload_envelope
+        value: execution_payload_envelope
+        brief: Complete signed execution-payload-envelope gossip.
+        stability: development
+      - id: data_availability
+        value: data_availability
+        brief: Blob/data-column gossip, complete or partial.
+        stability: development
+      - id: other_cl_gossip
+        value: other_cl_gossip
+        brief: Other recognized CL gossip.
+        stability: development
+    brief: Fixed gossip category; topics, subnets and fork digests are grouped, never exported.
+    stability: development
+  - id: eth.cl.gossip.representation
+    type:
+      members:
+      - id: complete_payload
+        value: complete_payload
+        brief: One complete per-peer publish payload.
+        stability: development
+      - id: partial_body
+        value: partial_body
+        brief: One nonempty opaque body field in a partial-message entry.
+        stability: development
+      - id: partial_metadata
+        value: partial_metadata
+        brief: One present metadata field in a partial-message entry.
+        stability: development
+    brief: Payload representation crossing the boundary; defines the unit counted by eth.cl.gossip.messages.
+    stability: development
+  - id: network.io.direction
+    type:
+      members:
+      - id: receive
+        value: receive
+        brief: RX boundary.
+        stability: stable
+      - id: transmit
+        value: transmit
+        brief: TX boundary.
+        stability: stable
+    brief: Standard OpenTelemetry network I/O direction.
+    stability: stable
+- id: metric.eth.cl.gossip.io
+  type: metric
+  metric_name: eth.cl.gossip.io
+  brief: Encoded gossip payload bytes crossing the RX or TX boundary defined in BANDWIDTH.md.
+  instrument: counter
+  unit: By
+  stability: development
+  attributes:
+  - ref: eth.cl.gossip.category
+    requirement_level: required
+  - ref: eth.cl.gossip.representation
+    requirement_level: required
+  - ref: network.io.direction
+    requirement_level: required
+  note: Optional bandwidth selector. Cumulative temporality; a changed start time is a reset. Payload-copy accounting, not wire bandwidth.
+- id: metric.eth.cl.gossip.messages
+  type: metric
+  metric_name: eth.cl.gossip.messages
+  brief: Gossip payload copies or partial units crossing the RX or TX boundary defined in BANDWIDTH.md.
+  instrument: counter
+  unit: '{message}'
+  stability: development
+  attributes:
+  - ref: eth.cl.gossip.category
+    requirement_level: required
+  - ref: eth.cl.gossip.representation
+    requirement_level: required
+  - ref: network.io.direction
+    requirement_level: required
+  note: Optional bandwidth selector. Cumulative temporality. Same increments as eth.cl.gossip.io.
+- id: metric.eth.cl.gossip.capture.dropped
+  type: metric
+  metric_name: eth.cl.gossip.capture.dropped
+  brief: Boundary crossings the client observed but failed to add to eth.cl.gossip.io and eth.cl.gossip.messages.
+  instrument: counter
+  unit: '{message}'
+  stability: development
+  attributes:
+  - ref: network.io.direction
+    requirement_level: required
+  - ref: eth.cl.gossip.category
+    requirement_level: recommended
+  - ref: eth.cl.gossip.representation
+    requirement_level: recommended
+  note: Emitted only by clients whose capture path can lose increments. Export failures are not capture loss.

@@ -110,4 +110,4 @@ The `cl` selector includes `eth.cl.object_stage` in the bounded event-name vocab
 
 ## Bandwidth profile
 
-The same health/accounting contract applies to `eth.cl.traffic_context` and `eth.cl.traffic` when `bandwidth` is enabled. Add these two exact event names to bounded event labels. Capture losses before constructing a traffic record remain pre-record losses and must invalidate the affected buckets; do not double-count them as dropped completed records. Dropped completed windows and unresolved contexts remain explicit analysis gaps. No new high-cardinality peer/topic/time labels or per-copy exports are introduced.
+The same health/accounting contract applies to `eth.cl.traffic_context` when `bandwidth` is enabled. Add this exact event name to bounded event labels. The `eth.cl.gossip.*` metrics use the OTLP metrics SDK exporter; capture loss is counted in `eth.cl.gossip.capture.dropped` as defined in [BANDWIDTH.md](BANDWIDTH.md), not in these event counters. Unresolved contexts remain explicit analysis gaps. No new high-cardinality peer/topic/time labels or per-copy exports are introduced.
