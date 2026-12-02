@@ -101,9 +101,9 @@ API arrival, valid signatures, first observed publication and propagation peers 
 | `decode_started`, `decode_finished` | Active decode boundaries, including the actual failed return. Use `not_applicable` for predecoded RPC/API, resumed or zero-copy paths without a distinct decode. |
 | `validation_started`, `validation_finished` | Active application acceptance-check boundaries. Prior executor queueing is outside decode and validation. |
 
-Use [`observe_delivery`](tools/cl_lifecycle.py#L136) and [`bind_attempt`](tools/cl_lifecycle.py#L174). The `receipt` ID identifies the first observation of a distinct message in a compatible [observation window](#observation-windows). Later copies reuse it. Key by object kind, full topic and gossip ID within process and scope, without inferring identity from slots or roots.
+Use [`observe_delivery`](tools/cl_lifecycle.py#L144) and [`bind_attempt`](tools/cl_lifecycle.py#L190). The `receipt` ID identifies the first observation of a distinct message in a compatible [window](#observation-windows). Later copies reuse it. Key by object kind, full topic and gossip ID within process and scope, without inferring identity from slots or roots.
 
-Capture and try to enqueue the first receipt before application validation starts. Retain its reference before enqueue. Failed export can leave the retained reference unresolved. Use source `gossip|rpc|api|self|replay`; mark replay deliveries as replay. For unkeyed deliveries, report the deduplication gap and carry actual per-delivery observations. A known duplicate in the same window can never establish a fresh first receipt.
+Capture and try to enqueue the first receipt before application validation starts. Retain its reference before enqueue. Failed export can leave the retained reference unresolved. Set `source` to `gossip|rpc|api|self|replay` for the actual path. Without a key, carry per-delivery observations and declare the deduplication gap. An ID first exposed on an attempt does not retroactively deduplicate receipts.
 
 Each real processing attempt or retry carries the compatible first observation's token and original context, with a fresh attempt ID and its own admission, decode and validation points. A duplicate discarded before application processing has no attempt. An unresolved token must still identify an actual first observation. If no compatible binding is recoverable, omit the unsupported processing summary and declare/account for the gap. Preserve independent supported observations. Use the [bandwidth profile](BANDWIDTH.md) for duplicate volume.
 
@@ -136,11 +136,11 @@ An uncaptured snapshot point can be `not_exposed` even when the context declares
 
 ### Observation windows
 
-From first observation at observed slot `s`, keep a message binding through `s + 63`. At `s + 64`, normal expiry permits a new first receipt if history is complete. A hit does not extend the window. Advance slot observations monotonically in the source process and use receiver slots independent of object claims. Genuine retries can carry the original binding beyond lookup expiry.
+Keep a message binding for observed slots `[s, s + 64)`, where `s` is its first observation. Normal expiry permits a new first receipt when history is complete. Use nondecreasing receiver slots independent of object claims. Hits leave expiry unchanged. Genuine retries can carry the binding beyond lookup expiry.
 
 Observation scope includes chain genesis and slot duration, protocol, variant and ID rule, source, mode and declared receipt/decode/validation boundaries, including preprocessing order and clock semantics. Carry the earlier context ID across a context change only with established equivalence of those semantics. Unknown boundaries cannot prove equivalence between different contexts. A new actual delivery under incompatible semantics starts its own window. Retrying old work under an incompatible scope does not synthesize a receipt.
 
-An unavailable nonblocking lookup or early eviction is telemetry loss. Keep usable retained bindings. Unproven misses remain coverage gaps until relevant history is complete. [`observation_loss_until`](tools/cl_lifecycle.py#L130) gives a bounded conservative recovery rule: keep the latest expiry of any untracked possible first observation, extending it for further such losses. A lost known duplicate does not move its first slot. More precise bounded evidence can establish absence earlier. Use nonblocking lookup and reservation so concurrent copies can share one first binding.
+Resolve concurrent copies with nonblocking lookup and reservation of one first binding. Count unavailable lookup/reservation and early eviction as telemetry loss. Keep usable hits. On a miss, a known in-window duplicate leaves the window unchanged. An unproven miss is a gap and can itself hide a new first observation. The [conservative recovery rule](tools/cl_lifecycle.py#L138) retains the latest possible expiry, using the original first slot for early eviction. More precise bounded evidence can establish absence earlier.
 
 ## Bounded state, loss and evidence
 
@@ -155,7 +155,7 @@ Apply shape and wire checks before joining. These invariants concern recorded fa
 
 1. Require source process identity on all captured points and local refs. Check occurrence against its source point. Require nondecreasing monotonic order across observed publication points and across admission, decode, validation and terminal for an attempt. All snapshot points are at or before terminal. Wall-time order is unrestricted.
 2. Deduplicate identical exports by process/sequence and flag conflicting records. Require distinct lifecycle IDs in each process and event type and unchanged data for each context key. With context present, check kind and the declared receipt source or publication role where applicable.
-3. Use [`check_partial_identity`](tools/cl_lifecycle.py#L257) to compare known claims on shared causal refs and same-process/context message keys even without their receipt or context rows. Across different contexts, qualify by compatible network and message-ID evidence or an actual shared causal reference. Unknown fields supply no conflicting claim.
+3. Use [`check_partial_identity`](tools/cl_lifecycle.py#L273) to compare known claims on shared causal refs and same-process/context message keys even without their receipt or context rows. Across different contexts, qualify by compatible network and message-ID evidence or an actual shared causal reference. Unknown fields supply no conflicting claim.
 4. With a resolved receipt, check mono ordering to observed processing boundaries. Apply the [native stage link rules](CL_READINESS.md#offline-stage-links) for optional refs, retaining unresolved IDs and missing markers. Preserve conflicts through [storage and queries](INGESTION.md#cl-object-family-addition).
 
 [Fixture validators](REGISTRY.md#static-and-round-trip-checks) check selected invariants. Receipt enqueue ordering, real expiry opportunities, complete coverage and bounded nonblocking capture require [source and canary evidence](CL_IMPLEMENTATION.md#acceptance).
@@ -166,7 +166,7 @@ Apply shape and wire checks before joining. These invariants concern recorded fa
 | --- | --- |
 | Publication offset | `handoff.unix_ns - nominal_slot_start`. Includes scheduling/waiting and production. Construction, VC signing and builder/API transfer require separate correlated instrumentation. |
 | Dissemination interval | `remote.received.unix_ns - origin.handoff.unix_ns`. Includes sender encoding/queueing and any receiver work before its declared boundary. This whole-object interval gives neither wire one-way latency nor relay causality. |
-| Initial attempt queue wait | `decode_started.mono_ns - admitted.mono_ns` for an attempt that decodes, otherwise validation start minus that attempt's admission for predecoded/resumed work. |
+| Queue wait per attempt | `decode_started.mono_ns - admitted.mono_ns` for an attempt that decodes, otherwise validation start minus that attempt's admission for predecoded/resumed work. |
 | First observation to attempt completion | `terminal.mono_ns - received.mono_ns` on the shared observation. For subsequent copies and retries this measures elapsed time since first observation. Per-copy delivery delay needs a separate capture. |
 | Subsequent queue/handoff | `validation_started.mono_ns - decode_finished.mono_ns` when both points exist. Active decode and validation durations use their own start/finish. |
 

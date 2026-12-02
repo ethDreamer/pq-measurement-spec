@@ -1,4 +1,4 @@
-"""Reference rules for CL publication closure, delivery and partial identity."""
+"""Reference rules for CL publication closure, first observation and partial identity."""
 
 from collections import defaultdict
 from collections.abc import Mapping
@@ -103,7 +103,7 @@ class ObservationScope(NamedTuple):
     gossip_id_rule: str
     mode: str
     source: str
-    hooks: str  # Local identity of declared compatible boundary semantics.
+    hooks: str  # Local equivalence class of declared boundaries and clock semantics.
 
 
 class Observation(NamedTuple):
@@ -120,7 +120,15 @@ class Observation(NamedTuple):
 ObservationKey = tuple[str, ObservationScope, MessageKey]
 
 
-def observation_key(process_id, scope, object_kind, message) -> ObservationKey | None:
+class ObservationDecision(NamedTuple):
+    binding: Observation | None
+    emit_receipt: bool
+    incomplete_until_slot: int | None
+
+
+def observation_key(
+    process_id: str, scope: ObservationScope, object_kind: str, message: dict,
+) -> ObservationKey | None:
     key = message_key(object_kind, message)
     if key is None:
         return None
@@ -145,30 +153,38 @@ def observe_delivery(
     *,
     incomplete_until_slot: int | None = None,
     known_duplicate_in_window: bool = False,
-) -> tuple[Observation | None, bool]:
+) -> ObservationDecision:
     """Choose the actual first observation to carry, and whether it is new.
 
     Slots are nondecreasing observed slot numbers, never parsed from objects.
-    None as retained means the lookup is unavailable. An empty or expired
-    lookup proves absence only with complete history for the relevant window.
-    A hit remains usable despite incomplete history. The caller retains a new
-    binding before trying to export its receipt; export loss is not state loss.
+    A new binding requires successful reservation for a keyed message. Pass
+    None for retained if lookup/reservation is unavailable. Supply the loss
+    horizon relevant to this lookup. Apply binding and loss decisions atomically
+    with competing copies, before export. Export loss leaves the binding usable.
+    Use a context-specific hook scope if equivalence with other contexts is unknown.
     """
     key = observation_key(process_id, scope, object_kind, message)
     if key is not None:
         prior = retained.get(key) if retained is not None else None
         if prior is not None:
-            require(prior.process_id == process_id and prior.scope == scope, "Retained observation outside lookup scope")
+            require(
+                prior.process_id == process_id and prior.scope == scope,
+                "Retained observation outside lookup scope",
+            )
             age = observed_slot - prior.first_slot
             require(age >= 0, "Observation slots moved backwards")
             if age < OBSERVATION_WINDOW_SLOTS:
-                return prior, False
+                return ObservationDecision(prior, False, incomplete_until_slot)
+    if known_duplicate_in_window:
+        return ObservationDecision(None, False, incomplete_until_slot)
+    if key is not None:
         incomplete = incomplete_until_slot is not None and observed_slot < incomplete_until_slot
         if retained is None or incomplete:
-            return None, False
-    if known_duplicate_in_window:
-        return None, False
-    return Observation(process_id, new_receipt_id, context_id, scope, observed_slot), True
+            # This delivery may itself be the first for its key.
+            until = observation_loss_until(incomplete_until_slot, observed_slot)
+            return ObservationDecision(None, False, until)
+    binding = Observation(process_id, new_receipt_id, context_id, scope, observed_slot)
+    return ObservationDecision(binding, True, incomplete_until_slot)
 
 
 def bind_attempt(observation: Observation | None, scope: ObservationScope, attempt_id: str, admitted: Point):

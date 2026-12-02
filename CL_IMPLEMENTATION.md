@@ -4,7 +4,7 @@ Apply [lifecycle capture rules](CL.md), [native stage rules](CL_READINESS.md) an
 
 ## Before coding
 
-- [ ] Map each kind and ingress (gossip, RPC, API, self, replay). In context document the revision, file/function, process owner, trigger, branches and unsupported paths. Identify preprocessing before receipt, original clock and delivery identity ownership, and coverage across real deferrals/retries.
+- [ ] Map each kind and ingress (gossip, RPC, API, self, replay). In context document the revision, file/function, process owner, trigger, branches and unsupported paths. Identify preprocessing before receipt, source clock, first-observation ownership and deferral/retry coverage.
 - [ ] Trace signed publication across handoff, caller queues/encoding, invocation and result. Map import commit including optimistic/partial mutations, both DA arrival orders and any gate, and the logical EL response before statuses collapse. Identify hidden EL retries and actual outcomes.
 - [ ] Identify state/queue owners and bounds. Map fixed-label health to pre-record loss, correlation loss, constructed drops and export calls. Exercise [exporter acknowledgements, partial success and retries](EXPORTER_HEALTH.md#compatibility-and-conformance).
 

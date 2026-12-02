@@ -9,6 +9,8 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 
 from cl import check
 from cl_lifecycle import (
+    OBSERVATION_WINDOW_SLOTS,
+    ObservationDecision,
     ObservationScope,
     Point,
     PublicationResult,
@@ -147,6 +149,7 @@ def check_publication_closure():
     later_elapsed = deadline + 3
     returned = Point(handoff.process_id, handoff.unix_ns, str(int(handoff.mono_ns) + later_elapsed))
     actual_timeout = PublicationResult("failure", returned, "timeout")
+    assert at(later_elapsed, invoked, actual_timeout, result_observation_timed_out=True).outcome == "failed"
     for result, outcome, reason in (
         (PublicationResult("success", returned), "accepted", "none"),
         (PublicationResult("duplicate", returned), "duplicate_suppressed", "duplicate"),
@@ -195,69 +198,109 @@ def check_shared_observation(records):
         receipt["mode"], data["source"], "declared-hooks",
     )
 
-    def delivered(new_id, slot, retained, *, context=context_id, cohort=scope, observed_message=message, **kwargs):
-        return observe_delivery(process_id, new_id, context, cohort, slot, kind, observed_message, retained, **kwargs)
+    def delivered(
+        new_id, slot, retained, *, context=context_id, delivery_scope=scope,
+        observed_message=message, process=process_id, **kwargs,
+    ):
+        return observe_delivery(
+            process, new_id, context, delivery_scope, slot, kind, observed_message, retained, **kwargs,
+        )
 
     first_slot = 100
-    first, emit = delivered(data["receipt"]["id"], first_slot, {})
+    first_decision = delivered(data["receipt"]["id"], first_slot, {})
+    assert first_decision.emit_receipt
+    first = first_decision.binding
     key = observation_key(process_id, scope, kind, message)
     retained = {key: first}
-    assert emit
-    # Same message, two real deliveries, one first observation. The hit keeps
-    # the original context and expiry even after a compatible context revision.
-    later, duplicate_emits = delivered("unused", first_slot + 63, retained, context="compatible-new-context")
-    assert later is first and not duplicate_emits
-    renewed, renewal_emits = delivered("renewed", first_slot + 64, retained)
-    assert renewal_emits and renewed.receipt() != first.receipt()
-    assert renewed.first_slot == first_slot + 64
+    later = delivered("unused-receipt", first_slot + 1, retained, context="compatible-new-context")
+    assert later == ObservationDecision(first, False, None)
+    assert later.binding is first
+    # A hit at the inclusive end of the window leaves the original expiry.
+    expiry = first_slot + OBSERVATION_WINDOW_SLOTS
+    assert delivered("last-slot-hit", expiry - 1, retained) == later
+    renewed = delivered("renewed", expiry, retained)
+    assert renewed.emit_receipt and renewed.binding.receipt() != first.receipt()
+    assert renewed.binding.first_slot == expiry
 
-    # A normal miss is usable only when the relevant observation history is
-    # complete. Timing of lost first observations is independent of export.
-    until = observation_loss_until(None, first_slot)
-    assert until == first_slot + 64
-    assert delivered("locked", first_slot + 1, None) == (None, False)
-    assert delivered("evicted", until - 1, {}, incomplete_until_slot=until) == (None, False)
-    assert delivered("retained-hit", until - 1, retained, incomplete_until_slot=until) == (first, False)
-    assert delivered("recovered", until, {}, incomplete_until_slot=until)[1]
-    extended = observation_loss_until(until, until - 1)
-    assert delivered("later-loss", until, {}, incomplete_until_slot=extended) == (None, False)
-    assert delivered("affirmed-duplicate", until, {}, known_duplicate_in_window=True) == (None, False)
-    other_topic = {**message, "topic": "other"}
-    assert delivered("other-key", first_slot + 1, retained, observed_message=other_topic)[1]
-    unkeyed, unkeyed_emit = delivered("unkeyed", first_slot + 1, None, observed_message=NOT_EXPOSED)
-    another_unkeyed, emit_again = delivered("second-unkeyed", first_slot + 2, None, observed_message=NOT_EXPOSED)
-    assert unkeyed_emit and emit_again and unkeyed.receipt() != another_unkeyed.receipt()
+    # Eviction uses the lost binding's first slot. An unavailable lookup can
+    # hide a new first observation, including a miss during that loss horizon.
+    until = observation_loss_until(None, first.first_slot)
+    assert until == expiry
+    locked = delivered("locked", first_slot + 1, None)
+    assert locked == ObservationDecision(None, False, expiry + 1)
+    assert delivered("retained-hit", expiry - 1, retained, incomplete_until_slot=until) == (
+        ObservationDecision(first, False, until)
+    )
+    lost_duplicate = delivered("known-lost-duplicate", expiry - 1, {}, incomplete_until_slot=until,
+                               known_duplicate_in_window=True)
+    assert lost_duplicate == ObservationDecision(None, False, until)
+    assert delivered("recovered", expiry, {}, incomplete_until_slot=lost_duplicate.incomplete_until_slot).emit_receipt
+    uncertain = delivered("unproven-miss", expiry - 1, {}, incomplete_until_slot=until)
+    assert uncertain == ObservationDecision(None, False, expiry - 1 + OBSERVATION_WINDOW_SLOTS)
+    assert observation_loss_until(uncertain.incomplete_until_slot, first.first_slot) == uncertain.incomplete_until_slot
+    after_expiry = delivered("expired-lookup", expiry, retained, incomplete_until_slot=uncertain.incomplete_until_slot)
+    assert after_expiry == ObservationDecision(None, False, expiry + OBSERVATION_WINDOW_SLOTS)
+
+    for changed_message in ({**message, "topic": "other"}, {**message, "gossip_id": "0xaaaa"}):
+        assert delivered("other-key", first_slot + 1, retained, observed_message=changed_message).emit_receipt
+    assert delivered("restarted", first_slot + 1, retained, process="new-process").emit_receipt
+    unkeyed = delivered("unkeyed", first_slot + 1, None, observed_message=NOT_EXPOSED, incomplete_until_slot=until)
+    second_unkeyed = delivered("second-unkeyed", first_slot + 2, None, observed_message=NOT_EXPOSED)
+    assert unkeyed.emit_receipt and second_unkeyed.emit_receipt
+    assert unkeyed.binding.receipt() != second_unkeyed.binding.receipt()
+    assert unkeyed.incomplete_until_slot == until
     assert delivered("unkeyed-duplicate", first_slot + 2, None, observed_message=NOT_EXPOSED,
-                     known_duplicate_in_window=True) == (None, False)
+                     known_duplicate_in_window=True) == ObservationDecision(None, False, None)
 
     initial_record, retry_record = records["deferred_attempt"], records["retry_attempt"]
     retry_admitted = Point(**retry_record["data"]["admitted"])
     for changed_scope in (
         scope._replace(hooks="changed-hooks"),
+        scope._replace(hooks="unverified-new-context"),
         scope._replace(chain=("another-network", *scope.chain[1:])),
+        scope._replace(protocol_variant="other-config"),
         scope._replace(gossip_id_rule="other-id-rule"),
         scope._replace(source="rpc"),
         scope._replace(mode="replay"),
     ):
-        separate, separate_emits = delivered("new-scope", first_slot + 1, retained,
-                                             context="new-context", cohort=changed_scope)
-        assert separate_emits and separate.receipt() != first.receipt()
+        separate = delivered(
+            "new-scope", first_slot + 1, retained, context="new-context", delivery_scope=changed_scope,
+        )
+        assert separate.emit_receipt and separate.binding.receipt() != first.receipt()
         assert bind_attempt(first, changed_scope, "incompatible-retry", retry_admitted) is None
     assert bind_attempt(None, scope, "unbound-attempt", retry_admitted) is None
+    try:
+        bind_attempt(first, scope, "foreign-attempt", retry_admitted._replace(process_id="new-process"))
+    except ValueError as error:
+        assert str(error) == "Admission uses a foreign source clock"
+    else:
+        raise AssertionError("A carried receipt cannot bind a foreign-process admission")
 
+    slot_ns = int(chain["slot_duration_ns"])
     duplicate_record = deepcopy(retry_record)
+    later_attempt = duplicate_record["data"]
+    for name in (
+        "admitted", "decode_started", "decode_finished", "validation_started", "validation_finished", "terminal",
+    ):
+        initial_point = initial_record["data"][name]
+        later_attempt[name] = {
+            **initial_point,
+            "unix_ns": str(int(initial_point["unix_ns"]) + slot_ns),
+            "mono_ns": str(int(initial_point["mono_ns"]) + slot_ns),
+        }
     duplicate_record["event_seq"] += 10_000
-    own_admission = dict(retry_admitted._asdict(), mono_ns=str(int(retry_admitted.mono_ns) + 1))
-    binding = bind_attempt(later, scope, "later-copy-attempt", Point(**own_admission))
+    duplicate_record["timestamp_unix_ns"] = later_attempt["terminal"]["unix_ns"]
+    binding = bind_attempt(later.binding, scope, "later-copy-attempt", Point(**later_attempt["admitted"]))
     duplicate_record["context_id"] = binding.pop("context_id")
-    duplicate_record["data"].update(binding)
+    later_attempt.update(binding)
     attempts = [initial_record, retry_record, duplicate_record]
     assert all(record["data"]["receipt"] == data["receipt"] for record in attempts)
     assert len({record["data"]["attempt"]["id"] for record in attempts}) == 3
     assert len({record["data"]["admitted"]["mono_ns"] for record in attempts}) == 3
-    later_attempt = duplicate_record["data"]
-    assert elapsed(later_attempt["validation_started"], own_admission) == 9_999_999
-    assert elapsed(later_attempt["terminal"], data["received"]) > elapsed(later_attempt["terminal"], own_admission)
+    assert elapsed(later_attempt["decode_started"], later_attempt["admitted"]) == 10_000_000
+    assert elapsed(later_attempt["decode_finished"], later_attempt["decode_started"]) == 5_000_000
+    assert elapsed(later_attempt["validation_finished"], later_attempt["validation_started"]) == 10_000_000
+    assert elapsed(later_attempt["terminal"], data["received"]) == slot_ns + 50_000_000
 
     # Absence models a first-receipt exporter failure. It does not trigger a
     # second first receipt. All three attempts still carry their shared ID.
@@ -266,7 +309,7 @@ def check_shared_observation(records):
         assert check_readiness_sequence([*order, context, receipt]) == RESOLVED
     assert check_readiness_sequence(round_trip([duplicate_record, context, receipt])) == RESOLVED
     # Genuine work can carry the old binding after that lookup window expires.
-    window_ns = 64 * int(chain["slot_duration_ns"])
+    window_ns = OBSERVATION_WINDOW_SLOTS * slot_ns
     admitted_after_expiry = retry_admitted._replace(
         mono_ns=str(int(retry_admitted.mono_ns) + window_ns),
         unix_ns=str(int(retry_admitted.unix_ns) + window_ns),
