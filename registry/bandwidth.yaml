@@ -1,0 +1,181 @@
+groups:
+- id: registry.eth_cl_traffic
+  type: attribute_group
+  brief: Bounded gossip traffic payload attributes.
+  stability: development
+  attributes:
+  - id: eth.cl.traffic.network
+    type: string
+    brief: Network; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.genesis_validators_root
+    type: string
+    brief: Genesis validators root; exact nested constraints and accounting semantics are defined in BANDWIDTH.md
+      and bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.genesis_time_unix_ns
+    type: string
+    brief: Genesis time unix ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and
+      bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.slot_duration_ns
+    type: string
+    brief: Slot duration ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.client_version
+    type: string
+    brief: Client version; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.network_library_revision
+    type: string
+    brief: Network library revision; exact nested constraints and accounting semantics are defined in BANDWIDTH.md
+      and bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.instrumentation_revision
+    type: string
+    brief: Instrumentation revision; exact nested constraints and accounting semantics are defined in BANDWIDTH.md
+      and bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.deployment_ref
+    type: string
+    brief: Deployment ref; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.subscription_config_ref
+    type: string
+    brief: Subscription config ref; exact nested constraints and accounting semantics are defined in BANDWIDTH.md
+      and bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.clock_anchor
+    type: any
+    brief: Clock anchor; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    stability: development
+  - id: eth.cl.traffic.window_origin_mono_ns
+    type: string
+    brief: Window origin mono ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md
+      and bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.effective_from_mono_ns
+    type: string
+    brief: Effective from mono ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md
+      and bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.bucket_ns
+    type: string
+    brief: Bucket ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    stability: development
+    examples:
+    - '100000000'
+  - id: eth.cl.traffic.window_ns
+    type: string
+    brief: Window ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    stability: development
+    examples:
+    - '1000000000'
+  - id: eth.cl.traffic.descriptors
+    type: any
+    brief: Descriptors; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    stability: development
+  - id: eth.cl.traffic.legacy_aggregate
+    type: any
+    brief: Legacy aggregate; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    stability: development
+  - id: eth.cl.traffic.window_start
+    type: any
+    brief: Window start; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    stability: development
+  - id: eth.cl.traffic.series
+    type: any
+    brief: Series; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    stability: development
+- id: event.eth.cl.traffic_context
+  type: event
+  name: eth.cl.traffic_context
+  brief: Immutable traffic coverage and clock context.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.cl.traffic.network
+    requirement_level: required
+  - ref: eth.cl.traffic.genesis_validators_root
+    requirement_level: required
+  - ref: eth.cl.traffic.genesis_time_unix_ns
+    requirement_level: required
+  - ref: eth.cl.traffic.slot_duration_ns
+    requirement_level: required
+  - ref: eth.cl.traffic.client_version
+    requirement_level: required
+  - ref: eth.cl.traffic.network_library_revision
+    requirement_level: required
+  - ref: eth.cl.traffic.instrumentation_revision
+    requirement_level: required
+  - ref: eth.cl.traffic.deployment_ref
+    requirement_level: required
+  - ref: eth.cl.traffic.subscription_config_ref
+    requirement_level: required
+  - ref: eth.cl.traffic.clock_anchor
+    requirement_level: required
+  - ref: eth.cl.traffic.window_origin_mono_ns
+    requirement_level: required
+  - ref: eth.cl.traffic.effective_from_mono_ns
+    requirement_level: required
+  - ref: eth.cl.traffic.bucket_ns
+    requirement_level: required
+  - ref: eth.cl.traffic.window_ns
+    requirement_level: required
+  - ref: eth.cl.traffic.descriptors
+    requirement_level: required
+  - ref: eth.cl.traffic.legacy_aggregate
+    requirement_level: required
+  note: Optional bandwidth selector. Payload-copy accounting, not wire bandwidth. JSON Schema and semantic validation
+    remain required.
+- id: event.eth.cl.traffic
+  type: event
+  name: eth.cl.traffic
+  brief: One second of bounded gossip payload-copy traffic in 100 ms buckets.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.cl.traffic.window_start
+    requirement_level: required
+  - ref: eth.cl.traffic.bucket_ns
+    requirement_level: required
+  - ref: eth.cl.traffic.series
+    requirement_level: required
+  note: Optional bandwidth selector. Payload-copy accounting, not wire bandwidth. JSON Schema and semantic validation
+    remain required.

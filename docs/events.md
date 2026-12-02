@@ -113,6 +113,47 @@ Actual native import, data-availability or EL result independent of gossip-attem
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
 | `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
 
+## `eth.cl.traffic`
+
+One second of bounded gossip payload-copy traffic in 100 ms buckets.
+
+| Attribute | Type | Presence | Meaning |
+| --- | --- | --- | --- |
+| `eth.cl.traffic.bucket_ns` | `string` | required | Bucket ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.series` | `any` | required | Series; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.window_start` | `any` | required | Window start; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
+| `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
+| `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
+| `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
+
+## `eth.cl.traffic_context`
+
+Immutable traffic coverage and clock context.
+
+| Attribute | Type | Presence | Meaning |
+| --- | --- | --- | --- |
+| `eth.cl.traffic.bucket_ns` | `string` | required | Bucket ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.client_version` | `string` | required | Client version; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.clock_anchor` | `any` | required | Clock anchor; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.deployment_ref` | `string` | required | Deployment ref; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.descriptors` | `any` | required | Descriptors; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.effective_from_mono_ns` | `string` | required | Effective from mono ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.genesis_time_unix_ns` | `string` | required | Genesis time unix ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.genesis_validators_root` | `string` | required | Genesis validators root; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.instrumentation_revision` | `string` | required | Instrumentation revision; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.legacy_aggregate` | `any` | required | Legacy aggregate; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.network` | `string` | required | Network; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.network_library_revision` | `string` | required | Network library revision; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.slot_duration_ns` | `string` | required | Slot duration ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.subscription_config_ref` | `string` | required | Subscription config ref; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.window_ns` | `string` | required | Window ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.cl.traffic.window_origin_mono_ns` | `string` | required | Window origin mono ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json. |
+| `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
+| `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
+| `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
+| `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
+
 ## `pq.aggregate_processed`
 
 Terminal observation of a validation attempt and its proposal-pool outcome.
