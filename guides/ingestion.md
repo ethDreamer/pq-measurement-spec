@@ -18,7 +18,7 @@ For PQ, use the [registered events and shape](../schemas/pq.schema.json), [captu
 
 ## Validation, identity and delivery
 
-Validate reconstructed records against [the PQ schema](../schemas/pq.schema.json), using JSON Schema Draft 2020-12 and UUID format checks. Schema validity alone does not prove the lifecycle rules hold: for example, admission/completion fields must agree, references must resolve, and counts/times must follow the documented semantics. Retain validation status and reasons. Keep unsupported versions or malformed records in a bounded diagnostic/quarantine path with visible rejection counters rather than silently counting them as accepted events.
+Validate each reconstructed record with the schema for its event family and declared wire version. Follow the [dispatch table](#reconstruct-the-canonical-event) and use JSON Schema Draft 2020-12 with UUID format checks. Schema validity alone does not prove the lifecycle rules hold: for example, admission/completion fields must agree, references must resolve, and counts/times must follow the documented semantics. Retain validation status and reasons. Keep unsupported versions or malformed records in a bounded diagnostic/quarantine path with visible rejection counters rather than silently counting them as accepted events.
 
 Deduplicate retries by `(process_id, event_seq)`. An identical record is a retry; different content under the same key is a conflict and must be flagged rather than overwritten. Transport delivery order is not event order. A restarted process gets a new UUID.
 
