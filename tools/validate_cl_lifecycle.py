@@ -27,6 +27,66 @@ def elapsed(end, start):
     return int(end["mono_ns"]) - int(start["mono_ns"])
 
 
+def round_trip(records):
+    wire = ExportLogsServiceRequest.FromString(encode(records).SerializeToString())
+    decoded = decode(wire)
+    assert decoded == records
+    return decoded
+
+
+def check_publication_delivery_order():
+    sender, receiver, publication, receipt, attempt = json.loads(
+        (ROOT / "cl.examples.json").read_text()
+    )[:5]
+    handoff = publication["data"]["handoff"]
+    received = receipt["data"]["received"]
+
+    # Sender wall time steps back while its monotonic clock moves forward.
+    # The receiver stamps its own clock, and the asynchronous return follows
+    # receipt even though the sender handed the object off earlier in real time.
+    publication["data"]["invoked"]["unix_ns"] = str(int(handoff["unix_ns"]) - 5_000_000)
+    returned = publication["data"]["returned"]
+    returned["unix_ns"] = str(int(handoff["unix_ns"]) + 390_000_000)
+    returned["mono_ns"] = str(int(handoff["mono_ns"]) + 400_000_000)
+    publication["data"]["terminal"] = dict(returned)
+    publication["timestamp_unix_ns"] = returned["unix_ns"]
+    for record in (receipt, attempt):
+        # Preserve all local intervals while modeling receiver UTC uncertainty.
+        for point in record["data"].values():
+            if isinstance(point, dict) and "unix_ns" in point:
+                point["unix_ns"] = str(int(point["unix_ns"]) - 310_000_000)
+        record["timestamp_unix_ns"] = str(int(record["timestamp_unix_ns"]) - 310_000_000)
+
+    assert int(received["unix_ns"]) - int(handoff["unix_ns"]) == -10_000_000
+    assert int(received["unix_ns"]) < int(returned["unix_ns"])
+    reordered = [attempt, receipt, publication, receiver, sender, receipt]
+    assert check_readiness_sequence(round_trip(reordered)) == RESOLVED
+
+
+def check_stage_context_change(records):
+    stage = deepcopy(records["late_valid"])
+    attempt, receipt, original_context = (
+        records[name] for name in ("expired_attempt", "expired_receipt", "context")
+    )
+    new_context = deepcopy(original_context)
+    new_context.update(
+        context_id="cl-new-stage-context",
+        event_seq=max(record["event_seq"] for record in records.values()) + 1,
+        timestamp_unix_ns=str(int(attempt["timestamp_unix_ns"]) + 1),
+    )
+    new_context["data"]["instrumentation_revision"] = "revised-stage-hook"
+    stage.update(context_id=new_context["context_id"], event_seq=new_context["event_seq"] + 1)
+
+    # Native work describes the current hook; the older attempt and receipt
+    # retain their own context. Either context can arrive after its dependent.
+    reordered = round_trip([stage, attempt, new_context, receipt, original_context])
+    assert check_readiness_sequence(reordered[:3]) == {
+        **RESOLVED, "unresolved_contexts": 1, "unresolved_receipts": 1,
+        "unresolved_stage_receipts": 1,
+    }
+    assert check_readiness_sequence(reordered) == RESOLVED
+
+
 def expect_error(records, reason=None, field=None):
     if reason is not None:
         # A negative join vector must be valid before links are resolved.
@@ -44,10 +104,7 @@ def expect_error(records, reason=None, field=None):
 
 def validate_cl_lifecycle():
     vectors = json.loads((ROOT / "cl.lifecycle.json").read_text())
-    original = list(vectors.values())
-    wire = ExportLogsServiceRequest.FromString(encode(original).SerializeToString())
-    decoded = decode(wire)
-    assert decoded == original
+    decoded = round_trip(list(vectors.values()))
     records = dict(zip(vectors, decoded, strict=True))
 
     def sequence(*names):
@@ -170,7 +227,14 @@ def validate_cl_lifecycle():
     candidate["data"]["reason"] = "timeout"
     expect_error([ctx, candidate], field="reason")
 
-    return {"roundtrip_records": len(records), "negative_cases_rejected": 10, "lifecycle_and_unresolved_joins": "passed"}
+    check_publication_delivery_order()
+    check_stage_context_change(records)
+    return {
+        "roundtrip_records": len(records),
+        "negative_cases_rejected": 10,
+        "lifecycle_and_unresolved_joins": "passed",
+        "publication_order_and_stage_context_change": "passed",
+    }
 
 
 if __name__ == "__main__":

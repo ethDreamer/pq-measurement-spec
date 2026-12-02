@@ -1,79 +1,183 @@
 # Consensus-object timing family
 
-The `cl` family covers signed beacon blocks and signed execution-payload envelopes. Its five events are `eth.cl.context`, `eth.cl.object_published`, `eth.cl.object_received`, `eth.cl.object_processed` and [`eth.cl.object_stage`](CL_READINESS.md). [cl.schema.json](cl.schema.json) defines their normalized shape under the shared `eth.telemetry/0.4` envelope. See the [implementation checklist](CL_IMPLEMENTATION.md), [fixture tooling](REGISTRY.md#static-and-round-trip-checks) and [wire migration guide](SCHEMA_0_4.md).
+The `cl` family measures signed beacon blocks and signed execution-payload envelopes. Its events are `eth.cl.context`, `eth.cl.object_published`, `eth.cl.object_received`, `eth.cl.object_processed` and [`eth.cl.object_stage`](CL_READINESS.md).
+
+[cl.schema.json](cl.schema.json) defines exact record shape under `eth.telemetry/0.4`. The capture tables and pseudocode here and in [CL_READINESS.md](CL_READINESS.md) specify source behavior. Pseudocode operates on observations of existing client work. It prescribes no client data structures or task scheduling. See the [implementation checklist](CL_IMPLEMENTATION.md) and [wire migration guide](SCHEMA_0_4.md).
 
 ## Enablement and export
 
-Select all five events with `--telemetry-events=cl`, or use `--telemetry-events=pq,cl` for both families. Apply the [shared selector and startup rules](README.md#common-enable-switch) and [OTLP Logs configuration](README.md#standard-exporter-configuration). PQ-only implementations reject `cl`. Older four-event implementations can accept the flag with incomplete coverage. Verify binary revision, native hooks and [receiver support](INGESTION.md#cl-object-family-addition) before enabling it.
+Select all five events with `--telemetry-events=cl`, or use `pq,cl` for both families. Apply the [selector](README.md#common-enable-switch) and [OTLP Logs](README.md#standard-exporter-configuration) rules. PQ-only clients reject `cl`. Older four-event clients can accept it with incomplete coverage. Verify the binary, hooks and [receiver-first support](INGESTION.md#cl-object-family-addition).
 
-Reuse the bounded asynchronous exporter and [health requirements](EXPORTER_HEALTH.md#additive-cl-family-applicability). CL neither adds tracing, ordinary-log forwarding, packet tracing, peer lists or protocol subscriptions nor changes publication, validation, retransmission, duties or peer selection. Telemetry must never block networking or validator work.
+Use the [bounded asynchronous exporter](EXPORTER_HEALTH.md#additive-cl-family-applicability). Keep networking and validator work nonblocking and preserve protocol behavior, including publication, validation, retransmission, duties, subscriptions and peer selection. CL requires no tracing, ordinary-log forwarding, packet capture or peer lists.
 
-Map every top-level `data.<field>` to `eth.cl.<field>` in OTLP attributes. Preserve nested maps/arrays, exact decimal nanoseconds, integer indices and explicit missing markers. There is no `eth.cl.data` wrapper. Body is absent or display-only string; source occurrence goes in LogRecord Timestamp; resources and `eth.telemetry.*` metadata use the existing envelope mapping. Do not parse human logs or substitute collector callback/ObservedTimestamp. Reject duplicate map/attribute keys and undeclared CL payload fields. Extra unrelated OTLP metadata may be retained separately; PQ payload attributes on a CL record are invalid. TraceId/SpanId are not required.
-
-Set `error.type` to the non-`none` reason, or the outcome when no such reason exists, for published `failed|not_observed` and processed `rejected|decode_error|error|dropped|expired|cancelled`. Omit it for all other lifecycle outcomes and context. [Stage error mapping](CL_READINESS.md#exact-record-shape) applies to native results. An accepted validation and an invalid EL response remain distinct observations.
+| OTLP item | Mapping |
+| --- | --- |
+| Payload | One `eth.cl.<field>` attribute per top-level `data.<field>`. Preserve nested maps/arrays, decimal nanoseconds, integer indices and missing markers. Disallow `eth.cl.data`, undeclared CL fields, PQ payload attributes and duplicate attribute/map keys. Retain unrelated metadata separately if needed. |
+| Envelope | Use existing resource and `eth.telemetry.*` mappings. LogRecord Timestamp holds source occurrence. Body is absent or a display-only string. TraceId/SpanId are optional. Keep collector callback/ObservedTimestamp separate and avoid deriving events from human logs. |
+| `error.type` | Use the non-`none` reason (otherwise the outcome) on publication `failed\|not_observed` and processing `rejected\|decode_error\|error\|dropped\|expired\|cancelled`. Omit it from other lifecycle outcomes and context. See [stage errors](CL_READINESS.md#exact-record-shape). |
 
 ## Context and clocks
 
-`eth.cl.context` is immutable and must precede dependent emission, though export can reorder records. Resolve a CL record's context by `(process_id, context_id)` **within the CL family**. It never implicitly resolves to `pq.context`. The shared `event_seq` is process-wide across all enabled families, not a separate counter per family. When both families are enabled, allocate distinct context IDs; do not add CL fields to `pq.context` or require PQ prover metadata for CL. Replay the identical context for reconnection, using the original `(process_id,event_seq)` for export retries. A new context publication may use a new sequence with identical data; changing data requires a new context ID.
+| Type | Meaning |
+| --- | --- |
+| `Point` | `{process_id, unix_ns, mono_ns}` captured together at the source boundary. Both times are exact decimal nanoseconds. `mono_ns` uses a fixed process origin. A coarse clock remains coarse. |
+| `LocalRef` | `{process_id, id}`. All CL points and local references name the emitter. A restart uses a fresh process UUID and starts its own local IDs and monotonic origin. |
+| Context key | `(CL family, process_id, context_id)`. Use distinct CL and PQ contexts and IDs with a shared process-wide `event_seq`. CL requires no PQ prover metadata or changes to `pq.context`. |
+| Export identity | `(process_id, event_seq)`. Retried records keep their sequence and payload. A forwarding sidecar preserves the original resource, envelope, clocks and sequence. An adapter without that source identity cannot claim the baseline. |
 
-Context declares chain genesis root/time, slot duration, client and instrumentation revisions, protocol and variant, gossip-ID algorithm/version, deployment metadata reference, clock origin/resolution and coverage for each object kind. `deployment_ref` resolves through operator metadata to image/source identity, host and clock-monitor mapping, node class, region, link limits and any configured producer associations; do not put credentials or full deployment manifests on the hot path. `protocol` is `gossipsub` for the initial control; other identifiers must name an experimental protocol whose complete-object hooks follow this contract. `protocol_variant` identifies the experiment configuration and does not itself change object identity. `gossip_id_rule` gives a pinned algorithm/version/encoding description or `not_applicable` for a non-gossip protocol.
+Publish immutable context before dependent emission. Reannounce the identical record on reconnection. A new publication of unchanged context data may use a new sequence. Changed context data requires a new ID. A processing lifecycle retains its original receipt context even across configuration changes. A changed implementation boundary starts a new lifecycle under the new context.
 
-Each coverage entry supplies exact hook code locations and semantics in `description`, status `available|not_exposed|not_applicable`, supported receive sources/publication roles and whether decompression, deduplication and the networking validation queue occur before receipt (`yes|no|unknown`). Hooks are handoff, actual network result, receipt, decode, application validation, import, payload/data availability and EL result. Merely reserving an event or accepting an SSE subscription is not coverage. A missing applicable hook is `not_exposed`; `not_applicable` is for paths with no such operation. Declare local API, RPC, self and replay paths independently. Do not mix unsupported hooks or unknown queue/decompression boundaries into a complete-baseline cohort.
+Context declares chain genesis root/time and slot duration, client and instrumentation revisions, `protocol`, `protocol_variant`, `gossip_id_rule`, `deployment_ref`, limits and clock origin/resolution. Use `gossipsub` for the initial control. Experimental protocols must expose the same complete-object boundaries. The variant identifies configuration and leaves object identity unchanged. Pin the ID algorithm/version/encoding or use `not_applicable` for non-gossip protocols. Operator metadata behind `deployment_ref` maps image/source, host and clock monitor, node class, region, link limits and configured producers. Keep credentials and full manifests off the hot path.
 
-Every timing point uses `{process_id, unix_ns, mono_ns}` captured at the stated boundary, with actual wall time and monotonic time from a fixed process origin. `clock.source_process_id` equals the emitting process ID; all local CL timing points and local attempt/receipt/publication references in this version name that process. Node restarts generate a fresh UUID and reset only that process's local IDs/mono origin. A collector or sidecar forwarding original source records must preserve the source resource/envelope, clocks and sequence; it must not label its own callback as a BN source clock. An adapter that cannot preserve these identities cannot claim this baseline.
+For each kind declare supported receive sources and publication roles. In `description`, name exact code locations, boundary semantics, paths and outcomes for handoff, network result, receipt, decode, application validation, import, payload availability and EL result. Use `available` for actual hooks, `not_exposed` for applicable gaps, and `not_applicable` for operations absent from the path. Event reservation and SSE subscription alone provide no coverage. Declare API/RPC/self/replay paths independently and whether decompression, deduplication and the networking validation queue precede receipt (`yes|no|unknown`). Exclude unsupported or unknown boundary cohorts from complete-baseline comparisons.
 
-Wall and monotonic values are exact decimal nanoseconds, not assertions of nanosecond physical accuracy. Context declares positive resolution; a coarse legacy clock remains coarse. Never reconstruct source wall time using a later export-time anchor or convert through floating point. Monotonic subtraction is permitted only within one process origin. Wall steps are retained, not clamped. UTC cross-node comparisons require clock-offset/error/sync metadata for both hosts from monitoring; absent clock quality is unknown. Report combined uncertainty and exclude unsynchronized/ambiguous measurements from precise latency claims.
+Set `clock.source_process_id` to the emitter and declare positive clock resolution. Capture actual wall time and keep wall steps. Preserve precision by avoiding floating point or reconstruction from an export-time anchor. Subtract monotonic times only within one process origin.
 
-The record occurrence timestamp equals `received.unix_ns` for a receipt and `terminal.unix_ns` for a lifecycle summary. For a context it is actual context publication time. Terminal is when this telemetry lifecycle closes, not the batch/export time. All captured points precede terminal by monotonic time; wall time need not be ordered.
+| Event | Source occurrence used for record Timestamp |
+| --- | --- |
+| `context` | Actual context publication |
+| `object_received` | `received.unix_ns` |
+| `object_published`, `object_processed` | `terminal.unix_ns`, when the telemetry summary closes |
+| `object_stage` | `observed.unix_ns` |
 
 ## Object and message identity
 
-Object kinds are `beacon_block` and `execution_payload_envelope`. A decoded block has slot, proposer index and the canonical **unsigned beacon message** root. An envelope has slot, associated beacon root, builder index, execution block hash and signed-envelope SSZ root when already cheaply exposed. These are claims until validated. The CL `builder_index` is a canonical unsigned-64 decimal string (0 through 18446744073709551615), including `BUILDER_INDEX_SELF_BUILD = UINT64_MAX`; never round it through JSON/OTLP numeric fields. Other indices/counts retain the schema integer bounds. Root fields use lowercase `0x` plus 32 bytes. Do not confuse beacon root, execution hash, unsigned envelope root or signed-envelope root.
+| Type | Meaning |
+| --- | --- |
+| `beacon_block` | Slot, proposer index and canonical **unsigned beacon message** root. |
+| `execution_payload_envelope` | Slot, associated beacon message root, builder index, execution block hash and signed-envelope SSZ root when cheaply exposed. Keep the beacon, execution, unsigned-envelope and signed-envelope identities distinct. |
+| Root and index encoding | Roots are lowercase `0x` plus 32 bytes. `builder_index` is a canonical uint64 decimal string, including `BUILDER_INDEX_SELF_BUILD = 18446744073709551615`. Preserve schema bounds and encoding for other indices/counts. |
+| `message` | Stack-provided `{topic, gossip_id}` with full fork/topic and lowercase whole-byte hex ID, or an allowed missing marker. The ID distinguishes encoded messages, including competing envelope/signature copies. |
 
-Use `{missing:"not_exposed"}` for roots the existing path does not expose without telemetry-only computation. In particular **do not hash a large envelope solely for telemetry**. Whole object metadata is `{missing:"not_decoded"}` only if decode never completed, or `{missing:"not_exposed"}` for an instrumentation gap. Local signed-object publication never uses `not_decoded`: it already has an object even when metadata is not exposed. Accepted validation requires decoded metadata, although individual roots may remain explicitly unavailable. These gaps reduce matching coverage, not validity of other observations.
+Treat decoded fields as claims until validated. Use `{missing:"not_exposed"}` for a root requiring telemetry-only computation. Reuse existing roots/IDs and avoid telemetry-only decoding or hashing, including large envelopes. A failed encode provides no invented message ID.
 
-`message` is the networking stack's existing `{topic,gossip_id}` with full topic and lowercase whole-byte hex ID, or `{missing:"not_exposed"|"not_applicable"}`. Never recompute a canonical ID solely for telemetry, invent an ID for a failed encode, or strip fork/topic information. An early receipt does not decode/hash the payload to fill object metadata; its local `receipt` token is carried to `object_processed` for later resolution. Retain every known receipt message identity unchanged. When receipt message is `not_exposed`, a processed record may resolve it to the existing stack ID using the unchanged local receipt token; the original receipt record remains unchanged. Different resolved IDs across attempts for one receipt are a conflict. `not_applicable` cannot become a gossip message later, and a known ID cannot be replaced or erased.
+| Missing marker | Meaning where the schema allows it |
+| --- | --- |
+| `not_reached` | Point unreached by this summary's terminal. Later work may reach it. |
+| `not_exposed` | Instrumentation gap, unavailable observation, or snapshot capture omitted. |
+| `not_applicable` | No corresponding operation or identity for this path. Exclude that stage from comparisons. |
+| `not_decoded` | Whole-object metadata when decoding did not complete successfully. Local signed publication already has an object. |
 
-For Gossipsub, match by chain genesis root/time, object kind, full topic and gossip ID **after verifying ID-rule compatibility**. Then check the decoded object identities agree. The gossip ID identifies an encoded network message and distinguishes conflicting envelope/signature copies even when beacon root/builder match. A propagation peer is not the originator. No peer identifier is required here.
+Keep a known receipt message unchanged on all its attempts. A receipt with message `not_exposed` may resolve to the stack ID on an attempt without changing the receipt row. Different resolved IDs for one receipt conflict. A `not_applicable` receipt message cannot resolve to a gossip ID. Missing identity reduces matching coverage.
 
-For different protocols, match full block root or signed-envelope root when exposed, within chain/slot/object kind, keeping competing publication attempts. Without an envelope root, the logical tuple `(beacon_root, builder_index, execution_block_hash, slot)` is a **candidate** match only: different envelope encodings/signatures may share it. Report ambiguity; do not claim exact cross-protocol identity from that tuple alone. A future protocol adapter may expose an already computed content identity, but protocol-specific fragment/announcement IDs are not part of this version.
+When required observations are unavailable, omit the unsupported event/path and declare the gap. Preserve the other supported events and attempts for the same object. Use zero only for an observed zero.
+
+For Gossipsub, verify compatible ID rules, match by genesis root/time, kind, full topic and gossip ID, then compare known decoded identities. For different protocols, match full block or signed-envelope root within chain, slot and kind. Without a signed-envelope root the tuple `(beacon_block_root, builder_index, execution_block_hash, slot)` yields only candidates. Retain competing publications and report ambiguity. Future adapters may expose existing content identity. Fragment and announcement IDs are outside this profile.
 
 ## Publication lifecycle
 
-Emit one `eth.cl.object_published` per application publication handoff, including failure, suppression and timeout, with a fresh process-qualified `publication` ID. The boundary is submission of a complete signed object to the selected dissemination implementation **before its protocol-specific encoding/serialization and queueing**. Capture `handoff` there. This is later than object production/signing; it is not an HTTP request start, scheduled slot boundary or successful socket send. Handoff minus slot start is a publication offset, not measured construction duration: it can include scheduling/waiting as well as production work. Splitting construction, VC signing or builder/API transfer requires separately correlated instrumentation outside this minimum.
+Capture one summary per application handoff of a complete signed object, including early failure, suppression and timeout. Allocate a fresh `publication: LocalRef`. Pure library forwarding adds no application handoff.
 
-`invoked` is immediately before the actual networking-library publication invocation after application queues/encoding. `returned` is the actual synchronous return or asynchronous result callback for that invocation. A channel enqueue result is not a library result. If the implementation's handoff directly calls the library, handoff and invoked may be the same captured point. Library-internal encoding/queueing belongs to the interval after invoked. No success implies bytes on wire, peer receipt or causality.
+| Point | Capture boundary |
+| --- | --- |
+| `handoff` | Submission to dissemination after object production/signing and before protocol-specific encoding/serialization and queueing. An HTTP request, slot tick or socket event is insufficient. |
+| `invoked` | Immediately before the actual networking-library call, after caller encoding/queues. May equal handoff on a direct call. Library-internal encoding/queues follow invocation. |
+| `returned` | Actual synchronous return or asynchronous result callback. A channel enqueue or its success cannot stand in for the result. |
 
-A handoff that never reaches the library uses `invoked/returned = {missing:"not_reached"}`. A boundary which occurred but is unobservable uses `not_exposed`. `not_applicable` is only for a dissemination implementation without that library-stage distinction and excludes that stage's comparison. A result timeout uses `outcome=not_observed`, `reason=timeout`, and returned `not_exposed`; this does not cancel protocol work or imply publication failure. Known success is `accepted`, requiring actual invocation/result points and `reason=none`. Known library duplicate suppression is `duplicate_suppressed`, `reason=duplicate`; ordinary failures use `failed` with bounded `no_peers|queue_full|encode_error|invalid|cancelled|other`. Never translate “did not throw” at queue submission into accepted publication.
+| Observation | Outcome and reason |
+| --- | --- |
+| Actual library success with both invocation and result points | `accepted/none`. This is library acceptance only. Bytes on wire, peer receipt and causal attribution need separate evidence. |
+| Actual library duplicate suppression | `duplicate_suppressed/duplicate` |
+| Known ordinary failure | `failed` with `no_peers\|queue_full\|encode_error\|invalid\|cancelled\|other` |
+| Result timeout | `not_observed/timeout`, `returned = {missing:"not_exposed"}`. Protocol work may still succeed or fail. |
 
-The role is `originator|api_submission|republication|unknown`. `originator` requires origin evidence `local_duty` or `configured_producer`, plus an opaque `reference` resolving to local duty records or the deployment's fixed producer association for this object/slot. `local_duty` means this process constructs/signs or owns an actual proposer/builder duty for the supplied object; `configured_producer` means a known VC/builder association explicitly supplying its originating proposal. Mere API arrival, valid signature, earliest observed publish, or connected peer does not prove origin. A caller of unknown provenance is `api_submission` with unknown evidence; a known remotely obtained object being re-published is `republication`. For non-originators use unknown evidence. Pure library forwarding is not a new application publication attempt and is not exported. API replicas may both be genuine publication attempts; retain them and flag ambiguous source attribution.
+If handoff terminates without reaching the library, mark invocation and return `not_reached`. Use `not_exposed` for unobservable boundaries and `not_applicable` for a dissemination implementation without that library-stage distinction.
+
+| `role` | Origin evidence |
+| --- | --- |
+| `originator` | `local_duty` when this process constructs/signs or owns the actual proposer/builder duty, or `configured_producer` for an explicit VC/builder origin association. The opaque `reference` resolves to that duty or the fixed deployment association for this object/slot. |
+| `api_submission`, `republication`, `unknown` | Unknown evidence. Use `api_submission` for an API caller of unknown provenance and `republication` for a known remotely obtained object. |
+
+API arrival, valid signatures, first observed publication and propagation peers provide no origin proof. Preserve genuine application attempts from API replicas and report ambiguous attribution. No peer ID is required.
 
 ## Receipt and processing lifecycle
 
-Emit `eth.cl.object_received` promptly at first complete-object application delivery from the networking adapter, before application validation and preferably before application decode/validation queueing. This is a whole message, never the first socket byte, first fragment or announcement. Some libraries decompress/deduplicate/queue before this hook; declare their actual order and compare equivalent cohorts. Do not call a postvalidation callback first receipt. If no acceptable early hook exists, declare it unavailable instead of synthesizing a timestamp from later SSE/logs.
+| Point | Capture boundary |
+| --- | --- |
+| `received` | First complete-object application delivery from the adapter. Ignore socket bytes, fragments, announcements and postvalidation SSE/log callbacks as receipt hooks. Prefer a boundary before application decode and validation queueing. |
+| `admitted` | Each real attempt's application queue submission or immediate start. Capture separately from receipt, including submission followed by queue rejection. |
+| `decode_started`, `decode_finished` | Active decode boundaries, including the actual failed return. Use `not_applicable` for predecoded RPC/API, resumed or zero-copy paths without a distinct decode. |
+| `validation_started`, `validation_finished` | Active application acceptance-check boundaries. Prior executor queueing is outside decode and validation. |
 
-Allocate a local `receipt` reference before exporter enqueue; reuse it for later processing even if the receipt record is lost. Source is explicitly `gossip|rpc|api|self|replay`. Network-only plots select gossip (or separately identified RPC/repair), excluding API/self/replay. Deduplicate by `(object_kind, full topic, gossip_id)` within the [retention window](#bounded-state-loss-and-evidence). Do not collapse distinct IDs just because slots or roots coincide. Where no stable message key is exposed, allocate a receipt per actual complete delivery, declare the gap, and do not advertise first-message deduplication coverage. Application-level reprocessing of the same delivery reuses its receipt token rather than making another receipt.
+```python
+def on_complete_delivery(delivery, received):
+    receipt, context = retain_delivery_identity(delivery)
+    if is_first_receipt(delivery) and received_is_observable(received):
+        try_emit(object_received, receipt, context, received)
 
-Emit `eth.cl.object_processed` for **each actual processing attempt** with a new `attempt` reference and the original `receipt`. Keep the original receipt context ID on all its processing attempts even if configuration changes; that immutable context describes the lifecycle's original protocol/receipt semantics. A changed implementation boundary must start a new lifecycle rather than rewrite old context. Keep deferred/retried attempts separate; do not combine disjoint validation intervals or pretend reprocessing was new network receipt. Capture required `admitted` when this actual attempt is submitted to its application processing queue (or starts immediately), distinct from the original receipt. Retries have a new admitted point. Capture decode start/finish and application validation start/finish around actual operations; do not include prior executor queue time in active decode/validation. A predecoded RPC/API or resumed attempt can have decode `not_applicable`; an unobservable boundary uses `not_exposed`. Successful validation requires actual validation start/finish points and decoded identity. If an accepted path cannot expose them, it is a coverage gap requiring a hook before claiming this baseline; do not emit invented success timings.
+def on_attempt_admission(delivery, admitted):
+    if has_actual_delivery_ref(delivery):
+        attempt = fresh_local_ref()
+        observe_attempt(attempt, delivery.receipt, delivery.context, admitted)
+```
 
-Outcomes are `accepted|rejected|ignored|deferred|decode_error|error|dropped|expired|cancelled`. `accepted` means application gossip/acceptance checks accepted the object for that attempt, not that EL execution or import succeeded. `deferred` means handed to pending work with a possible later attempt; `ignored` includes ordinary already-known/no-work dispositions. Decode failure reports `not_decoded` and no validation execution, but preserves actual `decode_finished` when the decoder returned an error. The outcome distinguishes failed completion from successful decoding; do not erase the failed operation's cost. Other failures preserve earlier captured points and decoded identity. Bounded reasons are in the schema; success uses `none`, failures use a non-`none` reason. No free-form exception text or message payload is required.
+Capture and try to enqueue an observable first receipt before application validation starts. Allocate its reference before enqueue. Deduplicate receipt observations by `(object_kind, full topic, gossip_id)` within [retention](#bounded-state-loss-and-evidence). With no stable message key, allocate a reference per actual complete delivery and declare the dedup gap. Distinct message IDs remain distinct even when slot/root agrees. Use source `gossip|rpc|api|self|replay`; mark replay deliveries as replay.
 
-Close the processing summary after the attempt's disposition and optional readiness observations, **no later than two slot durations after that attempt is admitted** (or first scheduler opportunity after expiry). Publication summaries use the same two-slot limit from handoff. Record actual terminal time, not a fabricated deadline. A still-running attempt at expiry is `expired/timeout`; a deferred attempt can close immediately as deferred. Do not cancel or reschedule real work to meet a telemetry deadline. No late mutation of emitted summaries: later actual reprocessing gets a new attempt; otherwise post-terminal readiness is outside this bounded summary and is declared not reached by that terminal. Actual late native results are still emitted independently as `eth.cl.object_stage`, as specified in [CL_READINESS.md](CL_READINESS.md). Export retries preserve the original sequence and payload.
+Emit one processing summary for each actual representable attempt. Each real retry gets a fresh attempt and admission, with the same stable receipt reference and context. Reprocessing adds no receipt. Keep disjoint intervals separate. A lost receipt row leaves the genuine reference unresolved. The required processing receipt reference has no missing marker or placeholder.
 
-`readiness` has imported, payload_available, execution_validated points and execution_status. These fields are present but **optional to measure**: `not_exposed` is valid. `imported` is actual insertion into the node's local fork-choice/store import path (declare the exact scope); it is not canonical head selection. For envelopes, `payload_available` means the complete envelope and the node's required custody/sampled blob data have passed the client's required CL/data availability checks and are usable for payload attestation, independently of EL status. Receipt of envelope bytes alone is insufficient. If a client only exposes availability after EL/import, declare that narrower boundary and do not pool it with an independent pre-EL readiness cohort. `execution_validated` is the source EL-response observation and requires `execution_status=valid|invalid|syncing|accepted`; the field name does not assert a VALID verdict. Without a response status is `not_observed`; blocks' envelope-specific availability/EL fields are `not_applicable`. DA and EL may overlap or complete in either order; do not sum them. Missing `not_reached` means not reached **by this attempt's terminal observation**, not proof it never occurs later.
+| Disposition | Processing outcome |
+| --- | --- |
+| Application acceptance checks pass | `accepted/none` with real validation start/finish and decoded identity. Individual roots can remain unavailable. EL, DA and import are independent observations. |
+| Pending dependency or other deferred work | `deferred`. Close with that disposition and track only genuine later work as a new attempt. |
+| Already known or ordinary no-work decision | `ignored` |
+| Decoder returned failure | `decode_error` with `not_decoded` metadata and no validation execution. Preserve the decode finish. |
+| Actual rejection, error, drop, cancellation or telemetry expiry | `rejected\|error\|dropped\|cancelled\|expired` as observed. Preserve earlier points and decoded identity if present. |
 
-Record an independent late result as a [native stage](CL_READINESS.md#async-ownership-ordering-and-bounded-state). Producers need not duplicate a native result in the snapshot. Use snapshot `not_exposed` when the snapshot does not capture a boundary. Snapshot missing markers only describe that summary. Context import/DA/EL hooks describe actual stage instrumentation.
+Use schema-bounded reasons and a non-`none` reason for failure. No exception text or payload is required.
 
-Readiness is not mandatory for the handoff→complete-receipt baseline. It becomes necessary for claims about end-to-end validation or availability gains, especially when a future segmented protocol overlaps transfer/reconstruction/verification. A segmented adapter must identify complete reassembly and decode readiness at the existing whole-object boundary. This profile requires no chunk or per-peer schema.
+### Summary closure
+
+```python
+def on_summary_close(summary, terminal):
+    disposition = summary.observed_disposition
+    if summary.is_processing and still_running_at_expiry(summary):
+        disposition = ("expired", "timeout")
+    elif summary.is_publication and result_timed_out(summary):
+        disposition = ("not_observed", "timeout")
+        summary.returned = missing("not_exposed")
+    try_emit(freeze_summary(summary, disposition, terminal))
+```
+
+Close after the observed disposition and any selected readiness observations, by `anchor.mono_ns + 2 * slot_duration_ns` or at the first scheduler opportunity after expiry. Use handoff for the publication anchor and this attempt's admission for processing. Capture actual terminal at closure. Close once, without cancelling or rescheduling protocol work. Later native results neither mutate it nor create a processing attempt. Only real reprocessing creates a new attempt.
+
+### Readiness snapshot
+
+Snapshot fields are required and measurement is optional.
+
+| Field | Optional observation |
+| --- | --- |
+| `imported` | Actual insertion in the local fork-choice/store import scope, as declared. |
+| `payload_available` | Envelope and required verified custody/sampled blob data passed local CL/data checks and are usable for payload attestation. Declare any EL/import gate and keep such measurements apart from independent pre-EL DA. |
+| `execution_validated`, `execution_status` | Source EL response and one of `valid\|invalid\|syncing\|accepted`; use `not_observed` status without an envelope response. |
+| Block DA/EL fields | Use `not_applicable`, including `execution_status`. |
+
+An uncaptured snapshot point can be `not_exposed` even when the context declares the corresponding native hook. An applicable point pending at terminal is `not_reached` when observed as such. A native result can emit independently without snapshot duplication. Readiness is optional for handoff-to-receipt comparisons and required for end-to-end validation or availability claims. A segmented adapter must identify complete reassembly and decode readiness at the whole-object boundary. No chunk or per-peer schema is needed.
 
 ## Bounded state, loss and evidence
 
-Tracking holds at most 4,096 receipt keys and at most 4,096 pending lifecycle summaries per process. Retire receipt dedup entries after 64 observed slots. After normal expiry a receipt is first within that window. Early eviction is a coverage loss. Do not report a known duplicate as first after tracking loss. Context exposes telemetry limits, which are independent of protocol queue and size limits.
+- Track at most 4,096 receipt keys and 4,096 pending summaries per process. Optional [stage correlations](CL_READINESS.md#async-ownership-ordering-and-bounded-state) share the pending budget. Publish telemetry limits independently of protocol limits.
+- Retire receipt keys after 64 observed slots. A receipt after normal expiry is first in its new window. Count early eviction as coverage loss and keep known duplicates out of first-receipt counts.
+- Apply [exporter health and shutdown rules](EXPORTER_HEALTH.md#additive-cl-family-applicability). Account for pre-record loss (including contention or lost dedup/summary state), abandoned constructed records and correlation-detail loss at their respective boundaries. Equivalent metrics may be mapped. Flush captured summaries within the exporter shutdown deadline and count known losses.
+- Report uptime, sequence gaps, health and unresolved context/receipt joins together. A sequence gap alone establishes no loss cause.
 
-Apply [exporter health and shutdown rules](EXPORTER_HEALTH.md#additive-cl-family-applicability). Use bounded observation-loss/state-eviction accounting for dedup or pending-summary loss, including contention before construction, and generated-record drops for records abandoned after construction. Existing equivalent metrics can be mapped. Flush already captured summaries at shutdown within the exporter deadline and count known losses. Report source uptime, sequence gaps, health and unresolved receipt/context joins together. A gap in sequence alone does not identify loss.
+### Offline record validation
 
-For each attempt, initial queue wait is `decode_started - admitted` when that attempt decodes, otherwise `validation_started - admitted` for a predecoded/resumed attempt. The interval `validation_started - decode_finished` is the subsequent handoff/queue gap when both are exposed; do not call it active decode or validation. All these are same-process monotonic differences. Never compute retry queue wait from the original receipt. The two-slot processing timeout is anchored to this recorded admitted point.
+Apply shape and wire checks before joining. These invariants concern recorded facts, regardless of arrival order.
 
-For each matched object report publication delay (handoff minus nominal slot start), dissemination interval (remote first complete receipt UTC minus originating handoff UTC), and local monotonic decode/queue/validation stages. Source-origin ambiguity and clock error bounds travel with the result. The dissemination interval includes sender encoding/queues and any receiver work before its declared boundary. It is not wire one-way latency and does not prove a relay path. A receiver may observe before the publisher's asynchronous return; no ordering between those two points is required. Preserve negative/uncertain intervals rather than clamping or choosing a convenient publisher.
+1. Require source process identity on all captured points and local refs. Check occurrence against its source point. Require nondecreasing monotonic order across observed publication points and across admission, decode, validation and terminal for an attempt. All snapshot points are at or before terminal. Wall-time order is unrestricted.
+2. Deduplicate identical exports by process/sequence and flag conflicting records. Require distinct lifecycle IDs in each process and event type and unchanged data for each context key. With context present, check kind and the declared receipt source or publication role where applicable.
+3. When receipt resolves, check process-qualified identity, kind, context, message rules and mono ordering from receipt to observed processing boundaries. Unresolved IDs can remain unresolved. [Native stage links](CL_READINESS.md#async-ownership-ordering-and-bounded-state) permit related older contexts. Preserve absent optional refs as explicit markers.
+4. Compare known identities where matching is qualified. An unavailable root supplies no conflicting identity. Preserve conflicts and unresolved references through [storage and queries](INGESTION.md#cl-object-family-addition).
 
-Use the [client acceptance checklist](CL_IMPLEMENTATION.md#acceptance) and [receiver checks](INGESTION.md#cl-object-family-addition) before claiming coverage.
+[Fixture validators](REGISTRY.md#static-and-round-trip-checks) check selected invariants. Receipt enqueue ordering, real expiry opportunities, complete coverage and bounded nonblocking capture require [source and canary evidence](CL_IMPLEMENTATION.md#acceptance).
+
+### Timing analysis
+
+| Quantity | Calculation and scope |
+| --- | --- |
+| Publication offset | `handoff.unix_ns - nominal_slot_start`. Includes scheduling/waiting and production. Construction, VC signing and builder/API transfer require separate correlated instrumentation. |
+| Dissemination interval | `remote.received.unix_ns - origin.handoff.unix_ns`. Includes sender encoding/queueing and any receiver work before its declared boundary. This whole-object interval gives neither wire one-way latency nor relay causality. |
+| Initial attempt queue wait | `decode_started.mono_ns - admitted.mono_ns` for an attempt that decodes, otherwise validation start minus that attempt's admission for predecoded/resumed work. |
+| Subsequent queue/handoff | `validation_started.mono_ns - decode_finished.mono_ns` when both points exist. Active decode and validation durations use their own start/finish. |
+
+For network-only cohorts use gossip and, separately, identified RPC/repair. Exclude API/self/replay. Cross-node UTC comparisons require offset/error/sync evidence for both hosts. Report combined uncertainty and origin ambiguity, treat absent clock quality as unknown and exclude unsynchronized/ambiguous measurements from precise claims. Preserve negative intervals. A receiver can observe before the publisher's asynchronous return.
