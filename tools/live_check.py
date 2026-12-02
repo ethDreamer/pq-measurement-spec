@@ -68,6 +68,7 @@ def main():
     records += [r for case in read("conformance-duty.json")["valid"] for r in case["records"]]
     records += read("cl.examples.json") + [c["record"] for c in read("cl.conformance.json")["valid"]]
     records += [r for r in read("readiness.examples.json") if r["event_name"] == "eth.cl.object_stage"]
+    records += list(read("cl.lifecycle.json").values())
     records += read("bandwidth.examples.json") + [c["record"] for c in read("bandwidth.conformance.json")["valid"]]
     grpc_port, admin_port = free_port(), free_port()
     while grpc_port == admin_port:

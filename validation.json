@@ -42,6 +42,11 @@
     "protobuf_roundtrip_records": 21,
     "mixed_family_and_wire_negatives": "passed"
   },
+  "cl_lifecycle": {
+    "roundtrip_records": 20,
+    "negative_cases_rejected": 10,
+    "lifecycle_and_unresolved_joins": "passed"
+  },
   "schema_version": "eth.telemetry/0.4",
   "schema_valid": true,
   "example_records_validated": 18,
