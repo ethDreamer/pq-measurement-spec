@@ -1,7 +1,7 @@
 """Reference rules for CL publication closure, delivery and partial identity."""
 
 from collections import defaultdict
-from collections.abc import Collection
+from collections.abc import Mapping
 from typing import Literal, NamedTuple
 
 
@@ -93,44 +93,93 @@ def publication_at_opportunity(
     return ClosedPublication(invoked, returned, outcome, reason, now)
 
 
-class Delivery(NamedTuple):
+OBSERVATION_WINDOW_SLOTS = 64
+
+
+class ObservationScope(NamedTuple):
+    chain: tuple[str, int, str]  # Genesis root, genesis time, slot duration.
+    protocol: str
+    protocol_variant: str
+    gossip_id_rule: str
+    mode: str
+    source: str
+    hooks: str  # Local identity of declared compatible boundary semantics.
+
+
+class Observation(NamedTuple):
     process_id: str
     receipt_id: str
     context_id: str
+    scope: ObservationScope
+    first_slot: int
 
     def receipt(self):
         return {"process_id": self.process_id, "id": self.receipt_id}
 
 
+ObservationKey = tuple[str, ObservationScope, MessageKey]
+
+
+def observation_key(process_id, scope, object_kind, message) -> ObservationKey | None:
+    key = message_key(object_kind, message)
+    if key is None:
+        return None
+    return (process_id, scope, key)
+
+
+def observation_loss_until(previous_until: int | None, untracked_first_slot: int) -> int:
+    """Conservative recovery slot for an untracked possible first observation."""
+    expires = untracked_first_slot + OBSERVATION_WINDOW_SLOTS
+    return expires if previous_until is None else max(previous_until, expires)
+
+
 def observe_delivery(
     process_id: str,
-    delivery_id: str,
+    new_receipt_id: str,
     context_id: str,
+    scope: ObservationScope,
+    observed_slot: int,
     object_kind: str,
     message: dict,
-    retained_message_keys: Collection[MessageKey],
+    retained: Mapping[ObservationKey, Observation] | None,
     *,
-    known_duplicate: bool = False,
-) -> tuple[Delivery, bool]:
-    """Bind a fresh actual delivery and decide eligibility for the receipt row.
+    incomplete_until_slot: int | None = None,
+    known_duplicate_in_window: bool = False,
+) -> tuple[Observation | None, bool]:
+    """Choose the actual first observation to carry, and whether it is new.
 
-    retained_message_keys are the currently retained keys under CL.md's limits.
-    known_duplicate covers actual evidence of duplication even after state loss.
+    Slots are nondecreasing observed slot numbers, never parsed from objects.
+    None as retained means the lookup is unavailable. An empty or expired
+    lookup proves absence only with complete history for the relevant window.
+    A hit remains usable despite incomplete history. The caller retains a new
+    binding before trying to export its receipt; export loss is not state loss.
     """
-    key = message_key(object_kind, message)
-    first = not known_duplicate and (key is None or key not in retained_message_keys)
-    return Delivery(process_id, delivery_id, context_id), first
+    key = observation_key(process_id, scope, object_kind, message)
+    if key is not None:
+        prior = retained.get(key) if retained is not None else None
+        if prior is not None:
+            require(prior.process_id == process_id and prior.scope == scope, "Retained observation outside lookup scope")
+            age = observed_slot - prior.first_slot
+            require(age >= 0, "Observation slots moved backwards")
+            if age < OBSERVATION_WINDOW_SLOTS:
+                return prior, False
+        incomplete = incomplete_until_slot is not None and observed_slot < incomplete_until_slot
+        if retained is None or incomplete:
+            return None, False
+    if known_duplicate_in_window:
+        return None, False
+    return Observation(process_id, new_receipt_id, context_id, scope, observed_slot), True
 
 
-def bind_attempt(delivery: Delivery | None, attempt_id: str, admitted: Point):
-    """Bind a genuine attempt to its delivery's stable receipt and context."""
-    if delivery is None:
+def bind_attempt(observation: Observation | None, scope: ObservationScope, attempt_id: str, admitted: Point):
+    """Bind a real attempt to a carried first observation under compatible hooks."""
+    if observation is None or observation.scope != scope:
         return None
-    require(admitted.process_id == delivery.process_id, "Admission uses a foreign source clock")
+    require(admitted.process_id == observation.process_id, "Admission uses a foreign source clock")
     return {
-        "context_id": delivery.context_id,
-        "attempt": {"process_id": delivery.process_id, "id": attempt_id},
-        "receipt": delivery.receipt(),
+        "context_id": observation.context_id,
+        "attempt": {"process_id": observation.process_id, "id": attempt_id},
+        "receipt": observation.receipt(),
         "admitted": admitted._asdict(),
     }
 

@@ -9,10 +9,12 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 
 from cl import check
 from cl_lifecycle import (
+    ObservationScope,
     Point,
     PublicationResult,
     bind_attempt,
-    message_key,
+    observation_key,
+    observation_loss_until,
     observe_delivery,
     publication_at_opportunity,
 )
@@ -179,41 +181,98 @@ def check_publication_closure():
     assert check_readiness_sequence(round_trip(list(reversed(records)))) == RESOLVED
 
 
-def check_distinct_deliveries(records):
+def check_shared_observation(records):
     receipt = records["deferred_receipt"]
     data = receipt["data"]
     process_id, context_id = receipt["process_id"], receipt["context_id"]
     kind, message = data["object_kind"], data["message"]
-    key = message_key(kind, message)
-    first, emit = observe_delivery(process_id, data["receipt"]["id"], context_id, kind, message, set())
-    duplicate, duplicate_emits = observe_delivery(process_id, "second-delivery", context_id, kind, message, {key})
-    assert emit and not duplicate_emits and first.receipt() != duplicate.receipt()
-    assert observe_delivery(process_id, "new-window", context_id, kind, message, set())[1]
-    assert observe_delivery(process_id, "unkeyed", context_id, kind, NOT_EXPOSED, {key})[1]
-    assert observe_delivery(process_id, "distinct-topic", context_id, kind, {**message, "topic": "other"}, {key})[1]
-    assert not observe_delivery(process_id, "after-eviction", context_id, kind, message, set(), known_duplicate=True)[1]
+    context = records["context"]
+    context_data = context["data"]
+    chain = context_data["chain"]
+    scope = ObservationScope(
+        (chain["genesis_validators_root"], chain["genesis_time_unix_seconds"], chain["slot_duration_ns"]),
+        context_data["protocol"], context_data["protocol_variant"], context_data["gossip_id_rule"],
+        receipt["mode"], data["source"], "declared-hooks",
+    )
 
-    initial = records["deferred_attempt"]["data"]
-    retry = records["retry_attempt"]["data"]
-    bindings = [
-        bind_attempt(owner, attempt_id, Point(**admitted))
-        for owner, attempt_id, admitted in (
-            (first, "initial", initial["admitted"]),
-            (first, "retry", retry["admitted"]),
-            (duplicate, "duplicate-attempt", retry["admitted"]),
-        )
-    ]
-    assert bindings[0]["receipt"] == bindings[1]["receipt"] == data["receipt"]
-    assert bindings[0]["admitted"] != bindings[1]["admitted"]
-    assert bindings[1]["receipt"] != bindings[2]["receipt"]
-    assert bind_attempt(None, "unsupported-attempt", Point(**initial["admitted"])) is None
+    def delivered(new_id, slot, retained, *, context=context_id, cohort=scope, observed_message=message, **kwargs):
+        return observe_delivery(process_id, new_id, context, cohort, slot, kind, observed_message, retained, **kwargs)
 
-    other = deepcopy(records["retry_attempt"])
-    other["context_id"] = bindings[2].pop("context_id")
-    other["data"].update(bindings[2])
-    assert check_readiness_sequence([other, receipt, records["context"]]) == {
-        **RESOLVED, "unresolved_receipts": 1,
-    }
+    first_slot = 100
+    first, emit = delivered(data["receipt"]["id"], first_slot, {})
+    key = observation_key(process_id, scope, kind, message)
+    retained = {key: first}
+    assert emit
+    # Same message, two real deliveries, one first observation. The hit keeps
+    # the original context and expiry even after a compatible context revision.
+    later, duplicate_emits = delivered("unused", first_slot + 63, retained, context="compatible-new-context")
+    assert later is first and not duplicate_emits
+    renewed, renewal_emits = delivered("renewed", first_slot + 64, retained)
+    assert renewal_emits and renewed.receipt() != first.receipt()
+    assert renewed.first_slot == first_slot + 64
+
+    # A normal miss is usable only when the relevant observation history is
+    # complete. Timing of lost first observations is independent of export.
+    until = observation_loss_until(None, first_slot)
+    assert until == first_slot + 64
+    assert delivered("locked", first_slot + 1, None) == (None, False)
+    assert delivered("evicted", until - 1, {}, incomplete_until_slot=until) == (None, False)
+    assert delivered("retained-hit", until - 1, retained, incomplete_until_slot=until) == (first, False)
+    assert delivered("recovered", until, {}, incomplete_until_slot=until)[1]
+    extended = observation_loss_until(until, until - 1)
+    assert delivered("later-loss", until, {}, incomplete_until_slot=extended) == (None, False)
+    assert delivered("affirmed-duplicate", until, {}, known_duplicate_in_window=True) == (None, False)
+    other_topic = {**message, "topic": "other"}
+    assert delivered("other-key", first_slot + 1, retained, observed_message=other_topic)[1]
+    unkeyed, unkeyed_emit = delivered("unkeyed", first_slot + 1, None, observed_message=NOT_EXPOSED)
+    another_unkeyed, emit_again = delivered("second-unkeyed", first_slot + 2, None, observed_message=NOT_EXPOSED)
+    assert unkeyed_emit and emit_again and unkeyed.receipt() != another_unkeyed.receipt()
+    assert delivered("unkeyed-duplicate", first_slot + 2, None, observed_message=NOT_EXPOSED,
+                     known_duplicate_in_window=True) == (None, False)
+
+    initial_record, retry_record = records["deferred_attempt"], records["retry_attempt"]
+    retry_admitted = Point(**retry_record["data"]["admitted"])
+    for changed_scope in (
+        scope._replace(hooks="changed-hooks"),
+        scope._replace(chain=("another-network", *scope.chain[1:])),
+        scope._replace(gossip_id_rule="other-id-rule"),
+        scope._replace(source="rpc"),
+        scope._replace(mode="replay"),
+    ):
+        separate, separate_emits = delivered("new-scope", first_slot + 1, retained,
+                                             context="new-context", cohort=changed_scope)
+        assert separate_emits and separate.receipt() != first.receipt()
+        assert bind_attempt(first, changed_scope, "incompatible-retry", retry_admitted) is None
+    assert bind_attempt(None, scope, "unbound-attempt", retry_admitted) is None
+
+    duplicate_record = deepcopy(retry_record)
+    duplicate_record["event_seq"] += 10_000
+    own_admission = dict(retry_admitted._asdict(), mono_ns=str(int(retry_admitted.mono_ns) + 1))
+    binding = bind_attempt(later, scope, "later-copy-attempt", Point(**own_admission))
+    duplicate_record["context_id"] = binding.pop("context_id")
+    duplicate_record["data"].update(binding)
+    attempts = [initial_record, retry_record, duplicate_record]
+    assert all(record["data"]["receipt"] == data["receipt"] for record in attempts)
+    assert len({record["data"]["attempt"]["id"] for record in attempts}) == 3
+    assert len({record["data"]["admitted"]["mono_ns"] for record in attempts}) == 3
+    later_attempt = duplicate_record["data"]
+    assert elapsed(later_attempt["validation_started"], own_admission) == 9_999_999
+    assert elapsed(later_attempt["terminal"], data["received"]) > elapsed(later_attempt["terminal"], own_admission)
+
+    # Absence models a first-receipt exporter failure. It does not trigger a
+    # second first receipt. All three attempts still carry their shared ID.
+    assert check_readiness_sequence([*attempts, context]) == {**RESOLVED, "unresolved_receipts": 3}
+    for order in permutations(attempts):
+        assert check_readiness_sequence([*order, context, receipt]) == RESOLVED
+    assert check_readiness_sequence(round_trip([duplicate_record, context, receipt])) == RESOLVED
+    # Genuine work can carry the old binding after that lookup window expires.
+    window_ns = 64 * int(chain["slot_duration_ns"])
+    admitted_after_expiry = retry_admitted._replace(
+        mono_ns=str(int(retry_admitted.mono_ns) + window_ns),
+        unix_ns=str(int(retry_admitted.unix_ns) + window_ns),
+    )
+    carried_retry = bind_attempt(first, scope, "retry-after-window", admitted_after_expiry)
+    assert carried_retry["receipt"] == data["receipt"] and carried_retry["context_id"] == context_id
 
 
 def check_partial_claims(records):
@@ -401,7 +460,7 @@ def validate_cl_lifecycle():
     check_publication_delivery_order()
     check_stage_context_change(records)
     check_publication_closure()
-    check_distinct_deliveries(records)
+    check_shared_observation(records)
     check_partial_claims(records)
     return {
         "roundtrip_records": len(records),
