@@ -10,7 +10,7 @@ The [Weaver registry/tooling guide](REGISTRY.md) describes registry checks, gene
 
 The accompanying [schema.json](schema.json) defines exact field names, types, required fields, and permitted enum values. [examples.json](examples.json) contains complete illustrative records. [conformance-cases.json](conformance-cases.json) defines expected calculations and additional interoperability cases. [conformance-shapes.json](conformance-shapes.json) provides independent valid/invalid structural test records, and [conformance-metadata.json](conformance-metadata.json) tests bitlist arithmetic and metadata joins. This contract defines implementation requirements; publication does not establish deployment or cross-client conformance.
 
-For a plain-language overview, see [measurement requirements](requirements.md). Collector/Xatu implementers should also read the [ingestion guide](INGESTION.md). Implementers should use this contract and schema together; structural schema validation does not replace the lifecycle and timing rules below.
+Start with the [measurement requirements](requirements.md), [CL implementation checklist](CL_IMPLEMENTATION.md) or [collector ingestion guide](INGESTION.md), depending on your role. Use the applicable family contract and schema together.
 
 ## 1. Encoding and identity
 
@@ -358,12 +358,11 @@ The measurement boundaries incorporate source-hook feasibility reviews of Lighth
 
 ### Additive CL registry release
 
-Registry package **0.4.0** adds the independently dispatched [CL object family](CL.md) under shared wire envelope `eth.telemetry/0.3`. `schema.json`, PQ fixtures and PQ required-field semantics remain unchanged. `cl.schema.json` is separate; `pq.context` never resolves CL context references. Deploy receiver/schema/storage support before selecting `cl`; older receivers may acknowledge and discard unsupported names. Changing shared envelope fields or existing PQ/context semantics would require a separate compatibility decision, which this addition does not make.
-
+Registry **0.4.0** added the separate [CL family](CL.md) under wire 0.3 without changing PQ records.
 
 ### CL selector consolidation
 
-Registry **0.6.0** consolidates native import, data-availability and EL results into `cl`. This is a selector and conformance change: `cl` now selects all five events, including `eth.cl.object_stage`, with the applicable native-hook requirements in [CL_READINESS.md](CL_READINESS.md). A registry minor-version bump identifies this changed configuration contract; the wire remains `eth.telemetry/0.3` because event payload shapes, field meanings and optional snapshot semantics are unchanged. Older four-event clients do not provide complete current CL coverage merely because they accept `cl`. Verify supporting client revisions and native hooks, then receiver storage support, before rollout; retain historical records with their declared coverage. See [the compatibility and rollout requirements](CL_READINESS.md#compatibility-and-enablement).
+Registry **0.6.0** included native stages in the same selector without changing wire 0.3 or existing snapshot semantics. See [current CL enablement](CL.md#enablement-and-export) and [native coverage requirements](CL_READINESS.md#cl-readiness-conformance).
 
 ### Additive bandwidth profile
 

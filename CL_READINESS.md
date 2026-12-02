@@ -1,23 +1,10 @@
-# Native CL readiness stages (registry 0.6.0)
+# Native CL readiness stages
 
-The CL family includes **one** native stage-result event, `eth.cl.object_stage`, for actual import, data-availability and execution-layer results. It closes the gap between receiving/validating an object and making it useful locally. It does not measure head selection, attester vote selection, proof work or packet transmission.
-
-## Why a stage event
-
-| Approach | Benefit | Limitation |
-| --- | --- | --- |
-| Populate existing `object_processed.readiness` only | No new event/storage route; suitable for milestones completed before that attempt closes | Cannot amend a closed summary. Async DA/EL/import may finish after two slots or on another task without a new validation attempt. Holding attempts open biases or truncates slow paths. |
-| Independent `object_stage` results (**recommended**) | Captures actual native results even after validation closes; works for column-triggered DA and EL updates; no telemetry-only waiting | One small schema/route and up to three usual result records per object; results still need identity and coverage validation. |
-
-Keep the existing readiness snapshot fields and old records valid. Producers need not duplicate a milestone into a processing summary. Leave a snapshot `not_reached` if it had not occurred when that summary closed, or `not_exposed` when that snapshot path does not capture it. These are snapshot-local meanings, not an assertion that the new stage hook is absent. Import/DA/EL context hook declarations describe the actual stage instrumentation.
+`eth.cl.object_stage` reports actual import, data-availability and execution-layer results under the [`cl` selector](CL.md#enablement-and-export). Attester selection, canonical head changes, proof work and packet transmission are outside this event. Historical snapshot-only records remain valid within their declared scope.
 
 ## Compatibility and enablement
 
-**`--telemetry-events=cl` selects all five CL events**, including `eth.cl.object_stage`. Use `--telemetry-events=pq,cl` for PQ and CL measurements together. There is no separate readiness selector. No tracing, extra duties, subscriptions or consensus behavior is enabled.
-
-Historically, registry package **0.6.0** changed selector and conformance requirements, with a minor-version bump. It preserved shared envelope **`eth.telemetry/0.3`** and every existing PQ/CL record shape and meaning; no wire-version bump was needed for that enablement-only change. Older four-event CL clients may accept `cl` but do not satisfy complete current CL readiness coverage. Their historical records remain valid for their declared hooks. Before enabling this revision, verify supporting client revisions and native hook declarations, and canary actual stage results through storage. Flag acceptance alone does not establish coverage.
-
-The new event uses the existing `eth.cl.*` attribute namespace, CL context, resource identity, source clocks, process-wide event sequence and exporter health controls. Receivers must add event/schema/protobuf/storage/query routing before producers are enabled. Existing strict receivers do not recognize this event; an OTLP ACK is not storage evidence. No change to legacy SSE timestamps is implied.
+See [receiver rollout](INGESTION.md#native-cl-stage-results) and [processing snapshots](CL.md#receipt-and-processing-lifecycle).
 
 ## Exact record shape
 
@@ -26,8 +13,7 @@ The new event uses the existing `eth.cl.*` attribute namespace, CL context, reso
 | Field | Meaning |
 | --- | --- |
 | `stage_id` | Process-qualified unique identifier for this actual stage result. Export retries retain the original event sequence and payload. |
-| `object_kind`, `object` | Decoded block/envelope identity using existing rules; uint64 builder index stays a decimal string. Never compute an expensive root solely for telemetry. Explicit unavailable roots reduce exact-join coverage. |
-| `message` | Existing gossip identity, or explicit unavailable/not-applicable marker. A native stage may lack a gossip ID; it is not a new network receipt. |
+| `object_kind`, `object`, `message` | Decoded identity and available network message identity follow the [CL identity rules](CL.md#object-and-message-identity). A native stage can lack a gossip ID. |
 | `related_receipt`, `related_attempt` | Original local references when actually carried by the owning work. Otherwise `{missing:"not_exposed"}`; use `not_applicable` when no network receipt/validation attempt owns the work (for example a local producer). Never attach a convenient first receipt merely because roots match. |
 | `stage` | `import`, `data_availability`, or `execution`. |
 | `observed` | Existing paired `{process_id,unix_ns,mono_ns}` captured at the native result/transition. Record Timestamp equals this UTC value, not export time. |
@@ -35,7 +21,7 @@ The new event uses the existing `eth.cl.*` attribute namespace, CL context, reso
 
 `error.type` is required for stage outcomes `invalid`, `error` and `cancelled`, using their bounded non-`none` reason. It is absent for `success`, `valid`, `syncing` and `accepted`.
 
-One record describes one actual result, not a whole object's final fate. `stage_id` is unique across these stage records in a process. Re-observing a cached result does not create a new result/time. A distinct EL request or a real retry producing another result gets a fresh stage ID; it may reference the same object and original receipt. Multi-engine implementations report the logical result used by the BN at the declared boundary, not one event per hidden endpoint retry. Detailed Engine API RPC tracing remains separate.
+Each record covers one actual stage result. A distinct EL request or real retry that produces another result gets a fresh stage ID and may use the same object and receipt. Re-observing a cached result adds no record or timing point. In a multi-engine client, report the logical result used by the BN at the declared boundary. Hidden endpoint retries and detailed Engine API tracing are outside this scope.
 
 ## Native boundaries and applicability
 
@@ -61,24 +47,22 @@ Carry cheap source references through existing work/cache handles when practical
 
 Do not introduce an unbounded telemetry pending map or prolong an object solely to await these events. Capture the result directly from actual work/transition. If optional correlation tracking is needed, it shares the existing 4,096-entry pending budget; eviction removes only references/telemetry state, never consensus work. A later actual result can still emit decoded identity with missing references. Count correlation detail loss separately from loss of an entire generated record. Existing exporter bounds and loss-before-generation rules apply.
 
-On process restart, use a new process ID. Do not claim an old cached imported object became ready at startup. Persisted/cache-replayed readiness without the original source time is outside native-stage timing coverage. No synthetic result is emitted on a telemetry timer or shutdown; actual cancelled tasks may emit cancellation if the result is observed. Abrupt shutdown or lost telemetry leaves an unknown result, exposed by coverage/health, not a fabricated failed stage.
+A restarted process uses a new process ID. Cache replay without original source timing is outside native-stage coverage. A telemetry timer or shutdown cannot synthesize a result. Record actual cancellation if observed. Abrupt shutdown or telemetry loss leaves the result unknown.
 
 ## CL readiness conformance
 
 A client claiming complete current `cl` coverage must:
 
-1. Capture block and envelope import, envelope availability resolver transitions and envelope EL results for every **declared supported source path**, including the path where data arrives after the envelope. Declare unsupported ingress paths explicitly; the initial Lighthouse gossip-only scope does not establish RPC coverage.
-2. Declare exact code locations and timing prerequisites in existing context hooks. `available` means the result hooks are installed; a present event name or optional field is not enough. `not_exposed` remains ingestible but fails the native readiness requirements for that applicable stage/path. `not_applicable` requires a real configuration/protocol reason.
-3. Retain success, error, cancellation and non-final EL outcomes where the stage actually runs. Do not report only successes or equate processing-summary expiry with operation expiry.
-4. Avoid claiming source-path-complete or independent-DA coverage from a combined post-EL hook. Deployment acceptance records which source paths and boundary cohorts were exercised.
-5. Meet existing sender/collector health and loss requirements. Counts of received objects, stage observations and unknown/censored outcomes must be available to analysis.
+1. Capture the [native stages](#native-boundaries-and-applicability) on every declared supported source path, including data-last availability. Declare unsupported ingress paths explicitly.
+2. Apply the [context hook declarations](CL.md#context-and-clocks). For an applicable stage/path, `not_exposed` is an ingestible coverage gap. Reserve `not_applicable` for a real configuration or protocol reason.
+3. Preserve actual success, error, cancellation and non-final EL outcomes. Report the paths and boundary cohorts exercised in deployment. A combined post-EL hook leaves independent DA unmeasured.
+4. Meet [sender and collector health requirements](EXPORTER_HEALTH.md#additive-cl-family-applicability). Make received-object, stage and unknown/censored outcome counts available to analysis.
 
 CL readiness requires **native results**, not mandatory success on every input. An invalid envelope may never reach DA/import. A healthy stage-capable process can have no stage records when no operation applies. Eligibility and protocol prerequisites, not an unconditional three-results-per-receipt rule, define expected outcomes.
 
 ## Analysis and collection acceptance
 
-- Resolve stage context independently of arrival order. Retain events with missing receipt/attempt rows; missing references can be legitimate, eviction or collection loss. Never reject otherwise valid stage events just because a context or receipt has not arrived yet.
-- Match the exact object/network and source process. A shared block root alone is not a unique envelope identity. If signed-envelope root or message ID is unavailable, retain ambiguity rather than choosing a convenient origin or receipt.
+- Follow [collector join rules](INGESTION.md#native-cl-stage-results) and [CL identity rules](CL.md#object-and-message-identity). Unavailable correlations, eviction and collection loss can each leave a stage unjoined.
 - Use same-process monotonic differences for receipt-to-import/availability/EL response. Cross-node publication-to-stage uses source UTC plus both clocks' uncertainty. Do not sum overlapping DA and execution intervals.
 - Keep separate curves for complete receipt, native import, actual data availability and EL statuses. A derived "all prerequisites satisfied" time is the maximum of the **applicable, successfully observed** prerequisites for the same object and version of the local policy, with conflicting/later invalid verdicts retained. It is not a directly measured attestation/head time.
 - Report missing result by cutoff as `not_observed_by_cutoff` in analysis. Distinguish inapplicable stage, known invalid prerequisite, active work, unknown source state and telemetry loss where evidence permits; absence alone is not failure. Extend collection windows to see delayed work, retaining right-censored samples.
@@ -88,8 +72,4 @@ The new event normally adds up to three result records per imported envelope and
 
 ## Implementation feasibility and acceptance scenarios
 
-[CL_READINESS_HOOKS.md](CL_READINESS_HOOKS.md) maps representative source hooks and required review questions. [readiness.examples.json](readiness.examples.json) and `tools/validate_readiness.py` exercise late stages, overlapping DA/EL, non-final EL then VALID, missing references, errors, incorrect cross-process references and conflicting identities through the unchanged OTLP envelope. They are fixture checks, not evidence that clients implement these native hooks.
-
-Required real-client tests: delay DA beyond two slots without another gossip validation; resolve via both envelope-last and data-last paths; delay/return each EL status including error; exercise optimistic import, import failure, duplicate delivery and local/cache paths; restart or disconnect the exporter; reorder stage and context delivery. Verify exact native timestamps survive into storage, no consensus work is changed, and no success-only filtering or unbounded telemetry retention is introduced.
-
-Current registry **0.9.0** uses event envelope `eth.telemetry/0.4`; native-stage payloads and hooks remain unchanged. See [the wire migration guide](SCHEMA_0_4.md).
+Use the [client acceptance checklist](CL_IMPLEMENTATION.md#acceptance) and dated [source-hook mapping](CL_READINESS_HOOKS.md). Run the [readiness examples](readiness.examples.json) with [`tools/validate_readiness.py`](tools/validate_readiness.py) for late and overlapping stages, EL outcomes, unavailable references and identity conflicts.

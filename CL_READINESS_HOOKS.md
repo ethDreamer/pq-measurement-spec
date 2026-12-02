@@ -19,21 +19,8 @@ At this revision `common/pq_measurement/src/cl.rs::readiness` emits missing plac
 
 ## Cross-client review checklist
 
-The earlier source audit identified different availability definitions: Lodestar emits availability near the start of payload import; Ethlambda emits it next to import; Nimbus PQ paths have omitted SSE emissions; Silver has no equivalent availability SSE. Those observations motivate native hooks rather than prescribing equivalent SSE names.
-
-Each implementer should supply a short mapping for both object kinds and each supported ingress source:
-
-- Where is the import transaction considered committed/visible? Is optimistic import permitted? Which failure paths return after partial state mutation?
-- Where are envelope CL checks and required local data checks actually satisfied? Can columns arriving later trigger the result? Is this decision gated by EL, import or another queue?
-- Where is the actual logical newPayload response visible before status collapsing? Are repeated requests or multiple configured EL endpoints hidden behind the wrapper?
-- Which task/cache owns the source object and original receipt reference? If shared work has multiple causes, how is ambiguity retained without guessing?
-- Does a stage finish after the old gossip attempt closes or after two slots? Can the source result be emitted directly without a new long-lived telemetry map?
-- Which paths are uninstrumented, inapplicable, or already complete from cache? Are their unknowns visible rather than reported as immediate success?
-
-A combined post-EL availability hook is a useful declared total-readiness observation. It does not certify independent DA time. Actual attester selection and canonical head changes remain separate outcomes; the new events do not prove either occurred.
+Earlier source reviews found different availability SSE boundaries across clients, from the start of import to an adjacent notification, and some paths with no equivalent SSE. Use the [implementation checklist](CL_IMPLEMENTATION.md) to map native source paths and outcomes for the revision under review.
 
 ## Receiver/storage changes
 
-Xatu PR #1004 supports the original four CL events and their snapshot fields. It does **not** automatically support `eth.cl.object_stage`. Add exact converter/validator dispatch, protobuf/routing, storage/query fields and allowlist coverage before enabling the revised `cl` selector. Reuse existing stage clocks, UInt64-safe object identity and canonical-record preservation; no legacy timestamp migration or PQ schema change is required by this addition.
-
-Query and reconciliation must allow a stage after processing terminal, unresolved optional references and context arrival after the stage. Preserve separate actual EL results. Do not apply the processing two-slot deadline to this event or reject it as a duplicate receipt. Existing processing readiness fields stay backward compatible.
+See the [native-stage collector contract](INGESTION.md#native-cl-stage-results).

@@ -103,10 +103,7 @@ Capture request counts, record counts and identities, responses and statuses, co
 
 Processes emitting the [CL object family](CL.md) MUST meet the same accounting, bounded-queue, loss-before-record, structured-acknowledgement, partial-success, retry and private metrics-collection requirements above. This adds no change to existing PQ record or metric semantics. Where health labels carry registered event names, extend the bounded vocabulary with the five `eth.cl.*` names. Existing `pq_measurement_*` metric names may be retained or mapped to equivalent generic names; do not create a second overlapping count of one shared export call. A mixed PQ/CL batch uses the same batch-level acknowledgement rules, with per-event attribution only where actually known.
 
-CL receipt-dedup and pending-summary capacity/eviction loss before a record exists is observation/state loss, not generated-record drop. The fixed limits and missing coverage are declared in CL context. Capture existing exporter-health acceptance scenarios with CL and mixed-family requests as well, including an unsupported-family receiver which acknowledges but stores no CL rows. Receiver unsupported counters plus persisted-row/context/join checks are mandatory rollout evidence; sender ACK counters cannot certify storage.
-
-
-The `cl` selector includes `eth.cl.object_stage` in the bounded event-name vocabulary. It shares the same process sequence, queue, transport and accounting; do not double-count batches that mix selectors. Loss of an optional correlation reference is observation-detail loss, distinct from dropping a generated stage record. A result arriving after a processing summary expired is legitimate work, not an exporter retry. No telemetry timer synthesizes a stage success/failure.
+Apply [pre-record loss accounting](#loss-before-a-record-exists) to CL receipt deduplication and pending summaries. [Native stage correlation losses](CL_READINESS.md#async-ownership-ordering-and-bounded-state) affect references even if the stage is exported. Run exporter acceptance with CL and mixed-family requests, including an unsupported-family receiver that acknowledges without storing CL rows. Rollout evidence must include receiver unsupported counters and persisted records with context and lifecycle joins.
 
 ## Bandwidth profile
 

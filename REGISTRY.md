@@ -26,6 +26,7 @@ python tools/validate.py
 python tools/build_registry.py --check
 python tools/build_cl_registry.py --check
 python tools/validate_readiness.py
+python tools/validate_cl_lifecycle.py
 python tools/validate_duties.py
 python tools/build_bandwidth_registry.py --check
 python tools/validate_bandwidth.py
@@ -34,6 +35,8 @@ weaver registry generate markdown docs -r registry
 ```
 
 `validate.py` checks both JSON Schemas, all complete examples, saved valid/invalid shapes, selected timing/reference calculations, version/identity negatives, and real protobuf encode/serialize/decode round-trips. It also checks [conformance-metadata.json](conformance-metadata.json) using `tools/metadata.py`: canonical SSZ bitlist lengths/delimiters/unused bits, popcounts, applicable committee-length and size arithmetic, required/unavailable metadata, and observed receipt/reprocessing/message joins. Both absent and display-string Body are exercised. Structured Body, duplicate attribute/nested-map keys, wrong versions, missing EventName and JSON-stringified structured attributes are rejected. `tools/event_selection.py` additionally checks that `cl` selects all five events, PQ remains separate, and invalid/duplicate options are rejected. These are reference contract tests, not tests of client CLI implementations. The tools are test helpers, not a production router or a full implementation of every prose conformance case.
+
+The CL suite includes [baseline examples](cl.examples.json), [lifecycle shape and reference vectors](cl.conformance.json), [native readiness examples](readiness.examples.json) and [connected lifecycle fixtures](cl.lifecycle.json). Use the [CL implementation checklist](CL_IMPLEMENTATION.md#acceptance) to test source hooks and deployment behavior.
 
 `tools/build_registry.py` projects the schema's PQ fields and shared attributes into [registry/events.yaml](registry/events.yaml). Re-run it after changing schema fields, then regenerate docs. Its descriptions and the prose contract define occurrence semantics; JSON Schema remains authoritative for exact payload structure. `--check` rejects projection drift. The generation template under `templates/markdown` is a small example of Weaver code/document generation; clients can supply language-specific templates against the same registry.
 
