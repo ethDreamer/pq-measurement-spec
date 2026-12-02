@@ -11,8 +11,8 @@ def registered_events(schema):
 
 def select_events(occurrences):
     """Accept zero or one complete --telemetry-events argument value."""
-    families = {"pq": registered_events("schema.json"), "cl": registered_events("cl.schema.json"),
-                "bandwidth": registered_events("bandwidth.schema.json")}
+    families = {"pq": registered_events("schemas/pq.schema.json"), "cl": registered_events("schemas/cl.schema.json"),
+                "bandwidth": registered_events("schemas/bandwidth.schema.json")}
     if len(occurrences) > 1:
         raise ValueError("Repeated --telemetry-events option")
     selected = set()
@@ -25,9 +25,9 @@ def select_events(occurrences):
 
 
 def validate_selection():
-    pq = registered_events("schema.json")
-    cl = registered_events("cl.schema.json")
-    bandwidth = registered_events("bandwidth.schema.json")
+    pq = registered_events("schemas/pq.schema.json")
+    cl = registered_events("schemas/cl.schema.json")
+    bandwidth = registered_events("schemas/bandwidth.schema.json")
     assert len(bandwidth) == 1 and bandwidth.isdisjoint(pq | cl)
     assert len(pq) == 10 and len(cl) == 5
     assert "eth.cl.object_stage" in cl and pq.isdisjoint(cl)

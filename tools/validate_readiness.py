@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def validate_readiness():
-    records = json.loads((ROOT / 'readiness.examples.json').read_text())
+    records = json.loads((ROOT / 'tests/fixtures/cl-readiness/examples.json').read_text())
     for r in records:
         check(r)
     zero = {'unresolved_contexts': 0, 'unresolved_receipts': 0, 'unresolved_stage_receipts': 0, 'unresolved_stage_attempts': 0}

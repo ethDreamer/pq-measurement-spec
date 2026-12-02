@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = json.loads((ROOT / "schema.json").read_text())
+SCHEMA = json.loads((ROOT / "schemas/pq.schema.json").read_text())
 EVENTS = SCHEMA["properties"]["event_name"]["enum"]
 COMMON = {
     "eth.telemetry.schema_version": ("string", "Wire contract version; selects the normalized record and OTLP mapping.", "eth.telemetry/0.4"),
@@ -112,7 +112,7 @@ def model():
         item = dict(id="pq." + key, type=typ,
                     brief=FIELD_BRIEFS.get(key, key.replace("_", " ").capitalize() + "; exact meaning is defined per event in the PQ contract."),
                     stability="development",
-                    note="The JSON Schema and README define nested structure, enums, ranges and conditional/lifecycle constraints. Weaver's type check alone is insufficient.")
+                    note="The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints. Weaver's type check alone is insufficient.")
         if typ in ("string", "string[]"):
             example = next((resolve(v).get("const") for v in shapes if "const" in resolve(v)), None)
             if example is None:
@@ -127,9 +127,9 @@ def model():
         for key in payload["properties"]:
             attrs.append(dict(ref="pq."+key, requirement_level="required" if key in payload.get("required", []) else "opt_in"))
         if event in {"pq.aggregate_processed", "pq.aggregate_published", "pq.validation_batch", "pq.operation_completed", "pq.duty_completed"}:
-            attrs.append(dict(ref="error.type", requirement_level={"conditionally_required": "When the event reports a failure outcome defined in README section 7; derived from reason or outcome."}))
+            attrs.append(dict(ref="error.type", requirement_level={"conditionally_required": "When the event reports a failure outcome defined in spec/pq.md; derived from reason or outcome."}))
         groups.append(dict(id="event."+event, type="event", name=event, brief=BRIEFS[event[3:]], stability="development", attributes=attrs,
-                           note="See README for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes require schema.json validation; conditions are not fully expressed by this registry projection."))
+                           note="See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection."))
     return {"groups": groups}
 
 

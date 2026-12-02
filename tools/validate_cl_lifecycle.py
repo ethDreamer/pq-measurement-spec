@@ -8,7 +8,7 @@ from jsonschema import ValidationError
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 
 from cl import check
-from cl_lifecycle import (
+from reference.cl_lifecycle import (
     OBSERVATION_KEY_LIMIT,
     OBSERVATION_WINDOW_SLOTS,
     ObservationDecision,
@@ -51,7 +51,7 @@ def round_trip(records):
 
 def check_publication_delivery_order():
     sender, receiver, publication, receipt, attempt = json.loads(
-        (ROOT / "cl.examples.json").read_text()
+        (ROOT / "tests/fixtures/cl/examples.json").read_text()
     )[:5]
     handoff = publication["data"]["handoff"]
     received = receipt["data"]["received"]
@@ -118,7 +118,7 @@ def expect_error(records, reason=None, field=None):
 
 
 def check_publication_closure():
-    context, _, publication = json.loads((ROOT / "cl.examples.json").read_text())[:3]
+    context, _, publication = json.loads((ROOT / "tests/fixtures/cl/examples.json").read_text())[:3]
     handoff = Point(**publication["data"]["handoff"])
     invoked = Point(**publication["data"]["invoked"])
     slot_ns = int(context["data"]["chain"]["slot_duration_ns"])
@@ -459,7 +459,7 @@ def check_partial_claims(records):
 
 
 def validate_cl_lifecycle():
-    vectors = json.loads((ROOT / "cl.lifecycle.json").read_text())
+    vectors = json.loads((ROOT / "tests/fixtures/cl/lifecycle.json").read_text())
     decoded = round_trip(list(vectors.values()))
     records = dict(zip(vectors, decoded, strict=True))
 

@@ -23,8 +23,8 @@ def read(name):
 
 
 def validate():
-    schema = read("schema.json")
-    envelope = read("envelope.schema.json")
+    schema = read("schemas/pq.schema.json")
+    envelope = read("schemas/envelope.schema.json")
     for item in (schema, envelope):
         Draft202012Validator.check_schema(item)
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
@@ -34,9 +34,9 @@ def validate():
             assert schema["properties"][key] == definition, f"Envelope drift: {key}"
     assert schema["required"] == envelope["required"]
     assert schema["properties"].keys() == envelope["properties"].keys()
-    examples = read("examples.json")
-    shapes = read("conformance-shapes.json")
-    metadata_cases = read("conformance-metadata.json")
+    examples = read("tests/fixtures/pq/examples.json")
+    shapes = read("tests/fixtures/pq/conformance-shapes.json")
+    metadata_cases = read("tests/fixtures/pq/conformance-metadata.json")
     records = examples + [case["record"] for case in shapes["valid"]] + [case["record"] for case in metadata_cases["valid"]]
     for index, record in enumerate(records):
         validator.validate(record)
@@ -79,7 +79,8 @@ def validate():
     assert sorted(bit_positions(union["left"]) | bit_positions(union["right"])) == union["expected_union_positions"]
     joins = check_metadata_sequence(examples)
     assert joins["unresolved_receipts"] == joins["unresolved_contexts"] == 0
-    assert metadata_cases["schema_version"] == shapes["schema_version"] == read("conformance-cases.json")["schema_version"] == VERSION
+    conformance = read("tests/fixtures/pq/conformance-cases.json")
+    assert metadata_cases["schema_version"] == shapes["schema_version"] == conformance["schema_version"] == VERSION
     # New wire/identity invariants are negative tests, not inferred from valid examples.
     for key, value in [("schema_version", "pq.measurement/0.1"), ("schema_version", "eth.telemetry/0.2"), ("schema_version", "eth.telemetry/0.3"), ("service_name", ""),
                        ("process_id", "1234"), ("event_seq", 9007199254740992),
@@ -185,5 +186,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     result = validate()
     if args.write_result:
-        (ROOT / "validation.json").write_text(json.dumps(result, indent=2) + "\n")
+        (ROOT / "tests/validation.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))

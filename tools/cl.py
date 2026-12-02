@@ -3,10 +3,10 @@ import json
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
-from cl_lifecycle import check_partial_identity, merge_object_claims, ref_key, require
+from reference.cl_lifecycle import check_partial_identity, merge_object_claims, ref_key, require
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = json.loads((ROOT / 'cl.schema.json').read_text())
+SCHEMA = json.loads((ROOT / 'schemas/cl.schema.json').read_text())
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
 EVENTS = set(SCHEMA['properties']['event_name']['enum'])
 

@@ -64,12 +64,14 @@ def main():
     version = subprocess.check_output([args.weaver, "--version"], text=True).strip()
     if version != "weaver 0.28.0":
         raise SystemExit(f"Use tested Weaver 0.28.0 (found {version})")
-    records = read("examples.json") + [c["record"] for c in read("conformance-shapes.json")["valid"]] + [c["record"] for c in read("conformance-metadata.json")["valid"]]
-    records += [r for case in read("conformance-duty.json")["valid"] for r in case["records"]]
-    records += read("cl.examples.json") + [c["record"] for c in read("cl.conformance.json")["valid"]]
-    records += [r for r in read("readiness.examples.json") if r["event_name"] == "eth.cl.object_stage"]
-    records += list(read("cl.lifecycle.json").values())
-    records += read("bandwidth.examples.json") + [c["record"] for c in read("bandwidth.conformance.json")["valid"]]
+    records = read("tests/fixtures/pq/examples.json")
+    records += [c["record"] for c in read("tests/fixtures/pq/conformance-shapes.json")["valid"]]
+    records += [c["record"] for c in read("tests/fixtures/pq/conformance-metadata.json")["valid"]]
+    records += [r for case in read("tests/fixtures/pq/conformance-duty.json")["valid"] for r in case["records"]]
+    records += read("tests/fixtures/cl/examples.json") + [c["record"] for c in read("tests/fixtures/cl/conformance.json")["valid"]]
+    records += [r for r in read("tests/fixtures/cl-readiness/examples.json") if r["event_name"] == "eth.cl.object_stage"]
+    records += list(read("tests/fixtures/cl/lifecycle.json").values())
+    records += read("tests/fixtures/bandwidth/examples.json") + [c["record"] for c in read("tests/fixtures/bandwidth/conformance.json")["valid"]]
     grpc_port, admin_port = free_port(), free_port()
     while grpc_port == admin_port:
         admin_port = free_port()
@@ -98,7 +100,7 @@ def main():
                 required_key = {"pq":"eth.telemetry.event_seq", "duty-schedule":"pq.scheduled_publish_unix_ns", "cl-receipt":"eth.cl.received", "cl-stage":"eth.cl.observed", "bandwidth":"eth.cl.traffic.descriptors"}[args.negative_target]
                 index = next(i for i, a in enumerate(record.attributes) if a.key == required_key)
                 del record.attributes[index]
-            metrics = gossip_metrics(read("bandwidth.examples.json")[0])
+            metrics = gossip_metrics(read("tests/fixtures/bandwidth/examples.json")[0])
             if args.negative and args.negative_target == "gossip-metric":
                 del metrics.resource_metrics[0].scope_metrics[0].metrics[0].sum.data_points[0].attributes[2]
             with grpc.insecure_channel(f"127.0.0.1:{grpc_port}") as channel:

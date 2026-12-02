@@ -4,7 +4,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = json.loads((ROOT / 'bandwidth.schema.json').read_text())
+SCHEMA = json.loads((ROOT / 'schemas/bandwidth.schema.json').read_text())
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
 CATEGORIES = {'attestation', 'aggregate', 'beacon_block', 'execution_payload_envelope',
               'data_availability', 'other_cl_gossip'}

@@ -32,15 +32,15 @@ def check_metric_registry():
 
 def validate_bandwidth():
     Draft202012Validator.check_schema(SCHEMA)
-    envelope = json.loads((ROOT / 'envelope.schema.json').read_text())
+    envelope = json.loads((ROOT / 'schemas/envelope.schema.json').read_text())
     for key, value in envelope['properties'].items():
         if key != 'event_name':
             assert SCHEMA['properties'][key] == value, key
     assert SCHEMA['required'] == envelope['required']
-    examples = json.loads((ROOT / 'bandwidth.examples.json').read_text())
-    cases = json.loads((ROOT / 'bandwidth.conformance.json').read_text())
-    pq = Draft202012Validator(json.loads((ROOT / 'schema.json').read_text()), format_checker=FormatChecker())
-    cl = Draft202012Validator(json.loads((ROOT / 'cl.schema.json').read_text()), format_checker=FormatChecker())
+    examples = json.loads((ROOT / 'tests/fixtures/bandwidth/examples.json').read_text())
+    cases = json.loads((ROOT / 'tests/fixtures/bandwidth/conformance.json').read_text())
+    pq = Draft202012Validator(json.loads((ROOT / 'schemas/pq.schema.json').read_text()), format_checker=FormatChecker())
+    cl = Draft202012Validator(json.loads((ROOT / 'schemas/cl.schema.json').read_text()), format_checker=FormatChecker())
     records = examples + [c['record'] for c in cases['valid']]
     for r in records:
         check(r)
@@ -87,8 +87,8 @@ def validate_bandwidth():
             pass
         else:
             raise AssertionError(variant)
-    old = json.loads((ROOT / 'examples.json').read_text())
-    lifecycle = json.loads((ROOT / 'cl.examples.json').read_text())
+    old = json.loads((ROOT / 'tests/fixtures/pq/examples.json').read_text())
+    lifecycle = json.loads((ROOT / 'tests/fixtures/cl/examples.json').read_text())
     mixed = [old[0], lifecycle[0], *examples]
     assert decode(ExportLogsServiceRequest.FromString(encode(mixed).SerializeToString())) == mixed
     metrics = check_metric_registry()

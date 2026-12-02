@@ -6,66 +6,69 @@ groups:
   attributes:
   - id: eth.cl.traffic.network
     type: string
-    brief: Network; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    brief: Network; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.traffic.genesis_validators_root
     type: string
-    brief: Genesis validators root; exact nested constraints and accounting semantics are defined in BANDWIDTH.md
-      and bandwidth.schema.json.
+    brief: Genesis validators root; exact nested constraints and accounting semantics are defined in spec/bandwidth.md
+      and schemas/bandwidth.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.traffic.genesis_time_unix_ns
     type: string
-    brief: Genesis time unix ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and
-      bandwidth.schema.json.
+    brief: Genesis time unix ns; exact nested constraints and accounting semantics are defined in spec/bandwidth.md
+      and schemas/bandwidth.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.traffic.slot_duration_ns
     type: string
-    brief: Slot duration ns; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    brief: Slot duration ns; exact nested constraints and accounting semantics are defined in spec/bandwidth.md
+      and schemas/bandwidth.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.traffic.client_version
     type: string
-    brief: Client version; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    brief: Client version; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and
+      schemas/bandwidth.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.traffic.network_library_revision
     type: string
-    brief: Network library revision; exact nested constraints and accounting semantics are defined in BANDWIDTH.md
-      and bandwidth.schema.json.
+    brief: Network library revision; exact nested constraints and accounting semantics are defined in spec/bandwidth.md
+      and schemas/bandwidth.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.traffic.instrumentation_revision
     type: string
-    brief: Instrumentation revision; exact nested constraints and accounting semantics are defined in BANDWIDTH.md
-      and bandwidth.schema.json.
+    brief: Instrumentation revision; exact nested constraints and accounting semantics are defined in spec/bandwidth.md
+      and schemas/bandwidth.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.traffic.deployment_ref
     type: string
-    brief: Deployment ref; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    brief: Deployment ref; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and
+      schemas/bandwidth.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.traffic.subscription_config_ref
     type: string
-    brief: Subscription config ref; exact nested constraints and accounting semantics are defined in BANDWIDTH.md
-      and bandwidth.schema.json.
+    brief: Subscription config ref; exact nested constraints and accounting semantics are defined in spec/bandwidth.md
+      and schemas/bandwidth.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.traffic.descriptors
     type: any
-    brief: Descriptors; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.
+    brief: Descriptors; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json.
     stability: development
 - id: event.eth.cl.traffic_context
   type: event

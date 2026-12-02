@@ -10,9 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def validate_duties():
-    cases = json.loads((ROOT / "conformance-duty.json").read_text())
+    cases = json.loads((ROOT / "tests/fixtures/pq/conformance-duty.json").read_text())
     validator = Draft202012Validator(
-        json.loads((ROOT / "schema.json").read_text()), format_checker=FormatChecker()
+        json.loads((ROOT / "schemas/pq.schema.json").read_text()), format_checker=FormatChecker()
     )
     assert cases["schema_version"] == VERSION
     roundtrips = 0

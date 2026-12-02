@@ -6,175 +6,175 @@ groups:
   attributes:
   - id: eth.cl.chain
     type: any
-    brief: Chain; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Chain; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.client_revision
     type: string
-    brief: Client revision; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Client revision; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.instrumentation_revision
     type: string
-    brief: Instrumentation revision; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Instrumentation revision; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.protocol
     type: string
-    brief: Protocol; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Protocol; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.protocol_variant
     type: string
-    brief: Protocol variant; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Protocol variant; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.gossip_id_rule
     type: string
-    brief: Gossip id rule; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Gossip id rule; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.deployment_ref
     type: string
-    brief: Deployment ref; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Deployment ref; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - example
   - id: eth.cl.clock
     type: any
-    brief: Clock; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Clock; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.coverage
     type: any
-    brief: Coverage; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Coverage; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.limits
     type: any
-    brief: Limits; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Limits; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.publication
     type: any
-    brief: Publication; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Publication; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.object_kind
     type: string
-    brief: Object kind; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Object kind; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - beacon_block
   - id: eth.cl.object
     type: any
-    brief: Object; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Object; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.message
     type: any
-    brief: Message; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Message; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.role
     type: string
-    brief: Role; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Role; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - originator
   - id: eth.cl.origin
     type: any
-    brief: Origin; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Origin; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.handoff
     type: any
-    brief: Handoff; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Handoff; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.invoked
     type: any
-    brief: Invoked; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Invoked; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.returned
     type: any
-    brief: Returned; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Returned; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.terminal
     type: any
-    brief: Terminal; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Terminal; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.outcome
     type: string
-    brief: Outcome; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Outcome; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - success
   - id: eth.cl.reason
     type: string
-    brief: Reason; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Reason; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - none
   - id: eth.cl.receipt
     type: any
-    brief: Receipt; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Receipt; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.source
     type: string
-    brief: Source; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Source; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - gossip
   - id: eth.cl.received
     type: any
-    brief: Received; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Received; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.attempt
     type: any
-    brief: Attempt; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Attempt; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.decode_started
     type: any
-    brief: Decode started; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Decode started; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.decode_finished
     type: any
-    brief: Decode finished; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Decode finished; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.validation_started
     type: any
-    brief: Validation started; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Validation started; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.validation_finished
     type: any
-    brief: Validation finished; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Validation finished; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.readiness
     type: any
-    brief: Readiness; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Readiness; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.admitted
     type: any
-    brief: Admitted; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Admitted; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.stage_id
     type: any
-    brief: Stage id; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Stage id; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.related_receipt
     type: any
-    brief: Related receipt; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Related receipt; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.related_attempt
     type: any
-    brief: Related attempt; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Related attempt; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.stage
     type: string
-    brief: Stage; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Stage; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
     examples:
     - import
   - id: eth.cl.observed
     type: any
-    brief: Observed; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    brief: Observed; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
 - id: event.eth.cl.context
   type: event
@@ -210,8 +210,8 @@ groups:
     requirement_level: required
   - ref: eth.cl.limits
     requirement_level: required
-  note: No structured Body. Validate cl.schema.json plus lifecycle invariants in CL.md; Weaver does not establish
-    actual hook coverage.
+  note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
+    not establish actual hook coverage.
 - id: event.eth.cl.object_published
   type: event
   name: eth.cl.object_published
@@ -252,10 +252,10 @@ groups:
     requirement_level: required
   - ref: error.type
     requirement_level:
-      conditionally_required: When the event reports a failure outcome defined in CL.md; derived from reason or
-        outcome.
-  note: No structured Body. Validate cl.schema.json plus lifecycle invariants in CL.md; Weaver does not establish
-    actual hook coverage.
+      conditionally_required: When the event reports a failure outcome defined in spec/cl.md; derived from reason
+        or outcome.
+  note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
+    not establish actual hook coverage.
 - id: event.eth.cl.object_received
   type: event
   name: eth.cl.object_received
@@ -280,8 +280,8 @@ groups:
     requirement_level: required
   - ref: eth.cl.received
     requirement_level: required
-  note: No structured Body. Validate cl.schema.json plus lifecycle invariants in CL.md; Weaver does not establish
-    actual hook coverage.
+  note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
+    not establish actual hook coverage.
 - id: event.eth.cl.object_processed
   type: event
   name: eth.cl.object_processed
@@ -326,10 +326,10 @@ groups:
     requirement_level: required
   - ref: error.type
     requirement_level:
-      conditionally_required: When the event reports a failure outcome defined in CL.md; derived from reason or
-        outcome.
-  note: No structured Body. Validate cl.schema.json plus lifecycle invariants in CL.md; Weaver does not establish
-    actual hook coverage.
+      conditionally_required: When the event reports a failure outcome defined in spec/cl.md; derived from reason
+        or outcome.
+  note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
+    not establish actual hook coverage.
 - id: event.eth.cl.object_stage
   type: event
   name: eth.cl.object_stage
@@ -366,7 +366,7 @@ groups:
     requirement_level: required
   - ref: error.type
     requirement_level:
-      conditionally_required: When the event reports a failure outcome defined in CL.md; derived from reason or
-        outcome.
-  note: No structured Body. Validate cl.schema.json plus lifecycle invariants in CL.md; Weaver does not establish
-    actual hook coverage.
+      conditionally_required: When the event reports a failure outcome defined in spec/cl.md; derived from reason
+        or outcome.
+  note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
+    not establish actual hook coverage.

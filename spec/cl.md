@@ -1,20 +1,20 @@
 # Consensus-object timing family
 
-The `cl` family measures signed beacon blocks and signed execution-payload envelopes. Its events are `eth.cl.context`, `eth.cl.object_published`, `eth.cl.object_received`, `eth.cl.object_processed` and [`eth.cl.object_stage`](CL_READINESS.md).
+The `cl` family measures signed beacon blocks and signed execution-payload envelopes. Its events are `eth.cl.context`, `eth.cl.object_published`, `eth.cl.object_received`, `eth.cl.object_processed` and [`eth.cl.object_stage`](cl-readiness.md).
 
-[cl.schema.json](cl.schema.json) defines exact record shape under `eth.telemetry/0.4`. The capture tables, linked reference functions and [native stage rules](CL_READINESS.md) specify source behavior using observations of existing client work. Clients choose their own data structures and scheduling. See the [implementation checklist](CL_IMPLEMENTATION.md) and [wire migration guide](SCHEMA_0_4.md).
+[cl.schema.json](../schemas/cl.schema.json) defines exact record shape under `eth.telemetry/0.4`. The capture tables, linked reference functions and [native stage rules](cl-readiness.md) specify source behavior using observations of existing client work. Clients choose their own data structures and scheduling. See the [implementation checklist](../guides/implementing-cl.md) and [wire migration guide](../guides/migrating-to-wire-0.4.md).
 
 ## Enablement and export
 
-Select all five events with `--telemetry-events=cl`, or use `pq,cl` for both families. Apply the [selector](README.md#common-enable-switch) and [OTLP Logs](README.md#standard-exporter-configuration) rules. PQ-only clients reject `cl`. Older four-event clients can accept it with incomplete coverage. Verify the binary, hooks and [receiver-first support](INGESTION.md#cl-object-family-addition).
+Select all five events with `--telemetry-events=cl`, or use `pq,cl` for both families. Apply the [selector](pq.md#common-enable-switch) and [OTLP Logs](pq.md#standard-exporter-configuration) rules. PQ-only clients reject `cl`. Older four-event clients can accept it with incomplete coverage. Verify the binary, hooks and [receiver-first support](../guides/ingestion.md#cl-object-family-addition).
 
-Use the [bounded asynchronous exporter](EXPORTER_HEALTH.md#additive-cl-family-applicability). Keep networking and validator work nonblocking and preserve protocol behavior, including publication, validation, retransmission, duties, subscriptions and peer selection. CL requires no tracing, ordinary-log forwarding, packet capture or peer lists.
+Use the [bounded asynchronous exporter](exporter-health.md#additive-cl-family-applicability). Keep networking and validator work nonblocking and preserve protocol behavior, including publication, validation, retransmission, duties, subscriptions and peer selection. CL requires no tracing, ordinary-log forwarding, packet capture or peer lists.
 
 | OTLP item | Mapping |
 | --- | --- |
 | Payload | One `eth.cl.<field>` attribute per top-level `data.<field>`. Preserve nested maps/arrays, decimal nanoseconds, integer indices and missing markers. Disallow `eth.cl.data`, undeclared CL fields, PQ payload attributes and duplicate attribute/map keys. Retain unrelated metadata separately if needed. |
 | Envelope | Use existing resource and `eth.telemetry.*` mappings. LogRecord Timestamp holds source occurrence. Body is absent or a display-only string. TraceId/SpanId are optional. Keep collector callback/ObservedTimestamp separate and avoid deriving events from human logs. |
-| `error.type` | Use the non-`none` reason (otherwise the outcome) on publication `failed\|not_observed` and processing `rejected\|decode_error\|error\|dropped\|expired\|cancelled`. Omit it from other lifecycle outcomes and context. See [stage errors](CL_READINESS.md#exact-record-shape). |
+| `error.type` | Use the non-`none` reason (otherwise the outcome) on publication `failed\|not_observed` and processing `rejected\|decode_error\|error\|dropped\|expired\|cancelled`. Omit it from other lifecycle outcomes and context. See [stage errors](cl-readiness.md#exact-record-shape). |
 
 ## Context and clocks
 
@@ -81,7 +81,7 @@ Capture one summary per application handoff of a complete signed object, includi
 | Definitive failure | `failed` with `no_peers\|queue_full\|encode_error\|invalid\|cancelled\|timeout\|other`. Use `failed/timeout` for an actual operation timeout with a definitive failure. |
 | Observation expires with no known result | `not_observed/timeout` and `returned = {missing:"not_exposed"}`, including while queued or encoding. |
 
-Use [`publication_at_opportunity`](tools/cl_lifecycle.py#L37) for closure. A result already known at the actual close opportunity takes precedence, including when the first opportunity follows the deadline. Without a known result, close on an explicitly observed result-observation timeout, or at the first opportunity at or after two slots from handoff. Capture terminal at closure. Telemetry closure leaves protocol work running and later results cannot change the summary.
+Use [`publication_at_opportunity`](../tools/reference/cl_lifecycle.py#L37) for closure. A result already known at the actual close opportunity takes precedence, including when the first opportunity follows the deadline. Without a known result, close on an explicitly observed result-observation timeout, or at the first opportunity at or after two slots from handoff. Capture terminal at closure. Telemetry closure leaves protocol work running and later results cannot change the summary.
 
 A confirmed pre-invocation failure has both points `not_reached`. If still pending at closure, mark invocation `not_reached` only when known unreached, and use `not_exposed` when invocation or its timing is unobservable. Use `not_applicable` if the library-stage distinction does not exist. The observation-timeout result always uses `returned=not_exposed`. A known success without both source points is an unsupported path.
 
@@ -101,11 +101,11 @@ API arrival, valid signatures, first observed publication and propagation peers 
 | `decode_started`, `decode_finished` | Active decode boundaries, including the actual failed return. Use `not_applicable` for predecoded RPC/API, resumed or zero-copy paths without a distinct decode. |
 | `validation_started`, `validation_finished` | Active application acceptance-check boundaries. Prior executor queueing is outside decode and validation. |
 
-Use [`observe_delivery`](tools/cl_lifecycle.py#L158) and [`bind_attempt`](tools/cl_lifecycle.py#L214). The `receipt` ID identifies the first observation of a distinct message in a compatible [window](#observation-windows). Later copies reuse it. Key by object kind, full topic and gossip ID within process and scope, without inferring identity from slots or roots.
+Use [`observe_delivery`](../tools/reference/cl_lifecycle.py#L158) and [`bind_attempt`](../tools/reference/cl_lifecycle.py#L214). The `receipt` ID identifies the first observation of a distinct message in a compatible [window](#observation-windows). Later copies reuse it. Key by object kind, full topic and gossip ID within process and scope, without inferring identity from slots or roots.
 
 Capture and try to enqueue the first receipt before application validation starts. Retain its reference before enqueue. Failed export can leave the retained reference unresolved. Set `source` to `gossip|rpc|api|self|replay` for the actual path. Without a key, carry per-delivery observations and declare the deduplication gap. An ID first exposed on an attempt does not retroactively deduplicate receipts.
 
-Each real processing attempt or retry carries the compatible first observation's token and original context, with a fresh attempt ID and its own admission, decode and validation points. A duplicate discarded before application processing has no attempt. An unresolved token must still identify an actual first observation. If no compatible binding is recoverable, omit the unsupported processing summary and declare/account for the gap. Preserve independent supported observations. Use the [bandwidth profile](BANDWIDTH.md) for duplicate volume.
+Each real processing attempt or retry carries the compatible first observation's token and original context, with a fresh attempt ID and its own admission, decode and validation points. A duplicate discarded before application processing has no attempt. An unresolved token must still identify an actual first observation. If no compatible binding is recoverable, omit the unsupported processing summary and declare/account for the gap. Preserve independent supported observations. Use the [bandwidth profile](bandwidth.md) for duplicate volume.
 
 | Disposition | Processing outcome |
 | --- | --- |
@@ -140,15 +140,15 @@ Keep a message binding for observed slots `[s, s + 64)`, where `s` is its first 
 
 Observation scope includes chain genesis and slot duration, protocol, variant and ID rule, source, mode and declared receipt/decode/validation boundaries, including preprocessing order and clock semantics. Carry the earlier context ID across a context change only with established equivalence of those semantics. Unknown boundaries cannot prove equivalence between different contexts. A new actual delivery under incompatible semantics starts its own window. Retrying old work under an incompatible scope does not synthesize a receipt.
 
-Resolve concurrent copies with nonblocking lookup and reservation. Keep usable bindings. Extend the [loss horizon](tools/cl_lifecycle.py#L153) only when key evidence is lost. Use the expiry of an early-evicted entry or the current slot plus 64 when lookup or reservation fails. Scopes can share a horizon on the same slot timeline.
+Resolve concurrent copies with nonblocking lookup and reservation. Keep usable bindings. Extend the [loss horizon](../tools/reference/cl_lifecycle.py#L153) only when key evidence is lost. Use the expiry of an early-evicted entry or the current slot plus 64 when lookup or reservation fails. Scopes can share a horizon on the same slot timeline.
 
 During recovery, store a marker without a receipt ID for an unproven miss. Later unproven copies may start another hidden window, so extend only that key's marker expiry to the current slot plus 64. Known in-window duplicates leave live entries unchanged and create a marker if none survives. Once the loss horizon expires, fresh misses can emit while active markers still suppress their own keys. Report withheld coverage separately from tracking failure. More precise bounded evidence can establish absence sooner.
 
 ## Bounded state, loss and evidence
 
-- Track at most 4,096 receipt keys, including recovery markers, and 4,096 pending summaries per process. Optional [stage correlations](CL_READINESS.md#async-ownership-ordering-and-bounded-state) share the pending budget. Publish telemetry limits independently of protocol limits.
+- Track at most 4,096 receipt keys, including recovery markers, and 4,096 pending summaries per process. Optional [stage correlations](cl-readiness.md#async-ownership-ordering-and-bounded-state) share the pending budget. Publish telemetry limits independently of protocol limits.
 - Retire bindings and recovery markers at their [expiry](#observation-windows). Keep loss tracking bounded within the same telemetry budget.
-- Apply [exporter health and shutdown rules](EXPORTER_HEALTH.md#additive-cl-family-applicability). Account for pre-record loss (including contention or lost dedup/summary state), abandoned constructed records and correlation-detail loss at their respective boundaries. Equivalent metrics may be mapped. Flush captured summaries within the exporter shutdown deadline and count known losses.
+- Apply [exporter health and shutdown rules](exporter-health.md#additive-cl-family-applicability). Account for pre-record loss (including contention or lost dedup/summary state), abandoned constructed records and correlation-detail loss at their respective boundaries. Equivalent metrics may be mapped. Flush captured summaries within the exporter shutdown deadline and count known losses.
 - Report uptime, sequence gaps, health and unresolved context/receipt joins together. A sequence gap alone establishes no loss cause.
 
 ### Offline record validation
@@ -157,10 +157,10 @@ Apply shape and wire checks before joining. These invariants concern recorded fa
 
 1. Require source process identity on all captured points and local refs. Check occurrence against its source point. Require nondecreasing monotonic order across observed publication points and across admission, decode, validation and terminal for an attempt. All snapshot points are at or before terminal. Wall-time order is unrestricted.
 2. Deduplicate identical exports by process/sequence and flag conflicting records. Require distinct lifecycle IDs in each process and event type and unchanged data for each context key. With context present, check kind and the declared receipt source or publication role where applicable.
-3. Use [`check_partial_identity`](tools/cl_lifecycle.py#L297) to compare known claims on shared causal refs and same-process/context message keys even without their receipt or context rows. Across different contexts, qualify by compatible network and message-ID evidence or an actual shared causal reference. Unknown fields supply no conflicting claim.
-4. With a resolved receipt, check mono ordering to observed processing boundaries. Apply the [native stage link rules](CL_READINESS.md#offline-stage-links) for optional refs, retaining unresolved IDs and missing markers. Preserve conflicts through [storage and queries](INGESTION.md#cl-object-family-addition).
+3. Use [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L297) to compare known claims on shared causal refs and same-process/context message keys even without their receipt or context rows. Across different contexts, qualify by compatible network and message-ID evidence or an actual shared causal reference. Unknown fields supply no conflicting claim.
+4. With a resolved receipt, check mono ordering to observed processing boundaries. Apply the [native stage link rules](cl-readiness.md#offline-stage-links) for optional refs, retaining unresolved IDs and missing markers. Preserve conflicts through [storage and queries](../guides/ingestion.md#cl-object-family-addition).
 
-[Fixture validators](REGISTRY.md#static-and-round-trip-checks) check selected invariants. Receipt enqueue ordering, real expiry opportunities, complete coverage and bounded nonblocking capture require [source and canary evidence](CL_IMPLEMENTATION.md#acceptance).
+[Fixture validators](../guides/tooling.md#static-and-round-trip-checks) check selected invariants. Receipt enqueue ordering, real expiry opportunities, complete coverage and bounded nonblocking capture require [source and canary evidence](../guides/implementing-cl.md#acceptance).
 
 ### Timing analysis
 

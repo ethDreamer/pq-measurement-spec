@@ -6,7 +6,7 @@ import yaml
 from build_registry import COMMON
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = json.loads((ROOT / 'bandwidth.schema.json').read_text())
+SCHEMA = json.loads((ROOT / 'schemas/bandwidth.schema.json').read_text())
 
 
 def model():
@@ -18,7 +18,7 @@ def model():
                 shape = SCHEMA['$defs'][shape['$ref'].split('/')[-1]]
             name = 'eth.cl.traffic.' + key
             typ = 'string' if shape.get('type') == 'string' or isinstance(shape.get('const'), str) else 'any'
-            fields[name] = dict(id=name, type=typ, brief=key.replace('_', ' ').capitalize() + '; exact nested constraints and accounting semantics are defined in BANDWIDTH.md and bandwidth.schema.json.', stability='development')
+            fields[name] = dict(id=name, type=typ, brief=key.replace('_', ' ').capitalize() + '; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json.', stability='development')
             if typ == 'string':
                 fields[name]['examples'] = [shape.get('const', 'example')]
             attrs.append(dict(ref=name, requirement_level='required'))

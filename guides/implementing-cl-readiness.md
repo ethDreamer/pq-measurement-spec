@@ -1,6 +1,6 @@
 # Readiness hook implementation notes
 
-These notes explain feasibility; the portable contract is [CL_READINESS.md](CL_READINESS.md). Source review is not a claim that any listed client already emits the new event. Exact branch revisions and runtime deployments must be recorded by implementers.
+These notes explain feasibility; the portable contract is [CL_READINESS.md](../spec/cl-readiness.md). Source review is not a claim that any listed client already emits the new event. Exact branch revisions and runtime deployments must be recorded by implementers.
 
 ## Lighthouse reference mapping
 
@@ -19,8 +19,8 @@ At this revision `common/pq_measurement/src/cl.rs::readiness` emits missing plac
 
 ## Cross-client review checklist
 
-Earlier source reviews found different availability SSE boundaries across clients, from the start of import to an adjacent notification, and some paths with no equivalent SSE. Use the [implementation checklist](CL_IMPLEMENTATION.md) to map native source paths and outcomes for the revision under review.
+Earlier source reviews found different availability SSE boundaries across clients, from the start of import to an adjacent notification, and some paths with no equivalent SSE. Use the [implementation checklist](implementing-cl.md) to map native source paths and outcomes for the revision under review.
 
 ## Receiver/storage changes
 
-See the [native-stage collector contract](INGESTION.md#native-cl-stage-results).
+See the [native-stage collector contract](ingestion.md#native-cl-stage-results).

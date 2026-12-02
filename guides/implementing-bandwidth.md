@@ -1,6 +1,6 @@
 # Bandwidth hook implementation notes
 
-These are source-inspection findings, **not implementation or deployment certification**. The normative boundaries are in [BANDWIDTH.md](BANDWIDTH.md). A library metric with a similar name is not sufficient evidence of conformity.
+These are source-inspection findings, **not implementation or deployment certification**. The normative boundaries are in [BANDWIDTH.md](../spec/bandwidth.md). A library metric with a similar name is not sufficient evidence of conformity.
 
 | Client | Inspected source/dependency | Required work |
 | --- | --- | --- |

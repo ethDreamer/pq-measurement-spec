@@ -12,13 +12,13 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def validate_cl():
     Draft202012Validator.check_schema(SCHEMA)
-    envelope=json.loads((ROOT/'envelope.schema.json').read_text())
-    pq=Draft202012Validator(json.loads((ROOT/'schema.json').read_text()),format_checker=FormatChecker())
+    envelope=json.loads((ROOT/'schemas/envelope.schema.json').read_text())
+    pq=Draft202012Validator(json.loads((ROOT/'schemas/pq.schema.json').read_text()),format_checker=FormatChecker())
     for key,value in envelope['properties'].items():
         if key!='event_name':assert SCHEMA['properties'][key]==value,key
     assert SCHEMA['required']==envelope['required']
-    examples=json.loads((ROOT/'cl.examples.json').read_text())
-    cases=json.loads((ROOT/'cl.conformance.json').read_text())
+    examples=json.loads((ROOT/'tests/fixtures/cl/examples.json').read_text())
+    cases=json.loads((ROOT/'tests/fixtures/cl/conformance.json').read_text())
     records=examples+[v['record'] for v in cases['valid']]
     for r in records:
         check(r);assert not pq.is_valid(r),'CL must never validate as PQ'
@@ -63,7 +63,7 @@ def validate_cl():
     except (ValueError,ValidationError):pass
     else:raise AssertionError('Stringified nested object accepted')
     # Mixed PQ+CL transport preserves each family's independent namespace.
-    old=json.loads((ROOT/'examples.json').read_text())
+    old=json.loads((ROOT/'tests/fixtures/pq/examples.json').read_text())
     mixed=[old[0],examples[0],old[1],examples[3]]
     assert decode(ExportLogsServiceRequest.FromString(encode(mixed).SerializeToString()))==mixed
     same_process = copy.deepcopy(examples[0])

@@ -45,7 +45,9 @@
   "cl_lifecycle": {
     "roundtrip_records": 20,
     "negative_cases_rejected": 10,
-    "lifecycle_and_unresolved_joins": "passed"
+    "lifecycle_and_unresolved_joins": "passed",
+    "publication_order_and_stage_context_change": "passed",
+    "closure_delivery_and_partial_identity_decisions": "passed"
   },
   "schema_version": "eth.telemetry/0.4",
   "schema_valid": true,

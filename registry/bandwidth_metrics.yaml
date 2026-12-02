@@ -66,7 +66,7 @@ groups:
 - id: metric.eth.cl.gossip.io
   type: metric
   metric_name: eth.cl.gossip.io
-  brief: Encoded gossip payload bytes crossing the RX or TX boundary defined in BANDWIDTH.md.
+  brief: Encoded gossip payload bytes crossing the RX or TX boundary defined in spec/bandwidth.md.
   instrument: counter
   unit: By
   stability: development
@@ -81,7 +81,7 @@ groups:
 - id: metric.eth.cl.gossip.messages
   type: metric
   metric_name: eth.cl.gossip.messages
-  brief: Gossip payload copies or partial units crossing the RX or TX boundary defined in BANDWIDTH.md.
+  brief: Gossip payload copies or partial units crossing the RX or TX boundary defined in spec/bandwidth.md.
   instrument: counter
   unit: '{message}'
   stability: development
