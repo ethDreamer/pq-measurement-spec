@@ -121,7 +121,42 @@ Dispatch by exact event name and wire version to the matching schema before acce
 | CL object lifecycle and native stages | `eth.cl.` | [CL](../schemas/cl.schema.json) |
 | `eth.cl.traffic_context` | `eth.cl.traffic.` | [Traffic context](../schemas/bandwidth.schema.json) |
 
-Use [`error_type`](../tools/otlp.py#L35) for the exact event-specific failure mapping from bounded outcome and reason, including a PQ pool error after accepted validation. Omit the attribute when the function returns no value. This derived attribute stays outside normalized data. Use a documented instrumentation scope name/version. Register future families before enablement.
+Use a documented instrumentation scope name/version. Register future families before enablement.
+
+### Failure attribute
+
+Derive `error.type` from the recorded outcome and bounded reason. Keep it outside normalized data and omit it when the function returns `None`.
+
+<!-- BEGIN GENERATED OTLP ERROR TYPE -->
+
+Tested reference decision [`FAILURES`](../tools/otlp.py#L23) and [`error_type`](../tools/otlp.py#L35).
+
+```python
+FAILURES = {
+    "eth.cl.object_stage": ("outcome", {"invalid", "error", "cancelled"}),
+    "eth.cl.object_published": ("outcome", {"failed", "not_observed"}),
+    "eth.cl.object_processed": ("outcome", {"rejected", "decode_error", "error", "dropped", "expired", "cancelled"}),
+    "pq.aggregate_processed": ("validation_outcome", {"rejected", "error", "dropped", "expired", "cancelled"}),
+    "pq.aggregate_published": ("outcome", {"failed"}),
+    "pq.validation_batch": ("outcome", {"failed", "cancelled"}),
+    "pq.operation_completed": ("outcome", {"failed", "expired", "cancelled", "discarded_late"}),
+    "pq.duty_completed": ("outcome", {"failed", "unavailable", "missed_deadline"}),
+}
+
+
+def error_type(record):
+    field, failures = FAILURES.get(record["event_name"], ("outcome", set()))
+    outcome = record["data"].get(field)
+    if record["event_name"] == "pq.aggregate_processed" and record["data"].get("pool_outcome") == "error":
+        reason = record["data"].get("reason")
+        return reason if reason and reason != "none" else "pool_error"
+    if outcome not in failures:
+        return None
+    reason = record["data"].get("reason")
+    return reason if reason and reason != "none" else outcome
+```
+
+<!-- END GENERATED OTLP ERROR TYPE -->
 
 ## Bounded collection and delivery
 

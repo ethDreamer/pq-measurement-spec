@@ -38,7 +38,7 @@ weaver registry generate markdown docs/generated -r registry
 
 The CL suite includes [baseline examples](../tests/fixtures/cl/examples.json), [lifecycle shape and reference vectors](../tests/fixtures/cl/conformance.json), [native readiness examples](../tests/fixtures/cl-readiness/examples.json) and [connected lifecycle fixtures](../tests/fixtures/cl/lifecycle.json). Use the [CL implementation checklist](implementing-cl.md#acceptance) to test source hooks and deployment behavior.
 
-The build scripts listed below support `--check` to reject projection drift. Clients can supply language-specific Weaver templates against the same registry.
+The build scripts listed below support `--check` to reject projection drift. Run `python tools/build_spec_excerpts.py` to refresh the executable excerpts checked by fixture validation. Clients can supply language-specific Weaver templates against the same registry.
 
 ## Live OTLP fixture check
 
