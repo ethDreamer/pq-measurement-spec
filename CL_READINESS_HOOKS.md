@@ -34,6 +34,6 @@ A combined post-EL availability hook is a useful declared total-readiness observ
 
 ## Receiver/storage changes
 
-Xatu PR #1004 supports the original four CL events and their snapshot fields. It does **not** automatically support `eth.cl.object_stage`. Add exact converter/validator dispatch, protobuf/routing, storage/query fields and allowlist coverage before enabling `cl-readiness`. Reuse existing stage clocks, UInt64-safe object identity and canonical-record preservation; no legacy timestamp migration or PQ schema change is required by this addition.
+Xatu PR #1004 supports the original four CL events and their snapshot fields. It does **not** automatically support `eth.cl.object_stage`. Add exact converter/validator dispatch, protobuf/routing, storage/query fields and allowlist coverage before enabling the revised `cl` selector. Reuse existing stage clocks, UInt64-safe object identity and canonical-record preservation; no legacy timestamp migration or PQ schema change is required by this addition.
 
 Query and reconciliation must allow a stage after processing terminal, unresolved optional references and context arrival after the stage. Preserve separate actual EL results. Do not apply the processing two-slot deadline to this event or reject it as a duplicate receipt. Existing processing readiness fields stay backward compatible.

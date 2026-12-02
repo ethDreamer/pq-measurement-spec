@@ -11,6 +11,7 @@ from otlp import VERSION, encode, decode, any_value
 from metadata import bit_positions, check_metadata, check_metadata_sequence
 from validate_cl import validate_cl
 from validate_readiness import validate_readiness
+from event_selection import validate_selection
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -120,7 +121,7 @@ def validate():
     else: raise AssertionError("Duplicate nested key accepted")
     check_examples(examples)
     subprocess.run([sys.executable, str(ROOT / "tools/build_registry.py"), "--check"], check=True)
-    return {"cl_readiness": validate_readiness(), "cl_family": validate_cl(), "schema_version": VERSION, "schema_valid": True, "example_records_validated": len(examples),
+    return {"selector_contract": validate_selection(), "cl_readiness": validate_readiness(), "cl_family": validate_cl(), "schema_version": VERSION, "schema_valid": True, "example_records_validated": len(examples),
             "saved_valid_shapes": len(shapes["valid"]), "saved_invalid_shapes_rejected": len(shapes["invalid"]),
             "otlp_protobuf_roundtrip_records": len(records), "roundtrip_body_variants": 2,
             "wire_and_envelope_negative_checks": "passed", "registry_projection_drift_check": "passed",
