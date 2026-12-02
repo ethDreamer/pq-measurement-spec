@@ -73,4 +73,4 @@ Typical added volume is up to three results per imported envelope and one per im
 
 ## Implementation feasibility and acceptance scenarios
 
-Use the [client acceptance checklist](../guides/implementing-cl.md#acceptance) and [dated Lighthouse mapping](../guides/implementing-cl-readiness.md). [Readiness examples](../tests/fixtures/cl-readiness/examples.json) and [fixture checks](../guides/tooling.md#static-and-round-trip-checks) cover late and overlapping results, EL outcomes, missing refs and identity conflicts.
+Use the [native hook checklist](../guides/implementing-cl.md#native-readiness-hooks) and [client acceptance scenarios](../guides/implementing-cl.md#acceptance). [Readiness examples](../tests/fixtures/cl-readiness/examples.json) and [fixture checks](../guides/tooling.md#static-and-round-trip-checks) cover late and overlapping results, EL outcomes, missing refs and identity conflicts.

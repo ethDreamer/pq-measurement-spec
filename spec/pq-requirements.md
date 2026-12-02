@@ -114,7 +114,7 @@ Capture timestamps at the measurement boundary, not when a record is exported. U
 
 Distinguish one native backend API call from async caller/promise or external RPC duration. Native elapsed time can include internal lock waiting and is not CPU time; caller time can also include worker queueing. Document conversion/serialization boundaries and retain failure timings. Exact internal lock-wait separation is not required. For all clients, label unavailable timing boundaries rather than substituting another interval under the same name.
 
-Every process emitting PQ events, including a separate VC, must expose generated records, terminally dropped records and failed export calls on its existing private Prometheus endpoint, and the deployment must collect them. Expose supported counters at zero from startup and retain process resets and scrape gaps. Track pre-record observation loss and summary-state evictions separately. The exporter must read structured partial acknowledgements on each supported OTLP transport, count known rejections and close valid partial requests without retrying them. An SDK that hides this response leaves a conformance gap. Use downstream checks for durable ingestion. See the [exporter-health minimum](exporter-health.md).
+Apply the [exporter-health minimum](exporter-health.md) to every emitting process, including a separate VC, and check durable ingestion downstream.
 
 Track dropped measurement records and incomplete timing summaries. Distinguish absent values from zero, and measurement loss from failed duties. Preserve failed, cancelled, suppressed, and unfinished work alongside successful samples.
 
@@ -128,6 +128,4 @@ Compare committee geometries under documented hardware, connectivity, bandwidth,
 
 ## Collection interface
 
-Enable this family with `--telemetry-events=pq`. Configure the independently enabled OpenTelemetry logs signal with standard `OTEL_EXPORTER_OTLP_LOGS_*` settings. This must not turn on general tracing or ordinary log export. Use `service.instance.id` for the per-process UUID and a separate `eth.node.id` for stable node grouping.
-
-Events use a shared Ethereum telemetry envelope and named `pq.*` conventions. Structured details are typed log attributes; the optional Body is a display string only. A Weaver registry supports tooling, while the JSON Schema and behavioral checks preserve exact timing, identity and nested-value requirements. Later event families can reuse the envelope without being part of this measurement scope.
+Use the [shared enablement and OTLP contract](common.md), [PQ event specification](pq.md) and [PQ schema](../schemas/pq.schema.json) for the collection interface.

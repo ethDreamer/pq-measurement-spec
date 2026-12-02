@@ -1,6 +1,6 @@
 # PQ exporter health
 
-This is the operational Prometheus companion to [the event contract](pq.md#6-existing-metrics-and-deployment-mapping). **MUST** denotes the minimum requirement and **SHOULD** denotes a recommendation. For changes to operational conformance and the applicable revision, see the [revision history](#revision-history).
+This contract defines operational Prometheus requirements for [PQ](pq.md), [CL](#additive-cl-family-applicability) and the [traffic-context event](#bandwidth-profile). **MUST** denotes a minimum requirement and **SHOULD** denotes a recommendation.
 
 ## Process coverage and collection
 
@@ -94,11 +94,6 @@ Client acceptance **MUST** exercise the exporter-health scenarios in [conformanc
 
 Capture request counts, record counts and identities, responses and statuses, counter deltas, SDK and client revisions, exception behavior, scrape/reset evidence and enabled/disabled overhead. Observe requests through the configured retry window when testing for absence of retries. Inject failures in isolated tests. A production canary can verify deployed identities, scrape coverage and downstream freshness. These scenarios are runtime acceptance requirements; the static event-schema and Weaver fixture checks cover other properties. See the [ingestion health guidance](../guides/ingestion.md#exporter-and-ingestion-health).
 
-## Revision history
-
-- **2026-12-01, OTLP acknowledgement revision.** Requires structured partial-success visibility on each supported transport and makes an opaque SDK a conformance gap. Clarifies request, rejection, replay and unconfirmed accounting and adds transport acceptance scenarios. Existing clients may need an adapter or SDK change and a versioned metrics mapping. The ten events, registry and `eth.telemetry/0.3` wire schema remain unchanged.
-- **2026-12-01, [initial exporter-health revision](https://github.com/ethDreamer/pq-measurement-spec/blob/fabeae5053d0393ffecdd2fcfe8d80bc12849f96/EXPORTER_HEALTH.md).** Required every-emitter health collection and permitted declared opaque SDK success with unconfirmed submission accounting. Interpret historical metrics against their deployed implementation and applicable revision. Assess each client and deployment separately for conformance.
-
 ## Additive CL-family applicability
 
 Processes emitting the [CL object family](cl.md) MUST meet the same accounting, bounded-queue, loss-before-record, structured-acknowledgement, partial-success, retry and private metrics-collection requirements above. This adds no change to existing PQ record or metric semantics. Where health labels carry registered event names, extend the bounded vocabulary with the five `eth.cl.*` names. Existing `pq_measurement_*` metric names may be retained or mapped to equivalent generic names; do not create a second overlapping count of one shared export call. A mixed PQ/CL batch uses the same batch-level acknowledgement rules, with per-event attribution only where actually known.
@@ -107,4 +102,4 @@ Apply [pre-record loss accounting](#loss-before-a-record-exists) to CL receipt d
 
 ## Bandwidth profile
 
-The same health/accounting contract applies to `eth.cl.traffic_context` when `bandwidth` is enabled. Add this exact event name to bounded event labels. The `eth.cl.gossip.*` metrics use the OTLP metrics SDK exporter; capture loss is counted in `eth.cl.gossip.capture.dropped` as defined in [BANDWIDTH.md](bandwidth.md), not in these event counters. Unresolved contexts remain explicit analysis gaps. No new high-cardinality peer/topic/time labels or per-copy exports are introduced.
+The same health/accounting contract applies to `eth.cl.traffic_context` when `bandwidth` is enabled. Add this exact event name to bounded event labels. The `eth.cl.gossip.*` metrics use the OTLP metrics SDK exporter; capture loss is counted in `eth.cl.gossip.capture.dropped` as defined in [the bandwidth profile](bandwidth.md), not in these event counters. Unresolved contexts remain explicit analysis gaps. No new high-cardinality peer/topic/time labels or per-copy exports are introduced.

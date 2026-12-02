@@ -127,9 +127,9 @@ def model():
         for key in payload["properties"]:
             attrs.append(dict(ref="pq."+key, requirement_level="required" if key in payload.get("required", []) else "opt_in"))
         if event in {"pq.aggregate_processed", "pq.aggregate_published", "pq.validation_batch", "pq.operation_completed", "pq.duty_completed"}:
-            attrs.append(dict(ref="error.type", requirement_level={"conditionally_required": "When the event reports a failure outcome defined in spec/pq.md; derived from reason or outcome."}))
+            attrs.append(dict(ref="error.type", requirement_level={"conditionally_required": "When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping; derived from reason or outcome."}))
         groups.append(dict(id="event."+event, type="event", name=event, brief=BRIEFS[event[3:]], stability="development", attributes=attrs,
-                           note="See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection."))
+                           note="See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection."))
     return {"groups": groups}
 
 

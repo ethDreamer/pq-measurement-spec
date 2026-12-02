@@ -1,16 +1,14 @@
 # Optional bandwidth profile
 
-**Registry 0.9.0 · event wire `eth.telemetry/0.4` · 2 December 2026**
-
 This profile measures the **encoded gossip payload copies a node receives and hands to outbound peer buffers**, by a small set of categories, as two cumulative OpenTelemetry counters. It adds no network subscriptions or protocol messages and schedules no proving work.
 
 These are application/network-library accounting boundaries, **not packet transmission, socket delivery, physical-wire bandwidth or end-to-end dissemination**. Use independent interface/shaper/queue collection (for example Brakebear) to study actual capacity and congestion. Never add those two views together or interpret their difference as measured control overhead.
 
-Publication defines a contract, not evidence of implemented hooks or live coverage. The current cross-client hook gaps are listed in [BANDWIDTH_HOOKS.md](../guides/implementing-bandwidth.md).
+Use the [hook implementation checklist](../guides/implementing-bandwidth.md) to verify capture in the target client and networking library.
 
 ## Enablement, events and compatibility
 
-Use the common selector `--telemetry-events=bandwidth`, independently or as `--telemetry-events=pq,cl,bandwidth`. It selects exactly:
+Select `bandwidth` independently of PQ and CL using the [common switch](common.md#common-enable-switch). With this selector disabled, bandwidth records and high-resolution accounting work are disabled.
 
 | Signal | Name | Purpose |
 | --- | --- | --- |
@@ -19,13 +17,13 @@ Use the common selector `--telemetry-events=bandwidth`, independently or as `--t
 | Metric | `eth.cl.gossip.messages` | Payload copies or partial units per category/representation/direction. |
 | Metric | `eth.cl.gossip.capture.dropped` | Capture loss, only from clients whose capture path can lose increments. |
 
-The context uses the existing OTLP Logs endpoint/protocol/authentication configuration and [exporter-health requirements](exporter-health.md). The metrics use the standard OTLP metrics exporter, configured with `OTEL_EXPORTER_OTLP_METRICS_*` (general `OTEL_EXPORTER_OTLP_*` fallback), and the same resource attributes as the logs exporter: `service.name`, `service.instance.id` (the process UUID) and `eth.node.id`. Do not implicitly enable tracing, the other profiles, a supernode role or all-subnet subscriptions. `cl` still selects its five object lifecycle/native-stage events; neither `cl` nor `pq` implicitly selects this profile. Absence of this selector means no bandwidth records or high-resolution accounting work.
+The context uses the [shared OTLP Logs configuration](common.md#standard-exporter-configuration) and [exporter-health requirements](exporter-health.md#bandwidth-profile). The standard OTLP metrics exporter uses `OTEL_EXPORTER_OTLP_METRICS_*` with general `OTEL_EXPORTER_OTLP_*` fallback and the same `service.name`, `service.instance.id` and `eth.node.id` resource attributes as the logs exporter. Preserve the configured node role and subscriptions.
 
-The shared envelope, resource identity, event sequence and Body rules are unchanged. Dispatch the context to [bandwidth.schema.json](../schemas/bandwidth.schema.json), not `schemas/cl.schema.json`. Traffic contexts describe only the `eth.cl.gossip.*` metrics of the same process. A single emitting process shares its instance UUID and event-sequence allocator across all selected profiles, but uses distinct context IDs for their separate context kinds. Repeating `(process_id,event_seq)` with changed content is a conflict. Re-exporting an immutable context uses a new sequence number and unchanged context ID/data.
+Apply the [shared envelope and identity](common.md#encoding-and-identity) and the [traffic-context schema](../schemas/bandwidth.schema.json). Traffic contexts describe only the process's `eth.cl.gossip.*` metrics. Share the instance UUID and event-sequence allocator across selected profiles and use distinct context IDs for separate context kinds.
 
-**OTLP mapping:** each top-level `data.<field>` becomes an `eth.cl.traffic.<field>` log attribute on the context. Nested maps/arrays stay typed AnyValues. Body is absent or a display string; no structured payload goes into it. The narrower payload prefix avoids overloading attributes from the object-lifecycle family. There is no `error.type` on the context.
+For [OTLP Logs](common.md#wire-representation), each top-level `data.<field>` becomes a typed `eth.cl.traffic.<field>` attribute. Omit `error.type` on the context.
 
-Package **0.8.0** replaces the 0.7.0 `eth.cl.traffic` bucket record with the metrics above and removes the context's clock, window and legacy-aggregate fields. That release kept wire `eth.telemetry/0.3`. Registry **0.9.0** moves the traffic-context event to `eth.telemetry/0.4` with unchanged payload semantics; see [the migration guide](../guides/migrating-to-wire-0.4.md). The counters themselves are unchanged OTel Metrics and have no event sequence, context ID or `eth.telemetry.schema_version` requirement. Deploy receiver/schema/storage support before enablement. An older receiver may acknowledge unsupported names and discard them; acceptance is not evidence of storage. No published collector implementation or migration number is assumed here.
+The traffic-context event uses wire `eth.telemetry/0.4`. The counters use OTLP Metrics resource identities and require no event sequence, context ID or event schema version. Deploy and verify [receiver and storage support](../guides/ingestion.md#optional-bandwidth-profile) before enabling the profile.
 
 ## Scope and descriptors
 

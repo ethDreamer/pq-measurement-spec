@@ -698,8 +698,9 @@ groups:
     requirement_level: required
   - ref: pq.unavailable
     requirement_level: required
-  note: See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
-    require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection.
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.
 - id: event.pq.aggregate_received
   type: event
   name: pq.aggregate_received
@@ -720,8 +721,9 @@ groups:
     requirement_level: required
   - ref: pq.received
     requirement_level: required
-  note: See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
-    require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection.
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.
 - id: event.pq.aggregate_processed
   type: event
   name: pq.aggregate_processed
@@ -772,10 +774,11 @@ groups:
     requirement_level: required
   - ref: error.type
     requirement_level:
-      conditionally_required: When the event reports a failure outcome defined in spec/pq.md; derived from reason
-        or outcome.
-  note: See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
-    require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection.
+      conditionally_required: When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping;
+        derived from reason or outcome.
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.
 - id: event.pq.aggregate_published
   type: event
   name: pq.aggregate_published
@@ -820,10 +823,11 @@ groups:
     requirement_level: required
   - ref: error.type
     requirement_level:
-      conditionally_required: When the event reports a failure outcome defined in spec/pq.md; derived from reason
-        or outcome.
-  note: See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
-    require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection.
+      conditionally_required: When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping;
+        derived from reason or outcome.
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.
 - id: event.pq.validation_batch
   type: event
   name: pq.validation_batch
@@ -858,10 +862,11 @@ groups:
     requirement_level: opt_in
   - ref: error.type
     requirement_level:
-      conditionally_required: When the event reports a failure outcome defined in spec/pq.md; derived from reason
-        or outcome.
-  note: See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
-    require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection.
+      conditionally_required: When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping;
+        derived from reason or outcome.
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.
 - id: event.pq.operation_admitted
   type: event
   name: pq.operation_admitted
@@ -888,8 +893,9 @@ groups:
     requirement_level: required
   - ref: pq.submission_concurrency
     requirement_level: opt_in
-  note: See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
-    require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection.
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.
 - id: event.pq.operation_completed
   type: event
   name: pq.operation_completed
@@ -954,10 +960,11 @@ groups:
     requirement_level: opt_in
   - ref: error.type
     requirement_level:
-      conditionally_required: When the event reports a failure outcome defined in spec/pq.md; derived from reason
-        or outcome.
-  note: See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
-    require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection.
+      conditionally_required: When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping;
+        derived from reason or outcome.
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.
 - id: event.pq.duty_scheduled
   type: event
   name: pq.duty_scheduled
@@ -994,8 +1001,9 @@ groups:
     requirement_level: opt_in
   - ref: pq.scheduled_publish_unix_ns
     requirement_level: required
-  note: See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
-    require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection.
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.
 - id: event.pq.duty_completed
   type: event
   name: pq.duty_completed
@@ -1050,10 +1058,11 @@ groups:
     requirement_level: opt_in
   - ref: error.type
     requirement_level:
-      conditionally_required: When the event reports a failure outcome defined in spec/pq.md; derived from reason
-        or outcome.
-  note: See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
-    require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection.
+      conditionally_required: When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping;
+        derived from reason or outcome.
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.
 - id: event.pq.aggregate_traffic
   type: event
   name: pq.aggregate_traffic
@@ -1080,5 +1089,6 @@ groups:
     requirement_level: required
   - ref: pq.buckets
     requirement_level: required
-  note: See spec/pq.md for occurrence/time/severity rules. No structured Body. Optional/conditional nested attributes
-    require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection.
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.

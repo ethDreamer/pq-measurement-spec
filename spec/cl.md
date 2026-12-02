@@ -6,7 +6,7 @@ The `cl` family measures signed beacon blocks and signed execution-payload envel
 
 ## Enablement and export
 
-Select all five events with `--telemetry-events=cl`, or use `pq,cl` for both families. Apply the [selector](pq.md#common-enable-switch) and [OTLP Logs](pq.md#standard-exporter-configuration) rules. PQ-only clients reject `cl`. Older four-event clients can accept it with incomplete coverage. Verify the binary, hooks and [receiver-first support](../guides/ingestion.md#cl-object-family-addition).
+Select all five events with `--telemetry-events=cl`, or use `pq,cl` for both families. Apply the [selector](common.md#common-enable-switch) and [OTLP Logs](common.md#standard-exporter-configuration) rules. PQ-only clients reject `cl`. Older four-event clients can accept it with incomplete coverage. Verify the binary, hooks and [receiver-first support](../guides/ingestion.md#cl-object-ingestion).
 
 Use the [bounded asynchronous exporter](exporter-health.md#additive-cl-family-applicability). Keep networking and validator work nonblocking and preserve protocol behavior, including publication, validation, retransmission, duties, subscriptions and peer selection. CL requires no tracing, ordinary-log forwarding, packet capture or peer lists.
 
@@ -158,7 +158,7 @@ Apply shape and wire checks before joining. These invariants concern recorded fa
 1. Require source process identity on all captured points and local refs. Check occurrence against its source point. Require nondecreasing monotonic order across observed publication points and across admission, decode, validation and terminal for an attempt. All snapshot points are at or before terminal. Wall-time order is unrestricted.
 2. Deduplicate identical exports by process/sequence and flag conflicting records. Require distinct lifecycle IDs in each process and event type and unchanged data for each context key. With context present, check kind and the declared receipt source or publication role where applicable.
 3. Use [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L297) to compare known claims on shared causal refs and same-process/context message keys even without their receipt or context rows. Across different contexts, qualify by compatible network and message-ID evidence or an actual shared causal reference. Unknown fields supply no conflicting claim.
-4. With a resolved receipt, check mono ordering to observed processing boundaries. Apply the [native stage link rules](cl-readiness.md#offline-stage-links) for optional refs, retaining unresolved IDs and missing markers. Preserve conflicts through [storage and queries](../guides/ingestion.md#cl-object-family-addition).
+4. With a resolved receipt, check mono ordering to observed processing boundaries. Apply the [native stage link rules](cl-readiness.md#offline-stage-links) for optional refs, retaining unresolved IDs and missing markers. Preserve conflicts through [storage and queries](../guides/ingestion.md#cl-object-ingestion).
 
 [Fixture validators](../guides/tooling.md#static-and-round-trip-checks) check selected invariants. Receipt enqueue ordering, real expiry opportunities, complete coverage and bounded nonblocking capture require [source and canary evidence](../guides/implementing-cl.md#acceptance).
 

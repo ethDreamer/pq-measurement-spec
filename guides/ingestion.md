@@ -1,66 +1,24 @@
-# Ethereum telemetry ingestion — PQ event family
+# Ethereum telemetry ingestion
 
-Target contract: `eth.telemetry/0.4`.
+This guide applies the [wire 0.4 contract](../spec/common.md) to collector/router and Xatu ingestion. Start with the [shared export configuration](../spec/common.md#standard-exporter-configuration). Publish the receiver address, TLS/authentication setup and batch/message-size limits with the deployment. Exporter and collector failures must leave validator duties unblocked.
 
-This guide is for the collector/router and Xatu implementation. The [client contract](../spec/pq.md), [schema](../schemas/pq.schema.json), and [examples](../tests/fixtures/pq/examples.json) define the canonical records. No receiver address or deployed ingestion support is assumed here.
+## Reconstruct the canonical event
 
-## 1. Collection setup
+Apply the [shared OTLP wire mapping](../spec/common.md#wire-representation) and strip the event family's payload prefix once. Dispatch by exact event name and declared schema version, then apply its schema. The generic envelope alone cannot admit an unknown family as PQ. If an intake policy retains unknown families, keep that path explicitly versioned and bounded.
 
-Enable the family explicitly and configure the independent logs signal:
+| Record | Payload prefix | Schema |
+| --- | --- | --- |
+| Registered PQ events | `pq.` | [PQ schema](../schemas/pq.schema.json) |
+| Five CL object lifecycle and native stage events | `eth.cl.` | [CL schema](../schemas/cl.schema.json) |
+| `eth.cl.traffic_context` | `eth.cl.traffic.` | [Traffic-context schema](../schemas/bandwidth.schema.json) |
 
-```sh
-export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://otel-collector:4317
-export OTEL_EXPORTER_OTLP_LOGS_PROTOCOL=grpc
-export OTEL_RESOURCE_ATTRIBUTES=eth.node.id=lighthouse-1
-export OTEL_SERVICE_NAME=lighthouse-bn
-# Append --telemetry-events=pq to the normal client command.
-```
+Preserve the emitter's resource and source identity. A nested PQ reference or timestamp may name another process, so resolve its `process_id` as emitted. Preserve separate node, service and process identities, exact integer/nanosecond types, lowercase hex IDs, explicit missing objects, array order and nested names. Reject duplicate attribute/map keys. Keep additional OTLP attributes, ObservedTimestamp, arrival time and display Body as separate metadata if needed. Unknown family payload keys fail the strict schema. Check derived `error.type` according to the applicable [PQ](../spec/pq.md#otlp-payload-mapping), [CL](../spec/cl.md#enablement-and-export) or [readiness](../spec/cl-readiness.md#exact-record-shape) rules without copying it into normalized `data`. Traffic contexts omit it.
 
-For HTTP protobuf, set protocol `http/protobuf` and the signal-specific endpoint including `/v1/logs`. Use standard `OTEL_EXPORTER_OTLP_LOGS_HEADERS`, compression, timeout and TLS settings; see the [exact enable/configuration contract](../spec/pq.md#7-enablement-and-opentelemetry-mapping). Do not enable traces or ordinary-log forwarding merely to receive these events. The resource `service.instance.id` is a fresh process UUID; associated BN and VC instances share `eth.node.id`, not the UUID. Standard resource metadata may accompany these required fields.
+For PQ, use the [registered events and shape](../schemas/pq.schema.json), [capture rules](../spec/pq.md) and [example records](../tests/fixtures/pq/examples.json) together. Check the declared [batch applicability](../spec/pq.md#aggregate-events) before interpreting an absence of `pq.validation_batch`.
 
-The deployment needs to supply the receiver address, TLS/authentication configuration, and any batch/message-size limits. Please publish those settings with the rollout instructions. Receiving this stream must not require enabling general tracing. Neither exporter nor collector failure may block validator duties.
+## Validation, identity and delivery
 
-## 2. Reconstruct the canonical event
-
-| Normalized JSON field | OTLP source |
-| --- | --- |
-| `event_name` | LogRecord EventName. No legacy event-name attribute fallback. |
-| `timestamp_unix_ns` | LogRecord Timestamp, converted to an exact decimal string. |
-| `node_id` | Resource attribute `eth.node.id`. |
-| `service_name` | Standard resource attribute `service.name`. |
-| `process_id` | Standard resource attribute `service.instance.id`. |
-| `schema_version` | Log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.4`. |
-| `event_seq` | Log attribute `eth.telemetry.event_seq`, integer. |
-| `context_id` | Log attribute `eth.telemetry.context_id`. |
-| `mode` | Log attribute `eth.telemetry.mode`. |
-| `data.<field>` | Each `pq.<field>` attribute, preserving its typed value. Strip **one** leading `pq.`; do not recursively rename or flatten nested keys. |
-
-Body must be absent or a display string. It is not event data. Retain it separately if useful; do not parse it for measurements or include it in retry identity. Preserve nested timing/reference/workload objects and arrays as OTLP AnyValue maps/arrays, not JSON strings. Scalars are top-level attributes, for example `pq.reason`, `pq.member_count`, and `pq.output_proof_bytes`. There is no `pq.data` wrapper.
-
-ObservedTimestamp and router arrival time may be retained as ingestion metadata, but never replace source timestamps. Preserve nanosecond decimal strings inside attributes; do not convert them through floating-point numbers. Preserve integer counts, lowercase hex IDs, explicit missing objects, array order and nested references. Reject duplicate keys in each attribute/map list rather than silently choosing one. Extra non-contract OTLP attributes can remain ingestion metadata; unknown `pq.*` payload attributes fail the strict PQ schema. `error.type` is derived from failure outcome/reason as defined by the client contract; check it without copying it into normalized `data`.
-
-Resource `service.instance.id` equals the emitter's normalized `process_id`. A nested reference or timestamp may legitimately name another process, so do not rewrite its `process_id` to the emitter's UUID. Validate and resolve it as emitted. Preserve distinct node, service and process identities.
-
-The ten event names are:
-
-- `pq.context`
-- `pq.aggregate_received`
-- `pq.aggregate_processed`
-- `pq.aggregate_published`
-- `pq.validation_batch`
-- `pq.operation_admitted`
-- `pq.operation_completed`
-- `pq.duty_scheduled`
-- `pq.duty_completed`
-- `pq.aggregate_traffic`
-
-`pq.validation_batch` is conditional on real inseparable validation batches. Its absence from a client using only individually timed validation is expected, not export loss. Do not infer support from an event-name list alone; consult the client hook/applicability declaration.
-
-The receiver does not require TraceId or SpanId. Human-log parsing is not an alternative encoding of this contract.
-
-## 3. Validation, identity and delivery
-
-Validate reconstructed records against [schema.json](../schemas/pq.schema.json), using JSON Schema Draft 2020-12 and UUID format checks. Schema validity alone does not prove the lifecycle rules hold: for example, admission/completion fields must agree, references must resolve, and counts/times must follow the documented semantics. Retain validation status and reasons. Keep unsupported versions or malformed records in a bounded diagnostic/quarantine path with visible rejection counters rather than silently counting them as accepted events.
+Validate reconstructed records against [the PQ schema](../schemas/pq.schema.json), using JSON Schema Draft 2020-12 and UUID format checks. Schema validity alone does not prove the lifecycle rules hold: for example, admission/completion fields must agree, references must resolve, and counts/times must follow the documented semantics. Retain validation status and reasons. Keep unsupported versions or malformed records in a bounded diagnostic/quarantine path with visible rejection counters rather than silently counting them as accepted events.
 
 Deduplicate retries by `(process_id, event_seq)`. An identical record is a retry; different content under the same key is a conflict and must be flagged rather than overwritten. Transport delivery order is not event order. A restarted process gets a new UUID.
 
@@ -70,7 +28,7 @@ Across nodes, join aggregates using chain identity (network plus genesis root/ti
 
 Retain `production`, `experiment` and `replay` separately. Default actual-duty reports to production. Do not pool different backend/caller/RPC timing scopes or incompatible traffic accounting scopes without labeling them.
 
-## 4. Storage and analysis requirements
+## Storage and analysis requirements
 
 Xatu protobuf names, field numbers and table layouts are implementation choices. They must preserve the canonical record losslessly. A raw canonical representation plus typed, indexed columns is acceptable. At minimum, keep event/version/node/process/context identity, source time, sequence and mode readily queryable, with full typed event payload and ingestion/validation metadata retained.
 
@@ -90,7 +48,7 @@ The [sender accounting rules](../spec/exporter-health.md#partial-rejection-and-u
 
 For Xatu, collect receiver outcome counts alongside processor queue, drop, export and failure metrics. Verify the deployed acknowledgement boundary, including which configured output admissions it covers and how the receiver reports filtering, rejection and unavailable outcomes. A receiver capable of reporting known admission outcomes can return an aggregate partial acknowledgement for mixed outcomes. A retryable whole-request status for a known transient admission failure is appropriate when the receiver can establish that the request had no output side effects. Verify older `accepted` metrics by revision because the boundary may precede sink queue admission. Collect downstream health and check ClickHouse freshness to establish storage progress.
 
-## 5. Acceptance and rollout
+## Acceptance and rollout
 
 Before accepting production measurements:
 
@@ -105,15 +63,11 @@ Use the [Weaver registry and commands](tooling.md) to live-check the exported ev
 
 The repository's [validation result](../tests/validation.json) records the checks actually performed on fixtures and tooling only. It is not evidence that an OTLP-to-Xatu router or any client exporter has already passed these acceptance tests.
 
-## 6. Version transition and future families
+## Wire compatibility
 
-Version 0.3 strengthens aggregate-summary metadata and bitlist requirements relative to `eth.telemetry/0.2`; it retains the envelope layout, attribute mapping and enable/configuration controls. Route 0.2 and 0.3 through their own schema versions. Existing 0.2 metadata omissions cannot be upgraded into measured signer sets; do not relabel records or derive a bitlist from a signer count. The [0.2 source contract](https://github.com/ethDreamer/pq-measurement-spec/tree/54e255b742ef6046262ffca48193682fc80f7452) remains available. Earlier `pq.measurement/0.1` records also need a separate mapping; their structured Body is not the current wire format. Dual-format exporter support is not required.
+Follow the [wire 0.4 migration guide](migrating-to-wire-0.4.md). Coordinate client images, selectors, receiver protocol/authentication and router mappings. Verify a real new-format record through storage before fleet rollout.
 
-For rollout, coordinate new client images, the event enable switch, receiver protocol/auth settings and the router mapping. Test a real new-format record before enabling a fleet. Do not assume a published specification means the client or Xatu router has been upgraded.
-
-The shared envelope and resource identity are usable by future registered `eth.cl.*` and `eth.el.*` families. Route by version and registered event name, then apply that family's schema. Unknown names must not be accepted as PQ data merely because the generic envelope validates. Preserve unknown families only through an explicit bounded/versioned intake policy.
-
-## 7. Decoded metadata and unique usable participation
+## Decoded metadata and unique usable participation
 
 Preserve `pq.metadata_status`, `pq.vote`, and `pq.sizes` on processing/publication summaries as typed attributes. Do not expect metadata on early receipt records. Join a processing summary to its own first receipt using `(receipt_attempt.process_id, receipt_attempt.id)` and check its full `message` identity; the summary's attempt is different on reprocessing. Do not depend on a second Xatu sentry having seen that message. Retain unresolved references and unavailable fields as coverage gaps. Out-of-order export and later reprocessing may fill gaps but cannot retroactively change the captured receipt time.
 
@@ -127,13 +81,13 @@ Resolved committee assignment is essential: slot/index alone can become ambiguou
 
 Record missing-field/status counts, including `limit_exceeded`, by client/hook revision. Malformed and never-decoded messages are intentionally exempt from decoded metadata. Successfully decoded but invalid/deferred/dropped messages retain the metadata that exists; it is not evidence of verification. Compressed size is measured only; never recompress or estimate it in the router.
 
-## CL object family addition
+## CL object ingestion
 
-Dispatch the five [`cl` events](../spec/cl.md) by exact name and version to the matching [CL schema](migrating-to-wire-0.4.md#versioning-and-rollout). Strip one `eth.cl.` prefix and resolve context by family, process and context ID. Preserve the [source envelope and clocks](../spec/cl.md#context-and-clocks) through storage and queries, with collector time separate and nanoseconds intact. Keep explicit missing markers and apply the [CL OTLP mapping](../spec/cl.md#enablement-and-export).
+Dispatch the five [`cl` events](../spec/cl.md) by exact name and version to the matching [CL schema](../schemas/cl.schema.json). Strip one `eth.cl.` prefix and resolve context by family, process and context ID. Preserve the [source envelope and clocks](../spec/cl.md#context-and-clocks) through storage and queries, with collector time separate and nanoseconds intact. Keep explicit missing markers and apply the [CL OTLP mapping](../spec/cl.md#enablement-and-export).
 
 Minimum implementation requires new-family converters, decorated-event protobuf enum/oneof/payload entries, event-ingester routes/allowlists, sink routing, actual ClickHouse migrations and query/API fields. Reuse existing generic OTLP decoder, resource envelope, bounded processor/admission and exporter acknowledgement behavior. Add context and lifecycle tables or equivalent typed storage with source/attempt/object/message/outcome/clock fields. Keep legacy block/envelope SSE tables as labeled supplementary observations: their callback times are not equivalent to early receipt and their readiness semantics vary by client. No duplicate SSE schema or broad per-peer tracing is needed.
 
-**Receiver-first rollout is mandatory.** Some existing receivers (including the audited Xatu PQ release) acknowledge and discard unknown event/version combinations. Provision converter/filter/storage/query support before canary emission. Observe unsupported-event counters, sink/drop metrics and actual persisted records; a 200/OK alone proves neither ingestion nor conformance. Then enable `--telemetry-events=cl` or `pq,cl` on supporting clients using the existing logs endpoint. A client implementing only PQ rejects the new selector. Do not change a running collector endpoint or implicitly enable tracing.
+**Receiver-first rollout is mandatory.** Older receivers can acknowledge and discard unknown event/version combinations. Provision converter/filter/storage/query support before canary emission. Observe unsupported-event counters, sink/drop metrics and actual persisted records; a 200/OK alone proves neither ingestion nor conformance. Then enable `--telemetry-events=cl` or `pq,cl` on supporting clients using the existing logs endpoint. A client implementing only PQ rejects the new selector. Do not change a running collector endpoint or implicitly enable tracing.
 
 Validate persisted data, not just fixture serialization:
 
@@ -144,7 +98,7 @@ Validate persisted data, not just fixture serialization:
 5. Check handoff-to-receipt source UTC intervals with combined clock uncertainty and same-process mono decode/validation intervals. Preserve negatives and asynchronous-return ordering. Keep independent DA/EL/import stages and missing markers; do not pool legacy SSE timestamps into those columns.
 6. Run the [client and canary acceptance scenarios](implementing-cl.md#acceptance). Check persisted identity, exact source time and results with sender, receiver and downstream health.
 
-The CL observation rate is proportional to objects/nodes, not validators/peers: at 185 observing processes and 12-second slots, two objects per slot give roughly 31 receipts/s plus their processing summaries and origin publications (~62 events/s normally, excluding contexts/retries). At 1 KiB/event this is about 5.5 GB/day uncompressed before storage replication. Measure actual record sizes and retention; keep bounded dedup/summary state, per-event sender health and clock collection. Native stage results add the [separately estimated stage-event rate](../spec/cl-readiness.md#analysis-and-collection-acceptance); experiment-specific announcement/reconstruction additions must not alter the established whole-object baseline.
+The CL observation rate scales with objects and observing processes. At 185 observing processes and 12-second slots, two objects per slot give roughly 31 receipts/s plus their processing summaries and origin publications (~62 events/s normally, excluding contexts/retries). At 1 KiB/event this is about 5.5 GB/day uncompressed before storage replication. Measure actual record sizes and retention; keep bounded dedup/summary state, per-event sender health and clock collection. Native stage results add the [separately estimated stage-event rate](../spec/cl-readiness.md#analysis-and-collection-acceptance); experiment-specific announcement/reconstruction additions must not alter the established whole-object baseline.
 
 
 ## Native CL stage results
@@ -155,7 +109,7 @@ Store valid stages even when related context, receipt or attempt rows are absent
 
 ## Optional bandwidth profile
 
-Dispatch `eth.cl.traffic_context` separately to [bandwidth.schema.json](../schemas/bandwidth.schema.json), with payload prefix `eth.cl.traffic.`. Receive `eth.cl.gossip.*` over OTLP metrics. Do not route by the broader `eth.cl.` prefix alone. `--telemetry-events=bandwidth` is independent of PQ and CL lifecycle selectors. See [BANDWIDTH.md](../spec/bandwidth.md) for the authoritative contract.
+Dispatch `eth.cl.traffic_context` separately to [bandwidth.schema.json](../schemas/bandwidth.schema.json), with payload prefix `eth.cl.traffic.`. Receive `eth.cl.gossip.*` over OTLP metrics. Do not route by the broader `eth.cl.` prefix alone. `--telemetry-events=bandwidth` is independent of PQ and CL lifecycle selectors. See [the bandwidth specification](../spec/bandwidth.md) for the authoritative contract.
 
 Required Xatu changes: converter/validation and event-name registration; protobuf variants and server/sink routes; a traffic context table; and an OTLP metrics receiver storing cumulative Sum points with exact integer values, start/end nanoseconds, temporality, resource identity and attributes. Use new additive migrations coordinated with all pending migrations—this spec reserves no migration number. Contexts are immutable and process-qualified; unresolved context rows remain visible and can resolve later. Descriptor vectors retain ordering. Preserve source logical node separately from collector identity.
 
@@ -164,7 +118,3 @@ Required Xatu changes: converter/validation and event-name registration; protobu
 Receiver/storage support comes before canary client enablement. Verify real records and metric points through HTTP/gRPC, protobuf/storage/query round trips, raw source nanoseconds, out-of-order contexts, retried points, partial acknowledgements and downstream drops. Unknown-event acceptance is not proof of storage.
 
 Brakebear interface/shaper/queue batches are a separate infrastructure contract, not `eth.cl.gossip.*` points. Join through deployment node/host/service identities and clock-aware intervals. Do not add payload and interface totals or call their difference protocol overhead. Production bandwidth profiles, infrastructure ingestion and client hooks are not implemented merely by publishing this contract.
-
-## Wire 0.4 rollout
-
-Follow [SCHEMA_0_4.md](migrating-to-wire-0.4.md). Deploy receivers/storage/query support for both 0.3 and 0.4 before updating producers. Preserve declared versions, keep old columns for history, and add nullable new columns where a shared table is used. Map new `pq.scheduled_publish_unix_ns` and `pq.deadline_unix_ns` losslessly; absent deadlines stay absent/NULL. Never convert a historical `late=true` into `missed_deadline`. Current reference tooling validates 0.4 only; dual-version production routing uses separate versioned validators. OTLP Metrics are unchanged and must not be rejected for lacking log-only envelope fields.

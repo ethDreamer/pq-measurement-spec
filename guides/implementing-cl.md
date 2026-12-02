@@ -12,6 +12,15 @@ Apply [lifecycle capture rules](../spec/cl.md), [native stage rules](../spec/cl-
 
 Apply the [missing observation rules](../spec/cl.md#object-and-message-identity). Scope hook coverage to the real path. Describe initial-only or success-only capture and any omitted retries in the description, since context has no structured per-retry flag. A gossip-only claim can leave RPC/replay unsupported. Missing gossip retries still leave gossip lifecycle coverage incomplete.
 
+## Native readiness hooks
+
+- Capture the envelope's logical `newPayload` result before the client normalizes statuses or propagates errors. Bind it to the actual envelope/hash. A later timestamp cache read cannot supply the source result.
+- Cover envelope-first and data-first DA resolution, including verified data acquired through RPC/engine paths where applicable. Trace prerequisite gates and declare the actual decision if EL or import already had to complete.
+- Verify fork-choice/store commit and visibility on optimistic and partially failing imports. Capture a small timing value at the actual transition and keep exporter work outside the critical lock.
+- Carry optional causal references in existing work across deferral. Preserve the separate gossip disposition, independent native outcomes and coverage gaps. SSE head and payload callbacks have their own boundaries and cannot substitute for native import or availability.
+
+Use the [native readiness specification](../spec/cl-readiness.md#native-boundaries-and-applicability) and its [collector requirements](ingestion.md#native-cl-stage-results).
+
 ## Acceptance
 
 Use controlled clocks, queues and barriers around production hooks. Assert paired source clocks and IDs at capture and in persisted records. Cover both kinds and each claimed path. Compare consensus behavior and overhead with collection off/on, including collector outage.
@@ -24,4 +33,4 @@ Use controlled clocks, queues and barriers around production hooks. Assert paire
 
 In a canary, match real originating blocks and envelopes across clients by compatible ID and root. Exercise API/self/RPC/republication as applicable, duplicate delivery, encode failure and no peers. Report clock uncertainty, missing coverage and overhead. A full 40-epoch rotation is a useful PQ control window. Extend it until each client has real originating examples.
 
-Run [fixture checks](tooling.md#static-and-round-trip-checks) for record semantics, OTLP round trips and joins. Use [persisted collector checks](ingestion.md#cl-object-family-addition) and runtime evidence for hook coverage, timing placement, bounded nonblocking capture and deployed storage.
+Run [fixture checks](tooling.md#static-and-round-trip-checks) for record semantics, OTLP round trips and joins. Use [persisted collector checks](ingestion.md#cl-object-ingestion) and runtime evidence for hook coverage, timing placement, bounded nonblocking capture and deployed storage.

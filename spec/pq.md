@@ -1,67 +1,24 @@
-# Ethereum telemetry events — PQ, CL objects and bandwidth
+# PQ measurement events
 
-**Wire envelope 0.4 · Registry 0.9.0 · 2 December 2026**
+The `pq` family measures aggregate dissemination and verification, committee proving, recursive merging and duty outcomes. It covers actual network activity and duties. Collection must not change subscriptions or schedule additional proving work.
 
-This repository defines a reusable OpenTelemetry event envelope, the `pq.*` measurement family and the independently enabled [`eth.cl.*` consensus-object timing family](cl.md). The optional [bandwidth profile](bandwidth.md) separately adds bounded gossip payload-copy measurements. All event families use the `eth.telemetry/0.4` envelope, identity and OTLP Logs configuration. Registry **0.9.0** introduces the duty-timing correction described in [the 0.4 migration guide](../guides/migrating-to-wire-0.4.md). Bandwidth counters remain OTel Metrics, without a log envelope. CL has its own context, schema and `cl` selector. Other families, including `eth.el.*`, are not defined or enabled. This is an experimental community registry, not an upstream OpenTelemetry standard.
+Apply the [shared event envelope and export rules](common.md) and the [PQ schema](../schemas/pq.schema.json) alongside this specification. See the [measurement requirements](pq-requirements.md) for research questions and expected analysis.
 
-The PQ family defines comparable measurements of aggregate dissemination, verification, committee proving, merging, and duty outcomes. It covers actual network activity and duties. Collection must not change subscriptions or schedule additional proving work.
+## PQ encoding and identity
 
-The [Weaver registry/tooling guide](../guides/tooling.md) describes registry checks, generated documentation and live OTLP tests.
+PQ counts and indices are JSON integers between 0 and 2^53−1. Times and durations in nanoseconds are unsigned decimal strings. Preserve them exactly through serialization. IDs and hashes are lowercase `0x` hex with whole bytes. Roots are exactly 32 bytes. Nulls and extra undeclared fields are invalid. Omit optional fields when unavailable and keep absence distinct from zero.
 
-The accompanying [schema.json](../schemas/pq.schema.json) defines exact field names, types, required fields, and permitted enum values. [examples.json](../tests/fixtures/pq/examples.json) contains complete illustrative records. [conformance-cases.json](../tests/fixtures/pq/conformance-cases.json) defines expected calculations and additional interoperability cases. [conformance-shapes.json](../tests/fixtures/pq/conformance-shapes.json) provides independent valid/invalid structural test records, and [conformance-metadata.json](../tests/fixtures/pq/conformance-metadata.json) tests bitlist arithmetic and metadata joins. This contract defines implementation requirements; publication does not establish deployment or cross-client conformance.
+Context and operation references must remain resolvable after reconnects. A message reference is `{topic, gossip_id}` and uses the networking stack's existing gossip ID. Match messages by network, genesis root/time, full topic and gossip ID after checking gossip-ID algorithm compatibility. Instrumentation settings and client versions are outside this join key.
 
-Start with the [measurement requirements](pq-requirements.md), [CL implementation checklist](../guides/implementing-cl.md) or [collector ingestion guide](../guides/ingestion.md), depending on your role. Use the applicable family contract and schema together.
-
-## 1. Encoding and identity
-
-The following is the **normalized JSON representation** used for fixtures, schema checks and storage. It is not a JSON blob to put in the OTLP body: section 7 defines its lossless OTLP mapping. [envelope.schema.json](../schemas/envelope.schema.json) defines the shared envelope; [schema.json](../schemas/pq.schema.json) additionally validates the current PQ family. A valid envelope alone does not establish that an unknown event family is supported.
-
-Every record has these required fields:
-
-| Field | Type and meaning |
-| --- | --- |
-| `schema_version` | Literal `eth.telemetry/0.4`. |
-| `event_name` | Registered event name; the PQ schema defines the ten `pq.*` events below; [CL.md](cl.md) defines the CL family, including the native stage event specified in [CL_READINESS.md](cl-readiness.md). |
-| `node_id` | Stable, operator-assigned logical node/group identity. For PQ, shared by an associated BN and VC/prover. |
-| `service_name` | Nonempty service identity, mapped to standard `service.name`; identify the client and role, for example `lighthouse-bn`. |
-| `process_id` | UUID generated on each emitting process start. |
-| `event_seq` | Nonnegative integer, increasing within that process; assigned before export enqueue. |
-| `context_id` | Nonempty string identifying an immutable context within that process. |
-| `timestamp_unix_ns` | Source event time, decimal string of UTC nanoseconds since Unix epoch. |
-| `mode` | `production` for live gossip and actual duties. `experiment` and `replay` identify records from separate tooling and are excluded from actual-duty reports. |
-| `data` | Event-specific object in normalized JSON. Each top-level PQ field becomes a `pq.<field>` log attribute; nested values retain their structure. This object is **never** the OTLP Body. |
-
-PQ counts and indices are JSON integers between 0 and 2^53−1. Times and durations in nanoseconds are unsigned decimal strings; they must remain exact through serialization. IDs/hashes are lowercase `0x` hex with whole bytes. Roots are exactly 32 bytes. Null and extra undeclared fields are invalid. Optional fields are omitted when unavailable; absence never means zero.
-
-`process_id` is a process-lifetime UUID, **not** an OS PID. It maps to standard `service.instance.id`. References and clock points keep their `process_id` spelling in normalized/nested objects and refer to the same UUID.
-
-`(process_id, event_seq)` deduplicates export retries. Repeating the key with a different payload is a data conflict, not a replacement. Delivery may be out of order. Context and operation references must remain resolvable after reconnects. A reference is `{process_id, id}`; local IDs are never reused within a process.
-
-A message reference is `{topic, gossip_id}`. Reuse the networking stack's existing gossip ID. Match messages by **network, genesis root/time, full topic, and gossip ID**, after checking gossip-ID algorithm compatibility. Instrumentation settings and client versions are not part of this join key.
-
-## 2. Context and time
+## Context and hooks
 
 `pq.context` carries chain identity, slot duration, client/prover/instrumentation revisions, proof parameters, effective prover threads where known, and references to hardware, metric-node mapping and the duty schedule. The schema lists required fields. A missing prover revision, parameters or effective thread count must be named in `unavailable`; an exposed thread count must be positive. Hardware metadata must describe CPU model, allocation/quota/affinity, memory limit and native/emulated execution, with unknown values explicit.
 
 Each team supplies `hooks`: actual code locations for receipt, validation start/finish, pool usability, publication and backend start/finish. Receipt declares whether decompression and deduplication occur before or after the timestamp (`before` means the processing happened before receipt was stamped). Required `backend_scope`, `caller_scope`, and `proof_verify_scope` hook descriptions identify the API/version and whether conversion, serialization, worker queueing and internal lock waiting are included; unavailable scopes say so. If a hook is unavailable, its description says so and its timing is `not_exposed`. Different hook semantics must be identified before combining client results. Required `hooks.validation_batching` declares `individual`, `shared_batch`, `mixed`, `not_applicable` (this process does not validate aggregates), or `unknown`. Required `hooks.validation_batch` names the real batch API/code hook or explicitly explains why it is unavailable/not applicable. This lets ingestion distinguish no applicable batches from missing instrumentation.
 
-A captured timing point is:
+Keep every named summary timing field and use the [shared capture and missing-point rules](common.md#source-clocks-and-missing-points). A missing required boundary excludes the record from that timing comparison.
 
-```json
-{"process_id":"11111111-1111-4111-8111-111111111111","unix_ns":"1800000000000000000","mono_ns":"1000000000"}
-```
-
-Monotonic time is nanoseconds from a fixed origin within that process. Use monotonic subtraction only for points with the same process identity. Native addons and language runtimes sharing a process ID must convert to the same monotonic origin; otherwise use a distinct clock/process identity. UTC is used for cross-process/node matching, with clock-offset/error/synchronization metadata from host monitoring. Clock errors and negative intervals must be flagged, not clamped.
-
-Where the schema expects a timing point but no timestamp exists, use exactly one of:
-
-- `{"missing":"not_reached"}`: execution never reached the boundary.
-- `{"missing":"not_exposed"}`: the boundary may have occurred but this implementation cannot observe it.
-- `{"missing":"not_applicable"}`: this path has no such boundary, such as individual execution timing for an inseparable batch.
-
-All named timing fields remain present in summaries. Missing required boundaries make a record unsuitable for that timing comparison even when structurally valid. Capture time at the boundary, not during later summary/export construction.
-
-## 3. Aggregate events
+## Aggregate events
 
 | Event | Required identity and timing |
 | --- | --- |
@@ -140,7 +97,7 @@ For a failed library publication before ID creation, `message` is `{topic, missi
 
 Publication records link `operation`, `duty` and `duty_revision` when applicable. Repeated API calls use distinct publication IDs. Latency joins use successful publication attempts; if several sources/attempts could have supplied a receipt, mark source attribution ambiguous rather than picking a causal sender without evidence.
 
-## 4. Proof operation events
+## Proof operation events
 
 `pq.operation_admitted` contains the operation reference, workload and `queued`, plus an owning duty reference/revision when one exists. `pq.operation_completed` repeats these unchanged, adding start/finish/readiness/terminal timing, outcome, and output fields. One operation ID describes one actual backend call. A proposal preparation plan may make several calls; it must not appear as a single backend sample.
 
@@ -189,7 +146,7 @@ Optional `credited` fields must include parent root, state root, definition, uni
 
 When existing counters expose it cheaply, add `submission_concurrency` to admission and repeat it unchanged on completion. It contains `sampled` (the actual capture time), `pool`, `active_jobs_excluding_self`, and `queued_jobs_excluding_self`. Sample immediately before admission; both counts exclude the newly submitted job. Active means work occupying an execution slot, including a backend call blocked internally; queued means admitted jobs awaiting an execution slot in that same named pool. The pool must represent the same scheduling layer at submission and execution start. Do not mix a client executor with an internal leanVM queue. Approximate concurrent counter reads are acceptable; do not introduce a lock or walk the queue solely to obtain a snapshot. Omit the snapshot when counters are unavailable and declare that limitation in the hook/deployment mapping. These are job counts, not thread counts. This adds no event per timestamp.
 
-## 5. Duty events
+## Duty events
 
 `pq.duty_scheduled` records duty ID, kind, slot, revision and actual `known` time. Revision starts at zero. A changed reservation closes the old revision with `superseded`, then publishes an incremented revision; cancellation closes it with `cancelled`. Unknown duties are not invented after the fact to improve denominators.
 
@@ -202,15 +159,15 @@ Every schedule includes `scheduled_publish_unix_ns`: the nominal UTC publication
 
 Outcomes: `published`, `suppressed`, `no_inputs`, `empty`, `unavailable`, `failed`, `cancelled`, `superseded`, `missed_deadline`. `suppressed` applies to committee broadcast; `empty`/`unavailable` apply to proposal selection. `published` requires `published_at`, meaning actual libp2p publish invocation with an accepted result; an earlier application enqueue is not publication. Successful publication after the nominal target remains `published`. Use `missed_deadline` only for a duty actually abandoned because its cutoff was reached, not for a later successful publication. Before publication, outcome remains unfinished unless an explicit terminal condition occurs.
 
-There is no `late` flag in 0.4. For `published`, analysis joins the exact duty reference and revision and computes the signed integer difference `published_at.unix_ns - scheduled_publish_unix_ns`. Equality gives zero; preserve negative values. This is offset from a target, not construction duration or proof of a missed deadline. Missing schedules leave delay unknown. If owner and publisher are different processes/hosts, this UTC comparison inherits their clock uncertainty; never subtract their monotonic clocks. Any classification threshold is a documented common experiment-analysis policy, not a hidden client tolerance.
+There is no `late` flag in 0.4. For `published`, join the exact duty reference and revision, check kind/slot consistency, and compute the signed integer difference `published_at.unix_ns - scheduled_publish_unix_ns`. Equality gives zero; preserve negative values. This is offset from a target, not construction duration or proof of a missed deadline. Missing or conflicting schedules leave delay unknown. Publish the distribution. If owner and publisher are different processes/hosts, this UTC comparison inherits their clock uncertainty; never subtract their monotonic clocks. Any classification threshold is a documented common experiment-analysis policy, not a hidden client tolerance.
 
-For `outcome=missed_deadline`, `reason` MUST be `deadline` and `deadline_unix_ns` MUST record the actual client cutoff that caused abandonment. The cutoff is allowed to equal or differ from the nominal target; never substitute the target, terminal time or an analysis tolerance for an unobserved cutoff. Capture it from the same policy used to abandon that duty. If scheduling uses a monotonic deadline, retain its UTC mapping from the scheduling anchor, not a fresh export-time conversion. This field is forbidden for all other outcomes. A missed-deadline completion cannot carry `published_at` or `publication`; if publication may already have occurred, do not fabricate abandonment. Clients must instrument the applicable cutoff before claiming 0.4 conformance on this path. Suppression/cancellation remain their own outcomes and never erase proof work already performed.
+For `outcome=missed_deadline`, `reason` MUST be `deadline` and `deadline_unix_ns` MUST record the actual client cutoff that caused abandonment. The cutoff may equal or differ from the nominal target; never substitute the target, terminal time or an analysis tolerance for an unobserved cutoff. Capture it from the same policy used to abandon that duty. Document the cutoff policy in the deployment/hook mapping and distinguish unlike policies in analysis. If scheduling uses a monotonic deadline, retain its UTC mapping from the scheduling anchor, not a fresh export-time conversion. This field is forbidden for all other outcomes. A missed-deadline completion cannot carry `published_at` or `publication`; if publication may already have occurred, do not fabricate abandonment. Clients must instrument the applicable cutoff before claiming 0.4 conformance on this path. Suppression/cancellation remain their own outcomes and never erase proof work already performed.
 
 Scheduled duties and admitted operations without terminal records remain unfinished/unknown. Restart, collection loss, and actual failure cannot be distinguished solely by absence.
 
 All `reason` fields use: `none`, `invalid`, `duplicate`, `already_covered`, `missing_state`, `no_inputs`, `deadline`, `reorg`, `shutdown`, `backend_error`, `queue_full`, `decode_error`, `early_gate`, `dependency_timeout`, `pool_error`, `duplicate_suppressed`, `accepted_zero_recipients`, `other`. Successful normal outcomes use `none`; `other` is allowed without an unbounded error string.
 
-## 6. Existing metrics and deployment mapping
+## Existing metrics and deployment mapping
 
 No additional per-message traffic or hardware event is required. The deployment provides a versioned mapping from `node_id` and validity interval to existing metric selectors, units, sampling interval and reset semantics. This mapping must cover:
 
@@ -226,10 +183,6 @@ No additional per-message traffic or hardware event is required. The deployment 
 | Measurement/exporter health | Generated and terminally dropped logical records by event, failed export calls, and applicable pre-record loss/summary-state evictions; cumulative per emitting process. See the mandatory [exporter-health contract](exporter-health.md). |
 
 Record counter gaps and unsupported mappings. Host CPU/clock data may come from existing exporters; clients need not duplicate it. Histograms are supplemental, with documented boundaries and units, and cannot substitute for per-operation records. Use only current-slot vote fields for slot normalization; receipt slot is not vote slot.
-
-### Exporter health for every emitting process
-
-Clients and deployments **MUST** implement the [operational Prometheus requirements](exporter-health.md), including separate VC processes. The minimum covers generated records, terminally dropped records and failed export calls, with bounded labels and visible zeros. The exporter must decode structured acknowledgements on each supported OTLP Logs transport. Existing metric names can be mapped when their semantics agree. Collect these metrics from each process's existing private endpoint. The [operational revision](exporter-health.md#revision-history) is unchanged by the 0.4 duty correction.
 
 ### Short aggregate-traffic buckets
 
@@ -249,99 +202,19 @@ An observed empty bucket has explicit zero counts. An incompletely observed buck
 
 Advance window assignment on payload callbacks as well as timer wakeups, so delayed polling cannot put a copy into the wrong bucket. Bound catch-up work and retained windows; evicted windows remain unknown with visible loss counts. If an observation is lost to contention or counter overflow, mark the affected direction/bucket `not_observed`; never report its surviving partial total as complete. Use fixed-size in-memory counters, a bounded ring of completed windows and the existing asynchronous exporter. Batch ten buckets once per second per aggregate topic, with no 100 ms network request or Prometheus label containing a time, slot, peer or message ID. Unsupported hooks are an explicit coverage limitation, not a reason to redesign networking for this minimum. Existing cumulative traffic counters remain useful for cross-checking totals.
 
-## 7. Enablement and OpenTelemetry mapping
+## OTLP payload mapping
 
-### Common enable switch
+Apply the [shared OTLP wire representation](common.md#wire-representation). Each top-level `data.<field>` becomes one `pq.<field>` log attribute. For example, `data.reason="queue_full"` becomes `pq.reason="queue_full"`, and `data.started={"missing":"not_reached"}` becomes one structured `pq.started` attribute. Prefix top-level names once and leave nested names and types intact. A `pq.data` wrapper, JSON-stringified nested values, flattened reference/time objects and structured Body are invalid.
 
-All clients expose:
+`error.type` is an additional bounded log attribute on failure outcomes: use the recorded non-`none` reason when one exists, otherwise the bounded outcome value. PQ failure outcomes are aggregate validation `rejected|error|dropped|expired|cancelled`; publication `failed`; batch `failed|cancelled`; proof operation `failed|expired|cancelled|discarded_late`; duty `failed|unavailable|missed_deadline`. Do not attach `error.type` to ordinary duplicate suppression, successful publication, or an admitted operation. Its value is derived from the normalized record; it is not another free-form error string. Tools validate this mapping. An aggregate with `pool_outcome=error` also carries `error.type`, using its reason or `pool_error` when no reason is known, even when validation itself succeeded. The exact outcome sets in the schema remain authoritative.
 
-```text
---telemetry-events=pq
-```
+## Examples and acceptance
 
-The value is a comma-separated list of registered event-family selectors, with no whitespace; selectors are case-sensitive. The registered selectors are `pq`, selecting all applicable `pq.*` events; `cl`, selecting all five [CL object events](cl.md), including the [native stage-result event](cl-readiness.md); and `bandwidth`, selecting the [traffic context event and gossip metrics](bandwidth.md). Use `pq,cl,bandwidth` for all three profiles; `pq` alone is unchanged. Native readiness has no separate selector. The option may occur once; duplicate option occurrences are a configuration error. Omission disables these event hooks and export. Empty values/items, unknown selectors and wildcards are startup configuration errors; repeated selectors within the list are idempotent. This version does not enable future families implicitly. Clients may support more registered families in later versions without changing the envelope.
+[Example records](../tests/fixtures/pq/examples.json) include two nodes, a successfully published/received/validated aggregate, a rejected aggregate, a committee proof, an initial merge and an improving merge, and their duty outcomes. Values and revisions are illustrative, not benchmark observations or real gossip test vectors.
 
-This switch enables **measurement events only**. It must not implicitly enable general tracing, ordinary-log export, extra subnet subscriptions or observer proving experiments. Existing metrics are unaffected. `OTEL_*` variables configure transport/resources but do not, by themselves, enable these event hooks. Traces and ordinary application logs have their own switches. Trace sampling must not sample or suppress measurement events; queue/size/export losses remain explicitly counted.
+[Structural](../tests/fixtures/pq/conformance-shapes.json) and [metadata](../tests/fixtures/pq/conformance-metadata.json) fixtures include valid and invalid records. [Duty fixtures](../tests/fixtures/pq/conformance-duty.json) include structural/protobuf cases for both duty kinds, signed target offsets and actual abandonment cutoffs. Run `python tools/validate.py` for all current fixtures.
 
-### Standard exporter configuration
-
-Use the standard OpenTelemetry Logs SDK/exporter configuration, independently of whether tracing is enabled. Prefer a batch log processor and the client's existing SDK setup for resource configuration, TLS/authentication, compression and retry handling. A logs provider/exporter is a separate signal from the trace provider; sharing setup does not require installing a tracing layer or forwarding ordinary log statements.
-
-Example gRPC configuration (operator-supplied endpoint):
-
-```sh
-export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://otel-collector:4317
-export OTEL_EXPORTER_OTLP_LOGS_PROTOCOL=grpc
-export OTEL_RESOURCE_ATTRIBUTES=eth.node.id=lighthouse-1
-export OTEL_SERVICE_NAME=lighthouse-bn
-# Append --telemetry-events=pq to the normal beacon-node command.
-```
-
-For OTLP/HTTP protobuf, use `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL=http/protobuf` and a signal-specific endpoint such as `http://otel-collector:4318/v1/logs`. A signal-specific HTTP endpoint is used as supplied; the general `OTEL_EXPORTER_OTLP_ENDPOINT` is a base URL with standard signal path derivation. Never apply the old gRPC-only no-path restriction to HTTP endpoints.
-
-The portable configuration contract follows the [OTLP exporter specification](https://opentelemetry.io/docs/specs/otel/protocol/exporter/):
-
-| Setting | Behavior |
-| --- | --- |
-| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` / `OTEL_EXPORTER_OTLP_ENDPOINT` | Signal-specific value takes precedence; otherwise SDK defaults apply. Use an explicit endpoint in deployment manifests. |
-| `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` / `OTEL_EXPORTER_OTLP_PROTOCOL` | Signal-specific value takes precedence. `grpc` and `http/protobuf` are the defined choices here. If unset, this contract chooses `grpc` to avoid language-specific defaults. |
-| `OTEL_EXPORTER_OTLP_LOGS_HEADERS` / `OTEL_EXPORTER_OTLP_HEADERS` | Standard header configuration/encoding, including deployment authentication. Never export or log secret values. |
-| `OTEL_EXPORTER_OTLP_LOGS_COMPRESSION` / `OTEL_EXPORTER_OTLP_COMPRESSION` | Standard compression setting; support `gzip` where enabled, no compression when unset. |
-| `OTEL_EXPORTER_OTLP_LOGS_TIMEOUT` / `OTEL_EXPORTER_OTLP_TIMEOUT` | Standard export timeout in milliseconds. Applies off the duty path, not as permission to block a duty. |
-| `OTEL_EXPORTER_OTLP_LOGS_CERTIFICATE`, `..._CLIENT_CERTIFICATE`, `..._CLIENT_KEY` and general counterparts | Standard trust/mTLS configuration when supported; preserve normal certificate verification. |
-| `OTEL_RESOURCE_ATTRIBUTES` | Supplies stable `eth.node.id` and optional deployment resource attributes. Missing/empty `eth.node.id` is a configuration error when these events are enabled. |
-| `OTEL_SERVICE_NAME` | Supplies `service.name`; otherwise the client provides a documented client/role default. |
-
-Clients must document their SDK version, enabled transport features and supported configuration. Both transport protocols are deployment options, not a claim that every pinned SDK already supports both. Implementations must support `grpc`; they should also support `http/protobuf`. These guarantees apply to the event export path even if the existing tracing configuration is narrower. If a requested protocol, compression or TLS/auth option is unsupported, fail configuration clearly rather than silently ignoring it. A locally configured Collector may bridge missing transport features. An unavailable collector must not prevent node startup or block duties. Follow standard endpoint precedence/path rules and validate malformed configuration at startup.
-
-Generate `service.instance.id` once at process startup and use it as `process_id` throughout the measurement stream. It must change on restart and be shared by this process's event-producing components. A static `service.instance.id` supplied through resource configuration must not override it; warn without printing unrelated secret configuration. Do not confuse it with `process.pid`. Keep `eth.node.id` stable and shared across associated BN/VC processes; their instance UUIDs remain distinct.
-
-### Wire representation
-
-Export through OTLP LogsService using **LogRecord EventName**, without requiring TraceId or SpanId. No legacy event-name attribute fallback is defined in version 0.4. Use default SeverityNumber `INFO` (9); producers may use `ERROR` (17) for a recorded local operation failure. Do not define a contract-specific SeverityText. Body may be absent or an optional human-readable display string; it must contain no structured event payload and is not used for calculations or retry identity.
-
-| Normalized field | OTLP location |
-| --- | --- |
-| `event_name` | LogRecord EventName. |
-| `timestamp_unix_ns` | LogRecord Timestamp. ObservedTimestamp is independently populated by the observing SDK/collector; it never replaces source time. |
-| `node_id` | Resource attribute `eth.node.id`. |
-| `service_name` | Standard resource attribute `service.name`. |
-| `process_id` | Standard resource attribute `service.instance.id`. |
-| `schema_version` | String log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.4`. |
-| `event_seq` | Integer log attribute `eth.telemetry.event_seq`. |
-| `context_id` | String log attribute `eth.telemetry.context_id`. |
-| `mode` | String log attribute `eth.telemetry.mode`. |
-| each `data.<field>` in a `pq.*` event | Log attribute `pq.<field>` with the same typed value. Flat scalars remain scalars; structured references, timing points, workload objects, missing values and ordered arrays remain OTLP AnyValue maps/arrays. |
-
-For example, `data.reason="queue_full"` becomes `pq.reason="queue_full"`; `data.started={"missing":"not_reached"}` becomes one structured `pq.started` attribute. Do not wrap the whole payload in `pq.data`, JSON-stringify nested values, flatten reference/time objects inconsistently, or put payload fields in Body. There are no literal dots introduced inside the nested object keys. Count/enum/nanosecond-string types and exact nested schema are unchanged.
-
-`error.type` is an additional bounded log attribute on failure outcomes: use the recorded non-`none` reason when one exists, otherwise the bounded outcome value. Failure outcomes here are aggregate validation `rejected|error|dropped|expired|cancelled`; publication `failed`; batch `failed|cancelled`; proof operation `failed|expired|cancelled|discarded_late`; duty `failed|unavailable|missed_deadline`. Do not attach `error.type` to ordinary duplicate suppression, successful publication, or an admitted operation. Its value is derived from the normalized record; it is not another free-form error string. Tools validate this mapping. An aggregate with `pool_outcome=error` also carries `error.type`, using its reason or `pool_error` when no reason is known, even when validation itself succeeded. The exact outcome sets in the schema remain authoritative.
-
-Use a documented instrumentation scope name/version for each emitter. No generic envelope field depends on PQ. The CL family defines its own `eth.cl.*` payload namespace, schema, context and `cl` selector while reusing the `eth.telemetry.*` metadata and resource identity. Other families must be registered before enablement; this release defines no `eth.el.*` payloads.
-
-### Bounded collection and delivery
-
-Reuse SDK batching rather than writing a second bespoke transport when practical, but verify behavior in the pinned SDK. SDK defaults do not establish conformance. Admission and summary state must be bounded, record size/depth bounded, and queue exhaustion must drop/count records instead of waiting for export. Constructing attributes and accessing internal locks still has a cost on the calling thread; test it. Configure attribute count/value limits so required fields are not silently truncated. If a complete record cannot be admitted without truncation, drop it and count the loss.
-
-Apply the [exporter-health accounting boundaries](exporter-health.md#minimum-counters-and-boundaries) for generated and dropped records, pre-record losses, summary evictions and failed calls. Use the [structured OTLP result](exporter-health.md#partial-rejection-and-unconfirmed-delivery) from the SDK or a thin adapter to retain the exact aggregate partial-success count. Close requests with populated valid partial acknowledgements without retrying them. Declare an opaque SDK a conformance gap. A timeout can follow remote admission, so keep deduplication IDs across retries. On shutdown, stop producers, preserve completed traffic windows/results, then drain within a bounded deadline before runtime teardown.
-
-The router reconstructs the normalized record before JSON Schema and lifecycle validation. It preserves IDs, exact timestamps and context references. Additional OTel transport/resource metadata and display Body are stored separately, not inserted into the strict event payload. Xatu protobuf field numbering is a transport detail; round-trip the normalized record without loss. No attributes are added to gossip messages.
-
-### Registry and compatibility
-
-[registry/](../registry/) is a Weaver semantic-convention registry for the shared metadata/resources, all ten PQ events, five CL object events, the bandwidth context event and the `eth.cl.gossip.*` metrics. [REGISTRY.md](../guides/tooling.md) gives pinned commands for checking it, generating documentation and live-checking real OTLP. Scalar types and event attribute requirements are registered. Structurally meaningful maps/arrays use `any` in Weaver 0.28; **the JSON Schema remains required for their nested structure, conditional fields, ranges and lifecycle checks**. Weaver does not prove cross-client gossip-ID compatibility or correct measurement hooks.
-
-Earlier version **0.3** made decoded metadata explicit and requires bounded signer bitlists (or explicit field gaps) on aggregate summaries. It removes optional metadata from first-receipt records, keeping that hook before decoding. This strengthens the strict **0.2** schema incompatibly, so the wire version and registry version advance to `eth.telemetry/0.3` and `0.3.0`. The envelope layout, OTLP mapping, enable flag, event names and transport settings stay the same. The prior [0.2 contract is preserved at commit 54e255b](https://github.com/ethDreamer/pq-measurement-spec/tree/54e255b742ef6046262ffca48193682fc80f7452). Do not relabel 0.2 records or infer missing bitlists from counts; route by the declared version. Mixed-version timing comparisons may use genuinely equivalent fields, but report metadata/signer coverage separately.
-
-Version 0.2 previously changed the wire format from `pq.measurement/0.1`, including attribute mapping and enable/configuration controls. Those records likewise need their own versioned intake. No dual-format exporter or automatic migration is required. Publishing this contract does not update clients or ingestion; coordinate and test the rollout before claiming the new coverage.
-
-## 8. Shared examples and acceptance
-
-`tests/fixtures/pq/examples.json` includes two nodes, a successfully published/received/validated aggregate, a rejected aggregate, a committee proof, an initial merge and an improving merge, and their duty outcomes. Values and revisions are illustrative, not benchmark observations or real gossip test vectors.
-
-`tests/fixtures/pq/conformance-duty.json` adds structural/protobuf cases for both duty kinds, signed target offsets and actual abandonment cutoffs. Run `python tools/validate.py` for all current fixtures.
-
-Expected calculations in `tests/fixtures/pq/conformance-cases.json` include:
+Expected calculations in the [conformance cases](../tests/fixtures/pq/conformance-cases.json) include:
 
 | Case | Expected result |
 | --- | --- |
@@ -353,21 +226,3 @@ Expected calculations in `tests/fixtures/pq/conformance-cases.json` include:
 Structural validation is necessary but insufficient. Clients/routers also implement the lifecycle, reference and arithmetic rules above. Check duplicate export, restart, incomplete operation, batched/deferred validation, native/caller/RPC timing, hybrid and zero-child proposal work, multi-call plans, malformed receipt, queue drops, deferred insertion failure, pre-ID publication failure, late publication, incompatible metric units and clock uncertainty. Do not require timestamp delivery order or subtract clocks from different processes.
 
 Before declaring cross-client conformance, teams must compare their named code hooks and test a real signed aggregate across two clients: the same bytes/topic must produce the same existing gossip ID, and publication/receipt must join. Supply a shared captured message fixture with the expected ID for the chosen network version; illustrative IDs here do not test the gossip algorithm. Verify instrumentation overhead with matched collection-off/on runs, including an unavailable collector.
-
-The measurement boundaries incorporate source-hook feasibility reviews of Lighthouse, Lodestar, Prysm and Teku. Version 0.3 added metadata and bitlist requirements; 0.4 corrects duty timing. Neither certifies any client implementation. The registry/fixture checks recorded in validation.json are local tooling checks, not a live client/Xatu pilot or cross-client gossip test.
-
-### Additive CL registry release
-
-Registry **0.4.0** added the separate [CL family](cl.md) under wire 0.3 without changing PQ records.
-
-### CL selector consolidation
-
-Registry **0.6.0** included native stages in the same selector without changing wire 0.3 or existing snapshot semantics. See [current CL enablement](cl.md#enablement-and-export) and [native coverage requirements](cl-readiness.md#cl-readiness-conformance).
-
-### Additive bandwidth profile
-
-Registry **0.7.0** adds `bandwidth`, `eth.cl.traffic_context` and `eth.cl.traffic` with a separately dispatched [schema](../schemas/bandwidth.schema.json) and `eth.cl.traffic.*` payload attributes. Registry **0.8.0** replaces `eth.cl.traffic` with the `eth.cl.gossip.io` and `eth.cl.gossip.messages` cumulative counters and drops the context's clock, window and legacy-aggregate fields. Existing PQ/CL shapes, wire envelope 0.3 and the five-event `cl` selector remain unchanged. [BANDWIDTH.md](bandwidth.md) defines category/byte boundaries, missingness, canonical-source selection for existing aggregate mirrors and receiver-first rollout. [BANDWIDTH_HOOKS.md](../guides/implementing-bandwidth.md) records source-inspected implementation gaps, not runtime certification.
-
-### Duty timing correction — wire 0.4 / registry 0.9.0
-
-The current normative contract is `eth.telemetry/0.4`. Earlier revision descriptions above describe their releases, not the current wire version. See [SCHEMA_0_4.md](../guides/migrating-to-wire-0.4.md) for the breaking duty-field changes, preserved 0.3 source and receiver-first migration. All current event-family fixtures use 0.4; CL and traffic-context payload meanings are otherwise unchanged. Metrics retain their existing OTel contract.
