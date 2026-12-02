@@ -5,7 +5,11 @@ from opentelemetry.proto.common.v1.common_pb2 import AnyValue, KeyValue
 VERSION = "eth.telemetry/0.3"
 CL_EVENTS = {"eth.cl." + n for n in ("context", "object_published", "object_received", "object_processed", "object_stage")}
 
+BANDWIDTH_EVENTS = {"eth.cl.traffic_context", "eth.cl.traffic"}
+
 def payload_prefix(name):
+    if name in BANDWIDTH_EVENTS:
+        return "eth.cl.traffic."
     if name in CL_EVENTS:
         return "eth.cl."
     if name.startswith("pq."):
@@ -92,7 +96,7 @@ def encode(records, display_body=None):
         resource.resource.attributes.extend(attributes({wire: record[key] for key, wire in RESOURCE.items()}))
         scope = resource.scope_logs.add()
         scope.scope.name = "eth.telemetry.spec.fixtures"
-        scope.scope.version = "0.6.0"
+        scope.scope.version = "0.7.0"
         log = scope.log_records.add()
         log.event_name = record["event_name"]
         log.time_unix_nano = int(record["timestamp_unix_ns"])
@@ -123,7 +127,7 @@ def decode(request):
                 if attrs.get(META["schema_version"]) != VERSION:
                     raise ValueError("Unsupported wire version")
                 prefix = payload_prefix(log.event_name)
-                if prefix == "eth.cl." and any(k.startswith("pq.") for k in attrs):
+                if prefix.startswith("eth.cl.") and any(k.startswith("pq.") for k in attrs):
                     raise ValueError("PQ payload on a CL record")
                 record = {key: res[wire] for key, wire in RESOURCE.items()}
                 record.update({key: attrs[wire] for key, wire in META.items()})

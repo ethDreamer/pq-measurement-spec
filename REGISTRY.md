@@ -26,6 +26,8 @@ python tools/validate.py
 python tools/build_registry.py --check
 python tools/build_cl_registry.py --check
 python tools/validate_readiness.py
+python tools/build_bandwidth_registry.py --check
+python tools/validate_bandwidth.py
 weaver registry check -r registry --future
 weaver registry generate markdown docs -r registry
 ```
@@ -82,3 +84,7 @@ The CL projection is generated independently by `tools/build_cl_registry.py` int
 
 
 Registry 0.6.0 selects the native readiness shape as part of `cl`; `tools/validate_readiness.py` checks late/parallel stage results, optional source references and error outcomes. `tools/validate.py` includes these checks. Live fixture checks also send `readiness.examples.json`; use `--negative --negative-target cl-stage` to remove the required native observation point. Existing PQ and four-event CL shape fixtures are unchanged. This validates syntax/correlation, not hook placement or native-stage coverage.
+
+## Bandwidth profile tooling (registry 0.7.0)
+
+`tools/build_bandwidth_registry.py` projects the two independently selected bandwidth events; `bandwidth.schema.json` and `tools/bandwidth.py` validate nested shape, uint64 bounds, context/capability/window alignment and immutable references. The combined validator and live fixture check include bandwidth records and mixed-profile transport. `python tools/live_check.py --weaver weaver --negative --negative-target bandwidth` checks a removed required traffic-series attribute. Decimal uint64 strings remain strings through OTLP. These fixture checks do not establish actual client admission semantics, traffic coverage or overhead; run the pilot in [BANDWIDTH.md](BANDWIDTH.md).

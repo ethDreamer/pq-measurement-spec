@@ -107,3 +107,7 @@ CL receipt-dedup and pending-summary capacity/eviction loss before a record exis
 
 
 The `cl` selector includes `eth.cl.object_stage` in the bounded event-name vocabulary. It shares the same process sequence, queue, transport and accounting; do not double-count batches that mix selectors. Loss of an optional correlation reference is observation-detail loss, distinct from dropping a generated stage record. A result arriving after a processing summary expired is legitimate work, not an exporter retry. No telemetry timer synthesizes a stage success/failure.
+
+## Bandwidth profile
+
+The same health/accounting contract applies to `eth.cl.traffic_context` and `eth.cl.traffic` when `bandwidth` is enabled. Add these two exact event names to bounded event labels. Capture losses before constructing a traffic record remain pre-record losses and must invalidate the affected buckets; do not double-count them as dropped completed records. Dropped completed windows and unresolved contexts remain explicit analysis gaps. No new high-cardinality peer/topic/time labels or per-copy exports are introduced.

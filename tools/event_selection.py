@@ -11,7 +11,8 @@ def registered_events(schema):
 
 def select_events(occurrences):
     """Accept zero or one complete --telemetry-events argument value."""
-    families = {"pq": registered_events("schema.json"), "cl": registered_events("cl.schema.json")}
+    families = {"pq": registered_events("schema.json"), "cl": registered_events("cl.schema.json"),
+                "bandwidth": registered_events("bandwidth.schema.json")}
     if len(occurrences) > 1:
         raise ValueError("Repeated --telemetry-events option")
     selected = set()
@@ -26,15 +27,20 @@ def select_events(occurrences):
 def validate_selection():
     pq = registered_events("schema.json")
     cl = registered_events("cl.schema.json")
+    bandwidth = registered_events("bandwidth.schema.json")
+    assert len(bandwidth) == 2 and bandwidth.isdisjoint(pq | cl)
     assert len(pq) == 10 and len(cl) == 5
     assert "eth.cl.object_stage" in cl and pq.isdisjoint(cl)
     valid = [([], set()), (["pq"], pq), (["cl"], cl), (["pq,cl"], pq | cl),
              (["cl,pq"], pq | cl), (["cl,cl"], cl), (["pq,pq,cl"], pq | cl)]
+    valid += [(["bandwidth"], bandwidth), (["pq,cl,bandwidth"], pq | cl | bandwidth),
+              (["bandwidth,pq"], bandwidth | pq), (["bandwidth,bandwidth"], bandwidth)]
     for occurrences, expected in valid:
         assert select_events(occurrences) == expected, occurrences
     invalid = [[""], [","], ["pq,"], [",cl"], ["pq,,cl"], ["pq, cl"],
                ["cl\n"], ["CL"], ["*"], ["unknown"], ["cl-readiness"],
                ["pq,cl-readiness"], ["pq", "cl"], ["cl", "cl"]]
+    invalid += [["Bandwidth"], ["bandwidth,"], ["bandwidth", "pq"]]
     for occurrences in invalid:
         try:
             select_events(occurrences)
@@ -43,5 +49,5 @@ def validate_selection():
         else:
             raise AssertionError(f"Invalid selector accepted: {occurrences}")
     return {"valid_cases": len(valid), "invalid_cases_rejected": len(invalid),
-            "pq_events": len(pq), "cl_events": len(cl),
+            "pq_events": len(pq), "cl_events": len(cl), "bandwidth_events": len(bandwidth),
             "native_stages_selected_by_cl": True}

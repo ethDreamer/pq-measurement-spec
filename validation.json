@@ -1,9 +1,24 @@
 {
+  "bandwidth": {
+    "examples": 2,
+    "valid_shapes": 5,
+    "invalid_shapes_rejected": 25,
+    "valid_sequences": 8,
+    "invalid_sequences_rejected": 14,
+    "accounting_cases": 4,
+    "canonical_source_cases": 5,
+    "source_conflicts_rejected": 1,
+    "bucket_assignment_cases": 5,
+    "protobuf_roundtrip_records": 7,
+    "uint64_and_mixed_transport": "passed",
+    "note": "Fixture checks do not certify client hook placement or measured overhead."
+  },
   "selector_contract": {
-    "valid_cases": 7,
-    "invalid_cases_rejected": 14,
+    "valid_cases": 11,
+    "invalid_cases_rejected": 17,
     "pq_events": 10,
     "cl_events": 5,
+    "bandwidth_events": 2,
     "native_stages_selected_by_cl": true
   },
   "cl_readiness": {
@@ -39,16 +54,16 @@
   "metadata_invalid_sequences_rejected": 5,
   "bitlist_encoding_popcount_and_join_checks": "passed",
   "note": "Fixture/helper checks only. Does not certify live client hooks, Xatu ingestion, cross-client gossip IDs, SDK performance or every prose conformance case.",
-  "registry_version": "0.6.0",
+  "registry_version": "0.7.0",
   "registry_check": {
-    "tool": "Weaver 0.28.0",
+    "tool": "Weaver0.28.0",
     "future_policy_check": "passed",
-    "generated_docs": "passed (unchanged; event shapes unchanged)"
+    "generated_docs": "passed"
   },
   "live_check": {
-    "records_observed": 80,
+    "records_observed": 87,
     "advice_levels": {
-      "improvement": 1463,
+      "improvement": 1552,
       "information": 196
     },
     "events_observed": {
@@ -57,6 +72,8 @@
       "eth.cl.object_published": 7,
       "eth.cl.object_received": 4,
       "eth.cl.object_stage": 6,
+      "eth.cl.traffic": 5,
+      "eth.cl.traffic_context": 2,
       "pq.aggregate_processed": 20,
       "pq.aggregate_published": 4,
       "pq.aggregate_received": 2,
@@ -69,40 +86,13 @@
       "pq.validation_batch": 2
     },
     "exit": 0,
-    "note": "Local mixed-family format fixtures, not a single causal lifecycle or live client/Xatu coverage. Development/optional-field advisories expected."
+    "note": "Local mixed-profile format fixtures, not a single causal lifecycle or live client/Xatu coverage. Development/optional-field advisories expected."
   },
   "live_check_pq_negative": {
-    "records_observed": 80,
-    "advice_levels": {
-      "violation": 1,
-      "information": 196,
-      "improvement": 1462
-    },
-    "events_observed": {
-      "eth.cl.context": 2,
-      "eth.cl.object_processed": 8,
-      "eth.cl.object_published": 7,
-      "eth.cl.object_received": 4,
-      "eth.cl.object_stage": 6,
-      "pq.aggregate_processed": 20,
-      "pq.aggregate_published": 4,
-      "pq.aggregate_received": 2,
-      "pq.aggregate_traffic": 3,
-      "pq.context": 2,
-      "pq.duty_completed": 2,
-      "pq.duty_scheduled": 2,
-      "pq.operation_admitted": 4,
-      "pq.operation_completed": 12,
-      "pq.validation_batch": 2
-    },
-    "exit": 1,
-    "note": "Local mixed-family format fixtures, not a single causal lifecycle or live client/Xatu coverage. Development/optional-field advisories expected."
-  },
-  "live_check_cl_receipt_negative": {
-    "records_observed": 80,
+    "records_observed": 87,
     "advice_levels": {
       "information": 196,
-      "improvement": 1462,
+      "improvement": 1551,
       "violation": 1
     },
     "events_observed": {
@@ -111,6 +101,8 @@
       "eth.cl.object_published": 7,
       "eth.cl.object_received": 4,
       "eth.cl.object_stage": 6,
+      "eth.cl.traffic": 5,
+      "eth.cl.traffic_context": 2,
       "pq.aggregate_processed": 20,
       "pq.aggregate_published": 4,
       "pq.aggregate_received": 2,
@@ -123,14 +115,14 @@
       "pq.validation_batch": 2
     },
     "exit": 1,
-    "note": "Local mixed-family format fixtures, not a single causal lifecycle or live client/Xatu coverage. Development/optional-field advisories expected."
+    "note": "Local mixed-profile format fixtures, not a single causal lifecycle or live client/Xatu coverage. Development/optional-field advisories expected."
   },
-  "live_check_cl_stage_negative": {
-    "records_observed": 80,
+  "live_check_cl_receipt_negative": {
+    "records_observed": 87,
     "advice_levels": {
+      "improvement": 1551,
       "information": 196,
-      "violation": 1,
-      "improvement": 1462
+      "violation": 1
     },
     "events_observed": {
       "eth.cl.context": 2,
@@ -138,6 +130,8 @@
       "eth.cl.object_published": 7,
       "eth.cl.object_received": 4,
       "eth.cl.object_stage": 6,
+      "eth.cl.traffic": 5,
+      "eth.cl.traffic_context": 2,
       "pq.aggregate_processed": 20,
       "pq.aggregate_published": 4,
       "pq.aggregate_received": 2,
@@ -150,10 +144,68 @@
       "pq.validation_batch": 2
     },
     "exit": 1,
-    "note": "Local mixed-family format fixtures, not a single causal lifecycle or live client/Xatu coverage. Development/optional-field advisories expected."
+    "note": "Local mixed-profile format fixtures, not a single causal lifecycle or live client/Xatu coverage. Development/optional-field advisories expected."
+  },
+  "live_check_cl_stage_negative": {
+    "records_observed": 87,
+    "advice_levels": {
+      "violation": 1,
+      "improvement": 1551,
+      "information": 196
+    },
+    "events_observed": {
+      "eth.cl.context": 2,
+      "eth.cl.object_processed": 8,
+      "eth.cl.object_published": 7,
+      "eth.cl.object_received": 4,
+      "eth.cl.object_stage": 6,
+      "eth.cl.traffic": 5,
+      "eth.cl.traffic_context": 2,
+      "pq.aggregate_processed": 20,
+      "pq.aggregate_published": 4,
+      "pq.aggregate_received": 2,
+      "pq.aggregate_traffic": 3,
+      "pq.context": 2,
+      "pq.duty_completed": 2,
+      "pq.duty_scheduled": 2,
+      "pq.operation_admitted": 4,
+      "pq.operation_completed": 12,
+      "pq.validation_batch": 2
+    },
+    "exit": 1,
+    "note": "Local mixed-profile format fixtures, not a single causal lifecycle or live client/Xatu coverage. Development/optional-field advisories expected."
+  },
+  "live_check_bandwidth_negative": {
+    "records_observed": 87,
+    "advice_levels": {
+      "information": 196,
+      "improvement": 1551,
+      "violation": 1
+    },
+    "events_observed": {
+      "eth.cl.context": 2,
+      "eth.cl.object_processed": 8,
+      "eth.cl.object_published": 7,
+      "eth.cl.object_received": 4,
+      "eth.cl.object_stage": 6,
+      "eth.cl.traffic": 5,
+      "eth.cl.traffic_context": 2,
+      "pq.aggregate_processed": 20,
+      "pq.aggregate_published": 4,
+      "pq.aggregate_received": 2,
+      "pq.aggregate_traffic": 3,
+      "pq.context": 2,
+      "pq.duty_completed": 2,
+      "pq.duty_scheduled": 2,
+      "pq.operation_admitted": 4,
+      "pq.operation_completed": 12,
+      "pq.validation_batch": 2
+    },
+    "exit": 1,
+    "note": "Local mixed-profile format fixtures, not a single causal lifecycle or live client/Xatu coverage. Development/optional-field advisories expected."
   },
   "validation_environment": {
-    "python": "Python 3.13; tools/requirements.txt",
+    "python": "Python3.13; tools/requirements.txt",
     "weaver": "0.28.0",
     "scope": "Static and local loopback fixtures only."
   }
