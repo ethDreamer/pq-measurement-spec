@@ -1,8 +1,8 @@
 # Consensus-object timing family
 
-The `cl` family measures signed beacon blocks and signed execution-payload envelopes. Its events are `eth.cl.context`, `eth.cl.object_published`, `eth.cl.object_received`, `eth.cl.object_processed` and [`eth.cl.object_stage`](cl-readiness.md).
+The `cl` family measures signed beacon blocks and signed execution-payload envelopes. Its events are `eth.cl.context`, `eth.cl.object_published`, `eth.cl.object_received`, `eth.cl.object_processed` and [`eth.cl.object_stage`](cl-stages.md).
 
-[cl.schema.json](../schemas/cl.schema.json) defines exact record shape under `eth.telemetry/0.4`. The capture tables, linked reference functions and [native stage rules](cl-readiness.md) specify source behavior using observations of existing client work. Clients choose their own data structures and scheduling. See the [implementation checklist](../guides/implementing-cl.md) and [wire migration guide](../guides/migrating-to-wire-0.4.md).
+[cl.schema.json](../schemas/cl.schema.json) defines exact record shape under `eth.telemetry/0.4`. The capture tables, linked reference functions and [native stage rules](cl-stages.md) specify source behavior using observations of existing client work. Clients choose their own data structures and scheduling. See the [implementation checklist](../guides/implementing-cl.md) and [wire migration guide](../guides/migrating-to-wire-0.4.md).
 
 ## Enablement and export
 
@@ -12,7 +12,7 @@ Use the [bounded asynchronous exporter](exporter-health.md#additive-cl-family-ap
 
 For the [shared OTLP mapping](common.md#wire-representation), prefix each top-level `data.<field>` once with `eth.cl.`. Reject `eth.cl.data`, undeclared CL fields, PQ payload attributes and duplicate attribute or map keys. Preserve typed nested values and keep unrelated metadata separate.
 
-Set `error.type` to the non-`none` reason, or the outcome when no reason is available, on publication `failed|not_observed` and processing `rejected|decode_error|error|dropped|expired|cancelled`. Other lifecycle outcomes and context omit it. See also [stage errors](cl-readiness.md#exact-record-shape).
+Set `error.type` to the non-`none` reason, or the outcome when no reason is available, on publication `failed|not_observed` and processing `rejected|decode_error|error|dropped|expired|cancelled`. Other lifecycle outcomes and context omit it. See also [stage errors](cl-stages.md#exact-record-shape).
 
 ## Context and clocks
 
@@ -128,7 +128,7 @@ A recovery marker retains evidence for its key without carrying a receipt. A mar
 
 ## Bounded state, loss and evidence
 
-- Keep observation evidence and loss tracking within the [bounded observation budget](#observation-windows). Track at most 4,096 pending summaries per process, sharing that pending budget with optional [stage correlations](cl-readiness.md#async-ownership-ordering-and-bounded-state). Publish telemetry limits independently of protocol limits.
+- Keep observation evidence and loss tracking within the [bounded observation budget](#observation-windows). Track at most 4,096 pending summaries per process, sharing that pending budget with optional [stage correlations](cl-stages.md#async-ownership-ordering-and-bounded-state). Publish telemetry limits independently of protocol limits.
 - Apply [exporter health and shutdown rules](exporter-health.md#additive-cl-family-applicability). Account for pre-record loss (including contention or lost dedup/summary state), abandoned constructed records and correlation-detail loss at their respective boundaries. Equivalent metrics may be mapped. Flush captured summaries within the exporter shutdown deadline and count known losses.
 - Report uptime, sequence gaps, health and unresolved context/receipt joins together. A sequence gap alone establishes no loss cause.
 
@@ -136,7 +136,7 @@ A recovery marker retains evidence for its key without carrying a receipt. A mar
 
 Apply shape and wire checks before joining. [`check`](../tools/cl.py#L18) covers recorded source identity, occurrence and monotonic ordering. Wall-time order is unrestricted. [`check_sequence`](../tools/cl.py#L70) covers retry identity, lifecycle IDs, context/coverage consistency and resolved receipt timing.
 
-Use [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L297) for known claims on carried causal refs and same-context message keys, even if the receipt or context rows are missing. Compare across contexts only with compatible network and message-ID evidence or an actual shared causal reference. Apply the [native stage link rules](cl-readiness.md#offline-stage-links) to optional refs. Preserve unresolved IDs, missing markers and conflicts through [storage and queries](../guides/ingestion.md#cl-object-ingestion).
+Use [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L297) for known claims on carried causal refs and same-context message keys, even if the receipt or context rows are missing. Compare across contexts only with compatible network and message-ID evidence or an actual shared causal reference. Apply the [native stage link rules](cl-stages.md#offline-stage-links) to optional refs. Preserve unresolved IDs, missing markers and conflicts through [storage and queries](../guides/ingestion.md#cl-object-ingestion).
 
 [Fixture validators](../guides/tooling.md#static-and-round-trip-checks) check selected invariants. Receipt enqueue ordering, real expiry opportunities, complete coverage and bounded nonblocking capture require [source and canary evidence](../guides/implementing-cl.md#acceptance).
 

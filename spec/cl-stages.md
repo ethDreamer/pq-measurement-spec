@@ -1,6 +1,6 @@
-# Native CL readiness stages
+# CL native stages
 
-[`eth.cl.object_stage`](../schemas/cl.schema.json) reports source import, data availability and execution results under the [`cl` selector](cl.md#enablement-and-export). Its scope excludes attester selection, canonical head, proof work and packet transmission.
+[`eth.cl.object_stage`](../schemas/cl.schema.json) reports source import, data availability and execution results. The [`cl` selector](cl.md#enablement-and-export) enables this event alongside the other CL object lifecycle events. Its scope excludes attester selection, canonical head, proof work and packet transmission.
 
 ## Compatibility and enablement
 

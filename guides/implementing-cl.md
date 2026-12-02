@@ -1,6 +1,6 @@
 # Implementing CL measurements
 
-Apply [lifecycle capture rules](../spec/cl.md), [native stage rules](../spec/cl-readiness.md) and the [record schema](../schemas/cl.schema.json) together.
+Apply [lifecycle capture rules](../spec/cl.md), [native stage rules](../spec/cl-stages.md) and the [record schema](../schemas/cl.schema.json) together.
 
 ## Before coding
 
@@ -19,7 +19,7 @@ Apply the [missing observation rules](../spec/cl.md#object-and-message-identity)
 - Verify fork-choice/store commit and visibility on optimistic and partially failing imports. Capture a small timing value at the actual transition and keep exporter work outside the critical lock.
 - Carry optional causal references in existing work across deferral. Preserve the separate gossip disposition, independent native outcomes and coverage gaps. SSE head and payload callbacks have their own boundaries and cannot substitute for native import or availability.
 
-Use the [native readiness specification](../spec/cl-readiness.md#native-boundaries-and-applicability) and its [collector requirements](ingestion.md#native-cl-stage-results).
+Use the [CL native stages specification](../spec/cl-stages.md#native-boundaries-and-applicability) and its [collector requirements](ingestion.md#native-cl-stage-results).
 
 ## Acceptance
 

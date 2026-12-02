@@ -6,7 +6,7 @@ The specification defines OpenTelemetry measurements for PQ Gasper, consensus-ob
 | --- | --- |
 | [Shared event envelope, identity and export](spec/common.md) | [Envelope schema](schemas/envelope.schema.json) |
 | [PQ measurements](spec/pq.md) and [analysis requirements](spec/pq-requirements.md) | [PQ schema](schemas/pq.schema.json) |
-| [CL object lifecycle](spec/cl.md) and [native readiness stages](spec/cl-readiness.md) | [CL schema](schemas/cl.schema.json) |
+| [CL object lifecycle](spec/cl.md) and [native stages](spec/cl-stages.md) | [CL schema](schemas/cl.schema.json) |
 | [Optional gossip bandwidth profile](spec/bandwidth.md) | [Traffic-context schema](schemas/bandwidth.schema.json) and [metric definitions](registry/bandwidth_metrics.yaml) |
 | [Exporter health](spec/exporter-health.md) | [Acceptance scenarios](spec/exporter-health.md#compatibility-and-conformance) |
 

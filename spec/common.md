@@ -52,7 +52,7 @@ Use a case-sensitive, comma-separated list of registered selectors with no white
 | Selector | Measurements |
 | --- | --- |
 | `pq` | All applicable [PQ events](pq.md). |
-| `cl` | All five [CL object events](cl.md), including [native stage results](cl-readiness.md). |
+| `cl` | All five [CL object events](cl.md), including [native stage results](cl-stages.md). |
 | `bandwidth` | The [traffic-context event and gossip metrics](bandwidth.md). |
 
 Use `pq,cl,bandwidth` for all three. Omission disables the measurement hooks and export. Specify the option at most once. Duplicate option occurrences, empty values/items, unknown selectors and wildcards are startup configuration errors. Repeated selectors in one list are idempotent. Each supported family requires explicit enablement. Future registered families can reuse the envelope.
@@ -109,7 +109,7 @@ Export through OTLP LogsService using **LogRecord EventName**, without requiring
 | `mode` | String log attribute `eth.telemetry.mode`. |
 | each `data.<field>` | Family-specific log attribute with the same typed value. Flat scalars remain scalars, and structured references, timing points, workload objects, missing values and ordered arrays remain OTLP AnyValue maps/arrays. |
 
-Use a documented instrumentation scope name/version for each emitter. The [PQ](pq.md#otlp-payload-mapping), [CL](cl.md#enablement-and-export), [readiness](cl-readiness.md#exact-record-shape) and [bandwidth](bandwidth.md#enablement-events-and-compatibility) specifications define payload namespaces and failure attributes. Other families require registration before enablement.
+Use a documented instrumentation scope name/version for each emitter. The [PQ](pq.md#otlp-payload-mapping), [CL](cl.md#enablement-and-export), [CL stages](cl-stages.md#exact-record-shape) and [bandwidth](bandwidth.md#enablement-events-and-compatibility) specifications define payload namespaces and failure attributes. Other families require registration before enablement.
 
 ## Bounded collection and delivery
 
