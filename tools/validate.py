@@ -13,6 +13,7 @@ from validate_cl import validate_cl
 from validate_readiness import validate_readiness
 from validate_bandwidth import validate_bandwidth
 from event_selection import validate_selection
+from validate_duties import validate_duties
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -79,7 +80,7 @@ def validate():
     assert joins["unresolved_receipts"] == joins["unresolved_contexts"] == 0
     assert metadata_cases["schema_version"] == shapes["schema_version"] == read("conformance-cases.json")["schema_version"] == VERSION
     # New wire/identity invariants are negative tests, not inferred from valid examples.
-    for key, value in [("schema_version", "pq.measurement/0.1"), ("schema_version", "eth.telemetry/0.2"), ("service_name", ""),
+    for key, value in [("schema_version", "pq.measurement/0.1"), ("schema_version", "eth.telemetry/0.2"), ("schema_version", "eth.telemetry/0.3"), ("service_name", ""),
                        ("process_id", "1234"), ("event_seq", 9007199254740992),
                        ("timestamp_unix_ns", 1800000000000000000)]:
         bad = copy.deepcopy(examples[0]); bad[key] = value
@@ -122,7 +123,7 @@ def validate():
     else: raise AssertionError("Duplicate nested key accepted")
     check_examples(examples)
     subprocess.run([sys.executable, str(ROOT / "tools/build_registry.py"), "--check"], check=True)
-    return {"bandwidth": validate_bandwidth(), "selector_contract": validate_selection(), "cl_readiness": validate_readiness(), "cl_family": validate_cl(), "schema_version": VERSION, "schema_valid": True, "example_records_validated": len(examples),
+    return {"duty_timing": validate_duties(), "bandwidth": validate_bandwidth(), "selector_contract": validate_selection(), "cl_readiness": validate_readiness(), "cl_family": validate_cl(), "schema_version": VERSION, "schema_valid": True, "example_records_validated": len(examples),
             "saved_valid_shapes": len(shapes["valid"]), "saved_invalid_shapes_rejected": len(shapes["invalid"]),
             "otlp_protobuf_roundtrip_records": len(records), "roundtrip_body_variants": 2,
             "wire_and_envelope_negative_checks": "passed", "registry_projection_drift_check": "passed",

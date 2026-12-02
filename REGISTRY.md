@@ -26,6 +26,7 @@ python tools/validate.py
 python tools/build_registry.py --check
 python tools/build_cl_registry.py --check
 python tools/validate_readiness.py
+python tools/validate_duties.py
 python tools/build_bandwidth_registry.py --check
 python tools/validate_bandwidth.py
 weaver registry check -r registry --future
@@ -59,7 +60,7 @@ weaver registry live-check -r registry \
   --format json --output out/client-live-check.json
 ```
 
-Run a client **implementing version 0.3** with `--telemetry-events=pq`, `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL=grpc`, `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://127.0.0.1:4317`, and an `eth.node.id` resource setting. Use an appropriate reachable host if the client is containerized. Do not enable tracing for this test. Let it exercise the relevant duties/gossip paths, then stop the receiver through its admin API or inactivity timeout. This test target is separate from production collection; do not overwrite a running collector's port or route live production data without deployment approval.
+Run a client **implementing version 0.4** with `--telemetry-events=pq`, `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL=grpc`, `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://127.0.0.1:4317`, and an `eth.node.id` resource setting. Use an appropriate reachable host if the client is containerized. Do not enable tracing for this test. Let it exercise the relevant duties/gossip paths, then stop the receiver through its admin API or inactivity timeout. This test target is separate from production collection; do not overwrite a running collector's port or route live production data without deployment approval.
 
 ## What Weaver does and does not validate
 
@@ -80,11 +81,17 @@ For operational Prometheus conformance, run the [exporter-health acceptance scen
 - [OTLP exporter configuration](https://opentelemetry.io/docs/specs/otel/protocol/exporter/) — standard logs-specific settings and endpoint precedence/path rules.
 - [Weaver 0.28.0 documentation](https://github.com/open-telemetry/weaver/tree/v0.28.0) — pinned registry/generation/live-check behavior used here.
 
-The CL projection is generated independently by `tools/build_cl_registry.py` into `registry/cl.yaml`; it leaves the PQ projection unchanged. Validate nested CL payloads with `cl.schema.json` and semantic joins with `tools/cl.py`. Registry package version 0.4.0 adds event definitions without changing wire envelope 0.3. The combined validator and live fixture check include CL records and mixed PQ/CL transport. The current registry 0.6.0 also includes stage results under `cl`. New-family context, origin, whole-object boundaries and rollout requirements are defined in [CL.md](CL.md).
+The CL projection is generated independently by `tools/build_cl_registry.py` into `registry/cl.yaml`; it leaves the PQ projection unchanged. Validate nested CL payloads with `cl.schema.json` and semantic joins with `tools/cl.py`. Historically, registry package version 0.4.0 added event definitions under wire envelope 0.3. The combined validator and live fixture check include CL records and mixed PQ/CL transport. Registry 0.6.0 also included stage results under `cl`. New-family context, origin, whole-object boundaries and rollout requirements are defined in [CL.md](CL.md).
 
 
 Registry 0.6.0 selects the native readiness shape as part of `cl`; `tools/validate_readiness.py` checks late/parallel stage results, optional source references and error outcomes. `tools/validate.py` includes these checks. Live fixture checks also send `readiness.examples.json`; use `--negative --negative-target cl-stage` to remove the required native observation point. Existing PQ and four-event CL shape fixtures are unchanged. This validates syntax/correlation, not hook placement or native-stage coverage.
 
-## Bandwidth profile tooling (registry 0.8.0)
+## Bandwidth profile tooling
 
 `tools/build_bandwidth_registry.py` projects the traffic context event; `bandwidth.schema.json` and `tools/bandwidth.py` validate its nested shape, capabilities and immutability. [registry/bandwidth_metrics.yaml](registry/bandwidth_metrics.yaml) defines the `eth.cl.gossip.*` counters, units and attributes. The live fixture check sends the context and cumulative metric points; `--negative-target bandwidth` removes a required context attribute and `--negative-target gossip-metric` removes a required metric attribute. To check a client, point both `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` and `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` at the `weaver registry live-check` receiver. These fixture checks do not establish actual client admission semantics, traffic coverage or overhead; run the pilot in [BANDWIDTH.md](BANDWIDTH.md).
+
+## Wire 0.4 / registry 0.9.0
+
+Current schemas, fixtures and tools target 0.4. [SCHEMA_0_4.md](SCHEMA_0_4.md) preserves the 0.3 source reference and defines dual-version receiver rollout. The registry package version and event wire version are separate. Cumulative bandwidth metric definitions are unchanged. Duty conformance checks cover both kinds, removed-field rejection, required abandonment cutoffs and signed publication-delay arithmetic; they do not establish clock accuracy or certify a real abandonment hook.
+
+The live fixture check includes the 0.4 duty records. Use `--negative --negative-target duty-schedule` to check that Weaver detects a missing common publication target. Conditional deadline rules and removed-field rejection remain covered by the strict JSON Schema fixtures.

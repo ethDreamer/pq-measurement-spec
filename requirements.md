@@ -1,6 +1,6 @@
 # PQ Gasper measurement requirements
 
-**Version 0.3 · 30 November 2026**
+**Version 0.4 · 2 December 2026**
 
 ## Purpose
 
@@ -87,7 +87,7 @@ Record when each actual committee or proposal duty becomes known, its scheduled 
 | Proof operation and publication reference. | Number of attestation records and claims grouped by vote slot, where available from packing. |
 | Published, suppressed, no inputs, failed, cancelled, or missed-deadline outcome. | Published, empty, unavailable, failed, cancelled, or missed-deadline outcome. |
 
-Keep actual publication times even when publication was late. A proof finishing successfully does not establish that it was published or selected for a proposal. An unfinished duty remains visible as unknown rather than being removed from the results.
+Treat scheduled publication as a nominal target, not an abandonment cutoff. Keep actual publication times even when publication is after that target; derive a signed offset in analysis, retaining zero and negative values. Record the actual cutoff when a duty is abandoned for missing its deadline, and do not label a successful publication as missed-deadline. A proof finishing successfully does not establish that it was published or selected for a proposal. An unfinished duty remains visible as unknown rather than being removed from the results.
 
 ## 6. Aggregate traffic and node load
 

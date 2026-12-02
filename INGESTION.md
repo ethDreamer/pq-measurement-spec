@@ -1,6 +1,6 @@
 # Ethereum telemetry ingestion — PQ event family
 
-Target contract: `eth.telemetry/0.3`.
+Target contract: `eth.telemetry/0.4`.
 
 This guide is for the collector/router and Xatu implementation. The [client contract](README.md), [schema](schema.json), and [examples](examples.json) define the canonical records. No receiver address or deployed ingestion support is assumed here.
 
@@ -29,7 +29,7 @@ The deployment needs to supply the receiver address, TLS/authentication configur
 | `node_id` | Resource attribute `eth.node.id`. |
 | `service_name` | Standard resource attribute `service.name`. |
 | `process_id` | Standard resource attribute `service.instance.id`. |
-| `schema_version` | Log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.3`. |
+| `schema_version` | Log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.4`. |
 | `event_seq` | Log attribute `eth.telemetry.event_seq`, integer. |
 | `context_id` | Log attribute `eth.telemetry.context_id`. |
 | `mode` | Log attribute `eth.telemetry.mode`. |
@@ -129,7 +129,7 @@ Record missing-field/status counts, including `limit_exceeded`, by client/hook r
 
 ## CL object family addition
 
-The independently enabled [`cl` family](CL.md) uses the same shared wire envelope `eth.telemetry/0.3`; it is not a reinterpretation of a PQ event. Dispatch **exact event name and version** to `cl.schema.json` for `eth.cl.context`, `eth.cl.object_published`, `eth.cl.object_received`, `eth.cl.object_processed`, and `eth.cl.object_stage`. Strip one `eth.cl.` prefix from payload attributes, preserving nested AnyValues; do not send these records through the strict PQ schema or infer family support from a dotted event name. `tools/otlp.py` demonstrates mixed-family protobuf transport; `tools/validate_cl.py` checks independent shape and lifecycle rules. The CL context namespace is independent of `pq.context`; lookup uses family, process and context ID. Existing PQ routes and schemas remain unchanged.
+The independently enabled [`cl` family](CL.md) uses the same shared wire envelope `eth.telemetry/0.4`; it is not a reinterpretation of a PQ event. Dispatch **exact event name and version** to `cl.schema.json` for `eth.cl.context`, `eth.cl.object_published`, `eth.cl.object_received`, `eth.cl.object_processed`, and `eth.cl.object_stage`. Strip one `eth.cl.` prefix from payload attributes, preserving nested AnyValues; do not send these records through the strict PQ schema or infer family support from a dotted event name. `tools/otlp.py` demonstrates mixed-family protobuf transport; `tools/validate_cl.py` checks independent shape and lifecycle rules. The CL context namespace is independent of `pq.context`; lookup uses family, process and context ID. CL payload meanings remain unchanged; dispatch old 0.3 records using their preserved schema during migration.
 
 Collector/API source clocks and node source clocks remain distinct. Store original source envelope/process/sequence and UTC/mono values unchanged; store ingestion time separately. A sidecar forwarding source records must preserve their source identity. Raw nanoseconds must survive query APIs without floating-point conversion or millisecond truncation. Timing missing states are not zero or null-without-reason. An optional envelope root may be unavailable; never compute expensive hashes in the collector merely to hide that gap.
 
@@ -157,7 +157,7 @@ A stage after processing terminal or two slots is valid. No artificial processin
 
 For each experiment, validate native hook scope and ingress coverage, including data-last availability, long-running work, optimistic import, EL SYNCING/ACCEPTED→VALID, errors/cancellation and unavailable sources. Reconcile original receipt/validation with late stage results without filtering away non-arrivals or unfinished observations. Expected stages depend on actual applicable work, not three mandatory successes per receipt. Do not count legacy snapshots and the same new native milestone twice. Event/source identity and exact timestamps must round-trip before enabling all clients. Sender loss-before-generation, generated/drop/export failures and receiver/downstream losses remain separately visible.
 
-## Optional bandwidth profile (registry 0.8.0)
+## Optional bandwidth profile
 
 Dispatch `eth.cl.traffic_context` separately to [bandwidth.schema.json](bandwidth.schema.json), with payload prefix `eth.cl.traffic.`. Receive `eth.cl.gossip.*` over OTLP metrics. Do not route by the broader `eth.cl.` prefix alone. `--telemetry-events=bandwidth` is independent of PQ and CL lifecycle selectors. See [BANDWIDTH.md](BANDWIDTH.md) for the authoritative contract.
 
@@ -168,3 +168,7 @@ Required Xatu changes: converter/validation and event-name registration; protobu
 Receiver/storage support comes before canary client enablement. Verify real records and metric points through HTTP/gRPC, protobuf/storage/query round trips, raw source nanoseconds, out-of-order contexts, retried points, partial acknowledgements and downstream drops. Unknown-event acceptance is not proof of storage.
 
 Brakebear interface/shaper/queue batches are a separate infrastructure contract, not `eth.cl.gossip.*` points. Join through deployment node/host/service identities and clock-aware intervals. Do not add payload and interface totals or call their difference protocol overhead. Production bandwidth profiles, infrastructure ingestion and client hooks are not implemented merely by publishing this contract.
+
+## Wire 0.4 rollout
+
+Follow [SCHEMA_0_4.md](SCHEMA_0_4.md). Deploy receivers/storage/query support for both 0.3 and 0.4 before updating producers. Preserve declared versions, keep old columns for history, and add nullable new columns where a shared table is used. Map new `pq.scheduled_publish_unix_ns` and `pq.deadline_unix_ns` losslessly; absent deadlines stay absent/NULL. Never convert a historical `late=true` into `missed_deadline`. Current reference tooling validates 0.4 only; dual-version production routing uses separate versioned validators. OTLP Metrics are unchanged and must not be rejected for lacking log-only envelope fields.

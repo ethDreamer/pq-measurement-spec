@@ -1,5 +1,5 @@
 {
-  "schema_version": "eth.telemetry/0.3",
+  "schema_version": "eth.telemetry/0.4",
   "positive": [
     {
       "name": "publication_and_receipt",
@@ -75,9 +75,9 @@
       "expected": "RPC duration remains separate; no fabricated backend duration."
     },
     {
-      "name": "late_published",
-      "action": "Publication occurs after the duty broadcast deadline.",
-      "expected": "outcome=published and late=true; retain both actual time and missed cutoff."
+      "name": "published_after_nominal_target",
+      "action": "Publish successfully after scheduled_publish_unix_ns.",
+      "expected": "outcome=published, actual published_at retained, no late or deadline_unix_ns. Analysis derives the positive offset, not a missed duty."
     },
     {
       "name": "clock_uncertainty",
@@ -363,6 +363,21 @@
       "name": "exporter_health_layer_boundaries",
       "action": "In a controlled receiver/processor test, observe a local admission acknowledgement and then fail the admitted record's downstream processor export. For a legacy receiver whose acceptance precedes admission, observe downstream queue refusal separately.",
       "expected": "Acknowledgements retain the receiver's documented boundary. Processor losses remain visible beside client and receiver health, with retry, reset and scrape limitations. Use independent storage and freshness evidence to establish downstream progress."
+    },
+    {
+      "name": "abandoned_at_actual_cutoff",
+      "action": "Abandon a duty at the client policy cutoff, which may differ from its nominal publication target.",
+      "expected": "outcome=missed_deadline, reason=deadline, deadline_unix_ns is the actual cutoff; no publication or published_at. Do not invent or infer a cutoff."
+    },
+    {
+      "name": "publication_delay_signed",
+      "action": "Publish before, exactly at and after the nominal target for the same duty/revision in independent runs.",
+      "expected": "Offsets remain negative, zero and positive respectively. All successes are published; no client tolerance or clamping. Unresolved schedule or revision means unknown delay."
+    },
+    {
+      "name": "wire_03_04_migration",
+      "action": "Export old0.3 duty fields and new0.4 duty fields through a dual-version receiver.",
+      "expected": "Dispatch each by declared version; preserve historical late without reinterpreting it as abandonment. Reject late and old schedule field names in0.4; do not merely relabel0.3 records."
     }
   ]
 }

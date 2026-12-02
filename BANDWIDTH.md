@@ -1,6 +1,6 @@
 # Optional bandwidth profile
 
-**Registry 0.8.0 · shared wire `eth.telemetry/0.3` · 2 December 2026**
+**Registry 0.9.0 · event wire `eth.telemetry/0.4` · 2 December 2026**
 
 This profile measures the **encoded gossip payload copies a node receives and hands to outbound peer buffers**, by a small set of categories, as two cumulative OpenTelemetry counters. It adds no network subscriptions or protocol messages and schedules no proving work.
 
@@ -25,7 +25,7 @@ The shared envelope, resource identity, event sequence and Body rules are unchan
 
 **OTLP mapping:** each top-level `data.<field>` becomes an `eth.cl.traffic.<field>` log attribute on the context. Nested maps/arrays stay typed AnyValues. Body is absent or a display string; no structured payload goes into it. The narrower payload prefix avoids overloading attributes from the object-lifecycle family. There is no `error.type` on the context.
 
-Package **0.8.0** replaces the 0.7.0 `eth.cl.traffic` bucket record with the metrics above and removes the context's clock, window and legacy-aggregate fields. Wire stays `eth.telemetry/0.3`; existing PQ/CL payload schemas and shapes do not change. Deploy receiver/schema/storage support before enablement. An older receiver may acknowledge unsupported names and discard them; acceptance is not evidence of storage. No published collector implementation or migration number is assumed here.
+Package **0.8.0** replaces the 0.7.0 `eth.cl.traffic` bucket record with the metrics above and removes the context's clock, window and legacy-aggregate fields. That release kept wire `eth.telemetry/0.3`. Registry **0.9.0** moves the traffic-context event to `eth.telemetry/0.4` with unchanged payload semantics; see [the migration guide](SCHEMA_0_4.md). The counters themselves are unchanged OTel Metrics and have no event sequence, context ID or `eth.telemetry.schema_version` requirement. Deploy receiver/schema/storage support before enablement. An older receiver may acknowledge unsupported names and discard them; acceptance is not evidence of storage. No published collector implementation or migration number is assumed here.
 
 ## Scope and descriptors
 

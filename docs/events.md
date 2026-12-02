@@ -261,13 +261,13 @@ Terminal observation of one scheduled duty revision.
 | `pq.available_signers` | `int` | opt_in | Available signers; exact meaning is defined per event in the PQ contract. |
 | `pq.claims_by_slot` | `any` | opt_in | Claims by slot; exact meaning is defined per event in the PQ contract. |
 | `pq.collection_closed` | `any` | opt_in | Collection closed; exact meaning is defined per event in the PQ contract. |
+| `pq.deadline_unix_ns` | `string` | opt_in | Actual cutoff causing abandonment; required only for missed_deadline. |
 | `pq.duty` | `any` | required | Process-qualified owning/observed validator duty reference. |
 | `pq.kind` | `string` | required | Kind; exact meaning is defined per event in the PQ contract. |
-| `pq.late` | `boolean` | required | Late; exact meaning is defined per event in the PQ contract. |
 | `pq.outcome` | `string` | required | Event-specific terminal or publication outcome; interpret using this event's schema. |
 | `pq.parent_root` | `string` | opt_in | Parent root; exact meaning is defined per event in the PQ contract. |
 | `pq.publication` | `any` | opt_in | Process-qualified reference to one actual library publish invocation. |
-| `pq.published_at` | `any` | opt_in | Published at; exact meaning is defined per event in the PQ contract. |
+| `pq.published_at` | `any` | opt_in | Actual libp2p publish invocation time for a call with an accepted result. |
 | `pq.reason` | `string` | required | Bounded reason for the recorded outcome; normal success uses none. |
 | `pq.reused_messages` | `any` | opt_in | Reused messages; exact meaning is defined per event in the PQ contract. |
 | `pq.revision` | `int` | required | Revision; exact meaning is defined per event in the PQ contract. |
@@ -288,7 +288,6 @@ Actual discovery or revised scheduling of a validator duty.
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
 | `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
 | `pq.aggregator_position` | `int` | opt_in | Aggregator position; exact meaning is defined per event in the PQ contract. |
-| `pq.broadcast_unix_ns` | `string` | opt_in | Broadcast unix ns; exact meaning is defined per event in the PQ contract. |
 | `pq.collection_unix_ns` | `string` | opt_in | Collection unix ns; exact meaning is defined per event in the PQ contract. |
 | `pq.committee_index` | `int` | opt_in | Committee index; exact meaning is defined per event in the PQ contract. |
 | `pq.committee_members` | `int` | opt_in | Committee members; exact meaning is defined per event in the PQ contract. |
@@ -296,8 +295,8 @@ Actual discovery or revised scheduling of a validator duty.
 | `pq.duty` | `any` | required | Process-qualified owning/observed validator duty reference. |
 | `pq.kind` | `string` | required | Kind; exact meaning is defined per event in the PQ contract. |
 | `pq.known` | `any` | required | Known; exact meaning is defined per event in the PQ contract. |
-| `pq.proposal_unix_ns` | `string` | opt_in | Proposal unix ns; exact meaning is defined per event in the PQ contract. |
 | `pq.revision` | `int` | required | Revision; exact meaning is defined per event in the PQ contract. |
+| `pq.scheduled_publish_unix_ns` | `string` | required | Nominal publication target for this duty revision; not an abandonment cutoff. |
 | `pq.slot` | `int` | required | Slot; exact meaning is defined per event in the PQ contract. |
 
 ## `pq.operation_admitted`

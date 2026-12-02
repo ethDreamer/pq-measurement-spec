@@ -58,13 +58,14 @@ def main():
     parser.add_argument("--weaver", default="weaver")
     parser.add_argument("--output", type=Path, default=ROOT / "out/live-check.json")
     parser.add_argument("--negative", action="store_true", help="Remove one required event attribute; expect a finding")
-    parser.add_argument("--negative-target", choices=("pq", "cl-receipt", "cl-stage", "bandwidth", "gossip-metric"), default="pq", help="Fixture whose required attribute is removed with --negative (not event selectors)")
+    parser.add_argument("--negative-target", choices=("pq", "duty-schedule", "cl-receipt", "cl-stage", "bandwidth", "gossip-metric"), default="pq", help="Fixture whose required attribute is removed with --negative (not event selectors)")
     args = parser.parse_args()
     validate()
     version = subprocess.check_output([args.weaver, "--version"], text=True).strip()
     if version != "weaver 0.28.0":
         raise SystemExit(f"Use tested Weaver 0.28.0 (found {version})")
     records = read("examples.json") + [c["record"] for c in read("conformance-shapes.json")["valid"]] + [c["record"] for c in read("conformance-metadata.json")["valid"]]
+    records += [r for case in read("conformance-duty.json")["valid"] for r in case["records"]]
     records += read("cl.examples.json") + [c["record"] for c in read("cl.conformance.json")["valid"]]
     records += [r for r in read("readiness.examples.json") if r["event_name"] == "eth.cl.object_stage"]
     records += read("bandwidth.examples.json") + [c["record"] for c in read("bandwidth.conformance.json")["valid"]]
@@ -90,10 +91,10 @@ def main():
                 raise RuntimeError("Weaver listener did not start")
             wire = encode(records)
             if args.negative and args.negative_target != "gossip-metric":
-                record = next(log for resource in wire.resource_logs for scope in resource.scope_logs for log in scope.log_records if log.event_name == ({"pq":"pq.context", "cl-receipt":"eth.cl.object_received", "cl-stage":"eth.cl.object_stage", "bandwidth":"eth.cl.traffic_context"}[args.negative_target]))
+                record = next(log for resource in wire.resource_logs for scope in resource.scope_logs for log in scope.log_records if log.event_name == ({"pq":"pq.context", "duty-schedule":"pq.duty_scheduled", "cl-receipt":"eth.cl.object_received", "cl-stage":"eth.cl.object_stage", "bandwidth":"eth.cl.traffic_context"}[args.negative_target]))
                 # Missing required envelope metadata should be caught by Weaver,
                 # independently of the full JSON-schema reference mapper.
-                required_key = {"pq":"eth.telemetry.event_seq", "cl-receipt":"eth.cl.received", "cl-stage":"eth.cl.observed", "bandwidth":"eth.cl.traffic.descriptors"}[args.negative_target]
+                required_key = {"pq":"eth.telemetry.event_seq", "duty-schedule":"pq.scheduled_publish_unix_ns", "cl-receipt":"eth.cl.received", "cl-stage":"eth.cl.observed", "bandwidth":"eth.cl.traffic.descriptors"}[args.negative_target]
                 index = next(i for i, a in enumerate(record.attributes) if a.key == required_key)
                 del record.attributes[index]
             metrics = gossip_metrics(read("bandwidth.examples.json")[0])
