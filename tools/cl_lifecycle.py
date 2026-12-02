@@ -94,6 +94,7 @@ def publication_at_opportunity(
 
 
 OBSERVATION_WINDOW_SLOTS = 64
+OBSERVATION_KEY_LIMIT = 4_096
 
 
 class ObservationScope(NamedTuple):
@@ -113,17 +114,31 @@ class Observation(NamedTuple):
     scope: ObservationScope
     first_slot: int
 
+    @property
+    def expires_at_slot(self) -> int:
+        return self.first_slot + OBSERVATION_WINDOW_SLOTS
+
     def receipt(self):
         return {"process_id": self.process_id, "id": self.receipt_id}
 
 
+class SuppressedObservation(NamedTuple):
+    expires_at_slot: int
+
+
 ObservationKey = tuple[str, ObservationScope, MessageKey]
+ObservationEntry = Observation | SuppressedObservation
 
 
 class ObservationDecision(NamedTuple):
-    binding: Observation | None
+    entry: ObservationEntry | None
     emit_receipt: bool
     incomplete_until_slot: int | None
+    tracking_lost: bool = False
+
+    @property
+    def binding(self) -> Observation | None:
+        return self.entry if isinstance(self.entry, Observation) else None
 
 
 def observation_key(
@@ -135,10 +150,9 @@ def observation_key(
     return (process_id, scope, key)
 
 
-def observation_loss_until(previous_until: int | None, untracked_first_slot: int) -> int:
-    """Conservative recovery slot for an untracked possible first observation."""
-    expires = untracked_first_slot + OBSERVATION_WINDOW_SLOTS
-    return expires if previous_until is None else max(previous_until, expires)
+def observation_loss_until(previous_until: int | None, untracked_expiry: int) -> int:
+    """Combine the expiry of lost key evidence with any existing loss horizon."""
+    return untracked_expiry if previous_until is None else max(previous_until, untracked_expiry)
 
 
 def observe_delivery(
@@ -149,7 +163,7 @@ def observe_delivery(
     observed_slot: int,
     object_kind: str,
     message: dict,
-    retained: Mapping[ObservationKey, Observation] | None,
+    retained: Mapping[ObservationKey, ObservationEntry] | None,
     *,
     incomplete_until_slot: int | None = None,
     known_duplicate_in_window: bool = False,
@@ -157,32 +171,42 @@ def observe_delivery(
     """Choose the actual first observation to carry, and whether it is new.
 
     Slots are nondecreasing observed slot numbers, never parsed from objects.
-    A new binding requires successful reservation for a keyed message. Pass
-    None for retained if lookup/reservation is unavailable. Supply the loss
-    horizon relevant to this lookup. Apply binding and loss decisions atomically
-    with competing copies, before export. Export loss leaves the binding usable.
+    Supply the process's retained keys and the applicable loss horizon. Pass
+    None for retained when a lookup or reservation cannot be made nonblocking.
+    Retire expired entries and account for early eviction with observation_loss_until.
+    Commit returned keyed entries and loss updates atomically with competing copies,
+    before export. A suppressed entry carries evidence for its key without a receipt.
     Use a context-specific hook scope if equivalence with other contexts is unknown.
     """
     key = observation_key(process_id, scope, object_kind, message)
     if key is not None:
         prior = retained.get(key) if retained is not None else None
-        if prior is not None:
+        if isinstance(prior, Observation):
             require(
                 prior.process_id == process_id and prior.scope == scope,
                 "Retained observation outside lookup scope",
             )
-            age = observed_slot - prior.first_slot
-            require(age >= 0, "Observation slots moved backwards")
-            if age < OBSERVATION_WINDOW_SLOTS:
+            require(observed_slot >= prior.first_slot, "Observation slots moved backwards")
+            if observed_slot < prior.expires_at_slot:
                 return ObservationDecision(prior, False, incomplete_until_slot)
-    if known_duplicate_in_window:
-        return ObservationDecision(None, False, incomplete_until_slot)
-    if key is not None:
+
+        suppressed = isinstance(prior, SuppressedObservation) and observed_slot < prior.expires_at_slot
+        if suppressed and known_duplicate_in_window:
+            return ObservationDecision(prior, False, incomplete_until_slot)
+
+        expires_at_slot = observed_slot + OBSERVATION_WINDOW_SLOTS
+        if retained is None or (prior is None and len(retained) >= OBSERVATION_KEY_LIMIT):
+            until = observation_loss_until(incomplete_until_slot, expires_at_slot)
+            return ObservationDecision(None, False, until, tracking_lost=True)
+
         incomplete = incomplete_until_slot is not None and observed_slot < incomplete_until_slot
-        if retained is None or incomplete:
-            # This delivery may itself be the first for its key.
-            until = observation_loss_until(incomplete_until_slot, observed_slot)
-            return ObservationDecision(None, False, until)
+        if incomplete or suppressed or known_duplicate_in_window:
+            # An uncertain copy could start a later window for this key alone.
+            entry = SuppressedObservation(expires_at_slot)
+            return ObservationDecision(entry, False, incomplete_until_slot)
+    elif known_duplicate_in_window:
+        return ObservationDecision(None, False, incomplete_until_slot)
+
     binding = Observation(process_id, new_receipt_id, context_id, scope, observed_slot)
     return ObservationDecision(binding, True, incomplete_until_slot)
 

@@ -9,11 +9,13 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 
 from cl import check
 from cl_lifecycle import (
+    OBSERVATION_KEY_LIMIT,
     OBSERVATION_WINDOW_SLOTS,
     ObservationDecision,
     ObservationScope,
     Point,
     PublicationResult,
+    SuppressedObservation,
     bind_attempt,
     observation_key,
     observation_loss_until,
@@ -184,6 +186,91 @@ def check_publication_closure():
     assert check_readiness_sequence(round_trip(list(reversed(records)))) == RESOLVED
 
 
+def check_observation_recovery(delivered, process_id, scope, kind, message):
+    retained, actual_first_slots = {}, {}
+    until = None
+    window = OBSERVATION_WINDOW_SLOTS
+
+    def key(number):
+        keyed_message = {**message, "gossip_id": f"0x{number:04x}"}
+        return observation_key(process_id, scope, kind, keyed_message)
+
+    def retire(slot):
+        for entry_key, entry in list(retained.items()):
+            if slot >= entry.expires_at_slot:
+                del retained[entry_key]
+
+    def apply(slot, number, *, available=True, known_duplicate=False):
+        nonlocal until
+        keyed_message = {**message, "gossip_id": f"0x{number:04x}"}
+        decision = delivered(
+            f"receipt-{number}-{slot}", slot, retained if available else None,
+            observed_message=keyed_message, incomplete_until_slot=until,
+            known_duplicate_in_window=known_duplicate,
+        )
+        prior_first = actual_first_slots.get(number)
+        is_first = prior_first is None or slot >= prior_first + window
+        if is_first:
+            assert not known_duplicate
+            actual_first_slots[number] = slot
+        assert not decision.emit_receipt or is_first
+        if decision.entry is not None:
+            retained[key(number)] = decision.entry
+        assert len(retained) <= OBSERVATION_KEY_LIMIT
+        until = decision.incomplete_until_slot
+        return decision
+
+    # One genuine loss, then healthy distinct arrivals with a repeated key.
+    assert apply(0, 0, available=False) == ObservationDecision(None, False, window, tracking_lost=True)
+    fresh_receipts = 0
+    for slot in range(1, 200):
+        retire(slot)
+        fresh = apply(slot, slot)
+        assert fresh.emit_receipt == (slot >= window)
+        assert until == window and not fresh.tracking_lost
+        fresh_receipts += fresh.emit_receipt
+        if slot in (12, window):
+            # At window the copy of key 0 could start a new window. Its marker
+            # grows, while this slot's independent fresh key emits normally.
+            missed = apply(slot, 0)
+            assert missed == ObservationDecision(SuppressedObservation(slot + window), False, window)
+            assert missed.binding is None
+            assert bind_attempt(missed.binding, scope, "unbound-copy", Point(process_id, "1", "1")) is None
+        if slot == 90:
+            assert apply(slot, 0, known_duplicate=True) == (
+                ObservationDecision(SuppressedObservation(2 * window), False, window)
+            )
+        if slot == 2 * window:
+            assert apply(slot, 0).emit_receipt
+    assert fresh_receipts == 200 - window
+
+    retained.clear()
+    actual_first_slots.clear()
+    until = None
+    first = apply(0, 0)
+    assert first.emit_receipt
+    assert apply(1, 1, available=False).tracking_lost
+    for number in range(2, OBSERVATION_KEY_LIMIT + 1):
+        marked = apply(2, number)
+        assert marked == ObservationDecision(SuppressedObservation(2 + window), False, 1 + window)
+    assert len(retained) == OBSERVATION_KEY_LIMIT
+    assert apply(3, 0).binding is first.binding  # A full table keeps live hits.
+    assert apply(3, 3).entry == SuppressedObservation(3 + window)
+    evicted = retained.pop(key(2))
+    until = observation_loss_until(until, evicted.expires_at_slot)
+    assert until == 2 + window
+    assert apply(3, OBSERVATION_KEY_LIMIT + 1).entry == SuppressedObservation(3 + window)
+    assert apply(3, OBSERVATION_KEY_LIMIT + 2) == (
+        ObservationDecision(None, False, 3 + window, tracking_lost=True)
+    )
+    assert apply(4, OBSERVATION_KEY_LIMIT + 3, available=False) == (
+        ObservationDecision(None, False, 4 + window, tracking_lost=True)
+    )
+    retire(3 + window)
+    assert apply(3 + window, OBSERVATION_KEY_LIMIT + 4).binding is None
+    assert apply(4 + window, OBSERVATION_KEY_LIMIT + 5).emit_receipt
+
+
 def check_shared_observation(records):
     receipt = records["deferred_receipt"]
     data = receipt["data"]
@@ -222,24 +309,20 @@ def check_shared_observation(records):
     assert renewed.emit_receipt and renewed.binding.receipt() != first.receipt()
     assert renewed.binding.first_slot == expiry
 
-    # Eviction uses the lost binding's first slot. An unavailable lookup can
-    # hide a new first observation, including a miss during that loss horizon.
-    until = observation_loss_until(None, first.first_slot)
+    # Early eviction of a binding loses evidence until its original expiry.
+    until = observation_loss_until(None, first.expires_at_slot)
     assert until == expiry
-    locked = delivered("locked", first_slot + 1, None)
-    assert locked == ObservationDecision(None, False, expiry + 1)
     assert delivered("retained-hit", expiry - 1, retained, incomplete_until_slot=until) == (
         ObservationDecision(first, False, until)
     )
-    lost_duplicate = delivered("known-lost-duplicate", expiry - 1, {}, incomplete_until_slot=until,
-                               known_duplicate_in_window=True)
-    assert lost_duplicate == ObservationDecision(None, False, until)
-    assert delivered("recovered", expiry, {}, incomplete_until_slot=lost_duplicate.incomplete_until_slot).emit_receipt
-    uncertain = delivered("unproven-miss", expiry - 1, {}, incomplete_until_slot=until)
-    assert uncertain == ObservationDecision(None, False, expiry - 1 + OBSERVATION_WINDOW_SLOTS)
-    assert observation_loss_until(uncertain.incomplete_until_slot, first.first_slot) == uncertain.incomplete_until_slot
-    after_expiry = delivered("expired-lookup", expiry, retained, incomplete_until_slot=uncertain.incomplete_until_slot)
-    assert after_expiry == ObservationDecision(None, False, expiry + OBSERVATION_WINDOW_SLOTS)
+    known = delivered("known-lost-duplicate", first_slot + 1, {}, known_duplicate_in_window=True)
+    assert known == ObservationDecision(SuppressedObservation(expiry + 1), False, None)
+    retained_gap = {key: known.entry}
+    compatible = delivered("same-gap", expiry, retained_gap, context="compatible-new-context")
+    assert compatible.binding is None and isinstance(compatible.entry, SuppressedObservation)
+    separate_scope = scope._replace(hooks="changed-hooks")
+    assert delivered("other-scope", expiry, retained_gap, delivery_scope=separate_scope).emit_receipt
+    check_observation_recovery(delivered, process_id, scope, kind, message)
 
     for changed_message in ({**message, "topic": "other"}, {**message, "gossip_id": "0xaaaa"}):
         assert delivered("other-key", first_slot + 1, retained, observed_message=changed_message).emit_receipt
