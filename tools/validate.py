@@ -125,6 +125,7 @@ def validate():
     else: raise AssertionError("Duplicate nested key accepted")
     check_examples(examples)
     subprocess.run([sys.executable, str(ROOT / "tools/build_registry.py"), "--check"], check=True)
+    subprocess.run([sys.executable, str(ROOT / "tools/build_cl_publication_excerpt.py"), "--check"], check=True)
     return {
             "duty_timing": validate_duties(),
             "bandwidth": validate_bandwidth(),

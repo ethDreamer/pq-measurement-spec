@@ -4,27 +4,19 @@ This guide applies the [wire 0.4 contract](../spec/common.md) to collector/route
 
 ## Reconstruct the canonical event
 
-Apply the [shared OTLP wire mapping](../spec/common.md#wire-representation) and strip the event family's payload prefix once. Dispatch by exact event name and declared schema version, then apply its schema. The generic envelope alone cannot admit an unknown family as PQ. If an intake policy retains unknown families, keep that path explicitly versioned and bounded.
-
-| Record | Payload prefix | Schema |
-| --- | --- | --- |
-| Registered PQ events | `pq.` | [PQ schema](../schemas/pq.schema.json) |
-| Five CL object lifecycle and native stage events | `eth.cl.` | [CL schema](../schemas/cl.schema.json) |
-| `eth.cl.traffic_context` | `eth.cl.traffic.` | [Traffic-context schema](../schemas/bandwidth.schema.json) |
-
-Preserve the emitter's resource and source identity. A nested PQ reference or timestamp may name another process, so resolve its `process_id` as emitted. Preserve separate node, service and process identities, exact integer/nanosecond types, lowercase hex IDs, explicit missing objects, array order and nested names. Reject duplicate attribute/map keys. Keep additional OTLP attributes, ObservedTimestamp, arrival time and display Body as separate metadata if needed. Unknown family payload keys fail the strict schema. Check derived `error.type` according to the applicable [PQ](../spec/pq.md#otlp-payload-mapping), [CL](../spec/cl.md#enablement-and-export) or [CL stages](../spec/cl-stages.md#exact-record-shape) rules without copying it into normalized `data`. Traffic contexts omit it.
+Use [wire dispatch and typed attribute mapping](../spec/common.md#wire-representation). Store ObservedTimestamp, arrival time and display Body separately if retained. Resolve PQ points and references by their embedded process identity, which may differ from the emitter. Bound and version any quarantine path for unknown families.
 
 For PQ, use the [registered events and shape](../schemas/pq.schema.json), [capture rules](../spec/pq.md) and [example records](../tests/fixtures/pq/examples.json) together. Check the declared [batch applicability](../spec/pq.md#aggregate-events) before interpreting an absence of `pq.validation_batch`.
 
 ## Validation, identity and delivery
 
-Validate each reconstructed record with the schema for its event family and declared wire version. Follow the [dispatch table](#reconstruct-the-canonical-event) and use JSON Schema Draft 2020-12 with UUID format checks. Schema validity alone does not prove the lifecycle rules hold: for example, admission/completion fields must agree, references must resolve, and counts/times must follow the documented semantics. Retain validation status and reasons. Keep unsupported versions or malformed records in a bounded diagnostic/quarantine path with visible rejection counters rather than silently counting them as accepted events.
+Use JSON Schema Draft 2020-12 with UUID format checks. Then check recorded lifecycle invariants, including admission/completion agreement, resolved references, counts and source timing. Keep validation status and reasons. Retain malformed records and unsupported versions in a bounded diagnostic or quarantine path and expose rejection counters.
 
 Deduplicate retries by `(process_id, event_seq)`. An identical record is a retry; different content under the same key is a conflict and must be flagged rather than overwritten. Transport delivery order is not event order. A restarted process gets a new UUID.
 
 Resolve context by `(process_id, context_id)` and operation/duty/plan references by their embedded `(process_id, id)`. Context can arrive after the event. Retain unresolved records and expose unresolved status; use bounded caches and durable storage rather than unbounded memory. An incomplete operation or duty remains unknown, not a success, failure or zero-duration sample inferred from absence.
 
-Across nodes, join aggregates using chain identity (network plus genesis root/time), full gossip topic and gossip ID. Client revision, instrumentation configuration and context ID are not part of the cross-node message key. A failed publication may lack a gossip ID and must still be stored, but cannot participate in a message latency join. Several publishers of the same message make causal attribution ambiguous.
+Use the [PQ message join](../spec/pq.md#pq-encoding-and-identity) and [publication exclusions](../spec/pq.md#aggregate-publication). Store failed publications even without a gossip ID.
 
 Retain `production`, `experiment` and `replay` separately. Default actual-duty reports to production. Do not pool different backend/caller/RPC timing scopes or incompatible traffic accounting scopes without labeling them.
 
@@ -83,7 +75,7 @@ Record missing-field/status counts, including `limit_exceeded`, by client/hook r
 
 ## CL object ingestion
 
-Dispatch the five [`cl` events](../spec/cl.md) by exact name and version to the matching [CL schema](../schemas/cl.schema.json). Strip one `eth.cl.` prefix and resolve context by family, process and context ID. Preserve the [source envelope and clocks](../spec/cl.md#context-and-clocks) through storage and queries, with collector time separate and nanoseconds intact. Keep explicit missing markers and apply the [CL OTLP mapping](../spec/cl.md#enablement-and-export).
+Use the [shared wire dispatch](../spec/common.md#wire-representation) and [CL context keys](../spec/cl.md#context-and-clocks). Keep original source clocks and missing markers in storage and queries.
 
 Minimum implementation requires new-family converters, decorated-event protobuf enum/oneof/payload entries, event-ingester routes/allowlists, sink routing, actual ClickHouse migrations and query/API fields. Reuse existing generic OTLP decoder, resource envelope, bounded processor/admission and exporter acknowledgement behavior. Add context and lifecycle tables or equivalent typed storage with source/attempt/object/message/outcome/clock fields. Keep legacy block/envelope SSE tables as labeled supplementary observations: their callback times are not equivalent to early receipt and their readiness semantics vary by client. No duplicate SSE schema or broad per-peer tracing is needed.
 

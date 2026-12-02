@@ -16,7 +16,7 @@ Snapshot-only records remain valid within their scope. See [receiver rollout](..
 | `observed` | Paired point captured at the result. Use its UTC time for record occurrence. |
 | `stage`, `outcome`, `reason` | Values below and exact conditions in [cl.schema.json](../schemas/cl.schema.json). |
 
-Set `error.type` to the bounded reason for `invalid`, `error` and `cancelled`. Omit it for `success`, `valid`, `syncing` and `accepted`.
+Use the [shared failure mapping](common.md#wire-representation).
 
 ## Native boundaries and applicability
 

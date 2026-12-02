@@ -10,25 +10,9 @@ Record actual network activity and validator duties. Each measurement must ident
 
 ## 1. Aggregate publication and receipt
 
-Match the same aggregate across nodes using its existing gossip message ID, gossip topic, and chain identity.
+Use the [aggregate events](pq.md#aggregate-events) to measure dissemination from actual API invocation to first application delivery. Compare earlier handoff separately where available and preserve competing publisher attribution. Document receipt relative to decompression and gossip deduplication.
 
-| Measurement | Definition |
-| --- | --- |
-| Publication time | When the producing node hands the aggregate to the actual libp2p publish API, after any application-to-network queue. |
-| Publication result | When that API returns, and whether publication was accepted or failed. |
-| Receipt time | First delivery to the receiving node's application, before application validation is queued. |
-| Validation queued | When the received aggregate is submitted for validation. |
-| Validation started | When a worker begins expensive application validation, after decoding and cheap early gates. |
-| Validation finished | When validation returns, with an accepted, rejected, ignored, deferred, or error outcome. |
-| Usable time | When the accepted aggregate is installed in the production proposal pool, or the reason it was not inserted. |
-
-Processing and publication summaries carry decoded vote slot, committee index, the complete original AttestationData root, signer count, compact signer bitlist and exact available size measurements, with explicit reasons for unavailable fields. Malformed and never-decoded messages are exempt. Do not delay first receipt for decoding. The bitlist allows unique usable participation to be computed without another sentry observing the aggregate; committee state must still be resolved before unioning positions across reorgs. Decoding alone does not authenticate votes, and historical pool availability does not prove continued packing eligibility. Identify retries separately while retaining the original message ID and receipt time.
-
-Publication-to-receipt measures dissemination from the publish API boundary, including library-internal work, but excluding earlier application-to-network queueing. Record an earlier handoff separately when available. Receipt-to-validation-start includes decoding, cheap prechecks and local waiting; validation-start-to-finish measures validation work; validation-finish-to-usable measures the remaining delay before packing can use the result.
-
-Record where the receipt timestamp is taken relative to decompression and gossip deduplication. Multiple publishers of the same message must be distinguishable. Missing publication or receipt records must not be treated as zero latency.
-
-Keep malformed receipts, early rejection, queue drops, timeouts and deferred pool-insertion failures. Validation verdict and pool insertion are independent: a deferred message can be available for later eligible packing, while a dependency-pending holding queue is not the proposal pool. Unreached boundaries remain explicit. A publication failing before gossip-ID creation retains its topic and an unavailable-ID reason. Duplicate suppression or zero recipients is not evidence of transmission.
+Report receipt-to-validation-start (including decode, cheap checks and waiting), validation duration, and validation-finish-to-pool-usability. Keep validation and insertion outcomes independent, including malformed, deferred and unavailable paths. Use the [decoded metadata rules](pq.md#decoded-aggregate-metadata-and-signer-coverage) for committee-resolved unique usable participation. Report unknown coverage alongside latency, including missing publication or receipt records. Distinguish historical availability from current packing eligibility.
 
 ## 2. Committee proving
 

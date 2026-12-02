@@ -24,7 +24,7 @@ Keep every named summary timing field and use the [shared capture and missing-po
 | --- | --- |
 | `pq.aggregate_received` | `message`, first processing `attempt`, and `received` point. Envelope time equals receipt time. |
 | `pq.aggregate_processed` | `message`, processing `attempt`, original `receipt_attempt`, `queued`, `started`, `finished`, `usable`, `validation_outcome`, `pool_outcome`, `terminal_stage`, `reason`, and `metadata_status` (with decoded `vote`/`sizes` or explicit gaps). Envelope time is when this processing attempt ends. |
-| `pq.aggregate_published` | `message`, unique `publication` reference, `requested`, `returned`, `outcome`, `reason`, and `metadata_status` (with decoded `vote`/`sizes` or explicit gaps). Envelope time is the API result time, or final observation time if outcome is unknown. |
+| `pq.aggregate_published` | One publication summary per actual invocation. See [Aggregate publication](#aggregate-publication) for its occurrence time and eligible joins. |
 | `pq.validation_batch` | Unique `batch`, queued/start/finish points, member attempt references, `member_count`, and outcome. Envelope time is batch termination time. |
 
 Timing boundaries:
@@ -36,8 +36,6 @@ Timing boundaries:
 | `started` | Worker begins the expensive application-validation phase, including remaining state checks and cryptography; excludes earlier decoding and cheap gates. |
 | `finished` | Application validation returns its decision. |
 | `usable` | Successful insertion into the production proposal pool makes the aggregate available to packing; not an observer store or validation promise return. |
-| `requested` | Immediately before actual libp2p publish invocation, after any client-to-network queue handoff. Library compression and internal work are inside requested-to-returned. |
-| `returned` | Publish API returns. An accepted result is not proof of remote delivery. |
 
 Validation outcomes are `accepted`, `rejected`, `ignored`, `deferred`, `error`, `dropped`, `expired`, `cancelled`. `terminal_stage` is `decode`, `precheck`, `queue`, `validation`, or `pool`: the stage that ends the attempt. Pool outcomes are `inserted`, `already_available`, `not_inserted`, `not_applicable`, `error`. Only `inserted` has a new captured `usable` timestamp. `already_available` uses `not_applicable`; it must not invent the earlier insertion time. Validation/gossip verdict and pool insertion are independent. A deferred verdict may still yield a captured `usable` time if the aggregate enters the production proposal pool for later eligible packing. Pool availability does not imply immediate eligibility in the current block. A dependency-pending holding queue alone is not usable.
 
@@ -93,9 +91,11 @@ For a fixed, resolved committee assignment, union bit positions within `(chain, 
 
 Bit position j maps to element j of the committee under the state used by that attempt. Across reorgs/clients/states, equal slot/index alone does not prove equal ordered assignments. Use known state identities plus an authoritative committee mapping/equality check; distinct state roots can still have identical committees. Without that check, partition or flag the ambiguous records rather than unioning them. Missing state identity means cross-state equality is unproven, not that the current canonical committee can be substituted. This permits per-node, per-assignment usable participation without requiring another sentry to observe the aggregate, while keeping absolute validator-index and canonical-inclusion claims conditional on a sound state mapping. The full data root prevents different payload votes being combined, but it does not replace committee identity or signature validation.
 
-For a failed library publication before ID creation, `message` is `{topic, missing: "not_created"}`; only failed outcomes allow this shape. Optional `handoff` records an earlier application enqueue separately. Optional `recipient_count` is the library-reported count, not confirmed delivery. Preserve `duplicate_suppressed` and `accepted_zero_recipients` reasons where applicable; neither proves transmission. Exclude these from sender-attributed dissemination samples.
+### Aggregate publication
 
-Publication records link `operation`, `duty` and `duty_revision` when applicable. Repeated API calls use distinct publication IDs. Latency joins use successful publication attempts; if several sources/attempts could have supplied a receipt, mark source attribution ambiguous rather than picking a causal sender without evidence.
+Apply the [publication boundaries](common.md#publication-capture). The invocation is libp2p `requested`. Capture the publish API return as `returned` and include library compression and internal work in that interval. `handoff` optionally captures earlier application enqueue. Use API result time for occurrence, or final observation time for `unknown`.
+
+For failure before ID creation, use `message={topic, missing:"not_created"}`. Keep decoded metadata per the rules above. Link `operation`, `duty` and `duty_revision` where applicable. Optional `recipient_count` is library-reported. Keep `duplicate_suppressed` and `accepted_zero_recipients` reasons and exclude those samples from sender-attributed dissemination. Join successful attempts and report ambiguous sources when several could have supplied the receipt.
 
 ## Proof operation events
 
@@ -204,9 +204,7 @@ Advance window assignment on payload callbacks as well as timer wakeups, so dela
 
 ## OTLP payload mapping
 
-Apply the [shared OTLP wire representation](common.md#wire-representation). Each top-level `data.<field>` becomes one `pq.<field>` log attribute. For example, `data.reason="queue_full"` becomes `pq.reason="queue_full"`, and `data.started={"missing":"not_reached"}` becomes one structured `pq.started` attribute. Prefix top-level names once and leave nested names and types intact. A `pq.data` wrapper, JSON-stringified nested values, flattened reference/time objects and structured Body are invalid.
-
-`error.type` is an additional bounded log attribute on failure outcomes: use the recorded non-`none` reason when one exists, otherwise the bounded outcome value. PQ failure outcomes are aggregate validation `rejected|error|dropped|expired|cancelled`; publication `failed`; batch `failed|cancelled`; proof operation `failed|expired|cancelled|discarded_late`; duty `failed|unavailable|missed_deadline`. Do not attach `error.type` to ordinary duplicate suppression, successful publication, or an admitted operation. Its value is derived from the normalized record; it is not another free-form error string. Tools validate this mapping. An aggregate with `pool_outcome=error` also carries `error.type`, using its reason or `pool_error` when no reason is known, even when validation itself succeeded. The exact outcome sets in the schema remain authoritative.
+Apply the [shared typed attribute and failure mapping](common.md#wire-representation).
 
 ## Examples and acceptance
 

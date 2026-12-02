@@ -17,11 +17,9 @@ Select `bandwidth` independently of PQ and CL using the [common switch](common.m
 | Metric | `eth.cl.gossip.messages` | Payload copies or partial units per category/representation/direction. |
 | Metric | `eth.cl.gossip.capture.dropped` | Capture loss, only from clients whose capture path can lose increments. |
 
-The context uses the [shared OTLP Logs configuration](common.md#standard-exporter-configuration) and [exporter-health requirements](exporter-health.md#bandwidth-profile). The standard OTLP metrics exporter uses `OTEL_EXPORTER_OTLP_METRICS_*` with general `OTEL_EXPORTER_OTLP_*` fallback and the same `service.name`, `service.instance.id` and `eth.node.id` resource attributes as the logs exporter. Preserve the configured node role and subscriptions.
+The context uses [shared OTLP Logs configuration](common.md#standard-exporter-configuration), [wire mapping](common.md#wire-representation) and [exporter health](exporter-health.md#bandwidth-profile). The standard OTLP metrics exporter uses `OTEL_EXPORTER_OTLP_METRICS_*` with general `OTEL_EXPORTER_OTLP_*` fallback and the same `service.name`, `service.instance.id` and `eth.node.id` resource attributes as the logs exporter. Preserve the configured node role and subscriptions.
 
 Apply the [shared envelope and identity](common.md#encoding-and-identity) and the [traffic-context schema](../schemas/bandwidth.schema.json). Traffic contexts describe only the process's `eth.cl.gossip.*` metrics. Share the instance UUID and event-sequence allocator across selected profiles and use distinct context IDs for separate context kinds.
-
-For [OTLP Logs](common.md#wire-representation), each top-level `data.<field>` becomes a typed `eth.cl.traffic.<field>` attribute. Omit `error.type` on the context.
 
 The traffic-context event uses wire `eth.telemetry/0.4`. The counters use OTLP Metrics resource identities and require no event sequence, context ID or event schema version. Deploy and verify [receiver and storage support](../guides/ingestion.md#optional-bandwidth-profile) before enabling the profile.
 

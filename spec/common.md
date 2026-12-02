@@ -39,6 +39,10 @@ Where the schema expects a timing point but no timestamp exists, use exactly one
 - `{"missing":"not_exposed"}`: the boundary may have occurred but this implementation cannot observe it.
 - `{"missing":"not_applicable"}`: this path has no such boundary, such as individual execution timing for an inseparable batch.
 
+## Publication capture
+
+Application handoff is submission to dissemination. Capture invocation immediately before the networking API call. Caller encoding and queues precede invocation. Library encoding and queues follow it. Capture the result at the API return or its actual asynchronous result callback. A successful application enqueue supplies no API result. Library acceptance proves neither transmission nor peer receipt. Give each measured publication its own reference.
+
 ## Common enable switch
 
 All clients expose:
@@ -109,7 +113,15 @@ Export through OTLP LogsService using **LogRecord EventName**, without requiring
 | `mode` | String log attribute `eth.telemetry.mode`. |
 | each `data.<field>` | Family-specific log attribute with the same typed value. Flat scalars remain scalars, and structured references, timing points, workload objects, missing values and ordered arrays remain OTLP AnyValue maps/arrays. |
 
-Use a documented instrumentation scope name/version for each emitter. The [PQ](pq.md#otlp-payload-mapping), [CL](cl.md#enablement-and-export), [CL stages](cl-stages.md#exact-record-shape) and [bandwidth](bandwidth.md#enablement-events-and-compatibility) specifications define payload namespaces and failure attributes. Other families require registration before enablement.
+Dispatch by exact event name and wire version to the matching schema before accepting the normalized record. Prefix each top-level payload field once on export and strip that prefix once on intake. Preserve nested names and types. Reject duplicate attribute and map keys, undeclared payload fields, payload wrappers and JSON strings in place of structured values. Keep other transport metadata separate.
+
+| Registered records | Payload prefix | Schema |
+| --- | --- | --- |
+| Registered PQ events | `pq.` | [PQ](../schemas/pq.schema.json) |
+| CL object lifecycle and native stages | `eth.cl.` | [CL](../schemas/cl.schema.json) |
+| `eth.cl.traffic_context` | `eth.cl.traffic.` | [Traffic context](../schemas/bandwidth.schema.json) |
+
+Use [`error_type`](../tools/otlp.py#L35) for the exact event-specific failure mapping from bounded outcome and reason, including a PQ pool error after accepted validation. Omit the attribute when the function returns no value. This derived attribute stays outside normalized data. Use a documented instrumentation scope name/version. Register future families before enablement.
 
 ## Bounded collection and delivery
 

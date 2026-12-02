@@ -10,9 +10,7 @@ Select all five events with `--telemetry-events=cl`, or use `pq,cl` for both fam
 
 Use the [bounded asynchronous exporter](exporter-health.md#additive-cl-family-applicability) and preserve publication, validation, retransmission, duties, subscriptions and peer selection. CL measurement needs no packet capture or peer lists.
 
-For the [shared OTLP mapping](common.md#wire-representation), prefix each top-level `data.<field>` once with `eth.cl.`. Reject `eth.cl.data`, undeclared CL fields, PQ payload attributes and duplicate attribute or map keys. Preserve typed nested values and keep unrelated metadata separate.
-
-Set `error.type` to the non-`none` reason, or the outcome when no reason is available, on publication `failed|not_observed` and processing `rejected|decode_error|error|dropped|expired|cancelled`. Other lifecycle outcomes and context omit it. See also [stage errors](cl-stages.md#exact-record-shape).
+Apply the [shared typed attribute and failure mapping](common.md#wire-representation). Reject PQ payload attributes on CL records.
 
 ## Context and clocks
 
@@ -59,15 +57,75 @@ For Gossipsub, verify compatible ID rules, match by genesis root/time, kind, ful
 
 ## Publication lifecycle
 
-Capture one summary per application handoff of a complete signed object, including early failure, suppression and timeout. Allocate a fresh `publication: LocalRef`. Pure library forwarding adds no application handoff.
+Use the [publication boundaries](common.md#publication-capture) for one summary per `handoff` of a complete signed object, before protocol-specific serialization and queueing. Allocate a fresh `publication` reference. Pure library forwarding adds no handoff. An HTTP request, slot tick or socket event alone supplies no capture boundary. Capture the networking API call as `invoked` and its result as `returned`. On direct calls, `invoked` may equal `handoff`.
 
-| Point | Capture boundary |
-| --- | --- |
-| `handoff` | Submission to dissemination after object production/signing and before protocol-specific encoding/serialization and queueing. An HTTP request, slot tick or socket event is insufficient. |
-| `invoked` | Immediately before the actual networking-library call, after caller encoding/queues. May equal handoff on a direct call. Library-internal encoding/queues follow invocation. |
-| `returned` | Actual synchronous return or asynchronous result callback. A channel enqueue or its success cannot stand in for the result. |
+Evaluate closure at the actual source opportunity, including the first opportunity at or after expiry. Supply captured points and any definitive local or library result, including pre-call failure, duplicate suppression or actual operation timeout. Signal an observed telemetry timeout separately. Use `terminal` as occurrence. Leave protocol work running at telemetry expiry. Declare known success with missing required source timing unsupported. Library acceptance gives no origin evidence.
 
-Supply the captured call points and any definitive library or local result to [`publication_at_opportunity`](../tools/reference/cl_lifecycle.py#L37). It defines the exact outcome, missing points and one-time closure decision, including when known results take precedence over observation expiry. Evaluate it at the actual source opportunity to close, including the first opportunity once the reference deadline is reached. Pass a definitive operation timeout as a failure and signal an observed timeout of the measurement separately. Library acceptance establishes neither bytes on wire nor peer receipt or origin. Telemetry expiry closes only the observation and leaves protocol work running. Declare a known success with unavailable required source timing as an unsupported path.
+<!-- BEGIN GENERATED CL PUBLICATION CLOSURE -->
+
+Tested reference decision [`publication_at_opportunity`](../tools/reference/cl_lifecycle.py#L37).
+
+```python
+def publication_at_opportunity(
+    handoff: Point,
+    now: Point,
+    slot_duration_ns: int,
+    invoked: Boundary,
+    result: PublicationResult | None = None,
+    *,
+    result_observation_timed_out: bool = False,
+    closed: PublicationDecision | None = None,
+) -> PublicationDecision | None:
+    """Close once from facts available at this actual source opportunity.
+
+    All points use the handoff process clock. A confirmed non-invocation by
+    this opportunity is 'not_reached'; absent knowledge is 'not_exposed'.
+    A result is a definitive protocol disposition, including a pre-call
+    failure or actual operation timeout. Absence alone is not a failure.
+    None leaves observation pending. 'unsupported' means known success
+    lacks required source points and its path must be declared incomplete.
+    """
+    if closed is not None:
+        return closed
+
+    observed = [handoff]
+    if isinstance(invoked, Point):
+        observed.append(invoked)
+    if result is not None and result.returned is not None:
+        observed.append(result.returned)
+    observed.append(now)
+    mono_points = [int(point.mono_ns) for point in observed]
+    require(all(point.process_id == handoff.process_id for point in observed), "Mixed publication clock origins")
+    require(mono_points == sorted(mono_points), "Reversed monotonic publication points")
+
+    if result is None:
+        expired = mono_points[-1] - mono_points[0] >= 2 * slot_duration_ns
+        if expired or result_observation_timed_out:
+            return ClosedPublication(invoked, "not_exposed", "not_observed", "timeout", now)
+        return None
+
+    returned = result.returned
+    if invoked == "not_reached":
+        require(
+            result.kind == "failure" and returned is None,
+            "A definitive pre-invocation result requires a local failure without a library return",
+        )
+    if invoked == "not_applicable":
+        require(returned is None, "Library return cannot occur on an inapplicable path")
+    if result.kind == "success":
+        if not isinstance(invoked, Point) or returned is None:
+            return "unsupported"
+        outcome, reason = "accepted", "none"
+    elif result.kind == "duplicate":
+        outcome, reason = "duplicate_suppressed", "duplicate"
+    else:
+        outcome, reason = "failed", result.failure_reason or "other"
+    if returned is None:
+        returned = invoked if invoked in ("not_reached", "not_applicable") else "not_exposed"
+    return ClosedPublication(invoked, returned, outcome, reason, now)
+```
+
+<!-- END GENERATED CL PUBLICATION CLOSURE -->
 
 | `role` | Origin evidence |
 | --- | --- |
