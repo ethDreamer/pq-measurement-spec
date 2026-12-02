@@ -6,24 +6,17 @@ The `cl` family measures signed beacon blocks and signed execution-payload envel
 
 ## Enablement and export
 
-Select all five events with `--telemetry-events=cl`, or use `pq,cl` for both families. Apply the [selector](common.md#common-enable-switch) and [OTLP Logs](common.md#standard-exporter-configuration) rules. PQ-only clients reject `cl`. Older four-event clients can accept it with incomplete coverage. Verify the binary, hooks and [receiver-first support](../guides/ingestion.md#cl-object-ingestion).
+Select all five events with `--telemetry-events=cl`, or use `pq,cl` for both families. Apply the [shared selector and OTLP Logs rules](common.md#common-enable-switch). PQ-only clients reject `cl`. Older four-event clients can accept it with incomplete coverage. Verify the binary, hooks and [receiver-first support](../guides/ingestion.md#cl-object-ingestion).
 
-Use the [bounded asynchronous exporter](exporter-health.md#additive-cl-family-applicability). Keep networking and validator work nonblocking and preserve protocol behavior, including publication, validation, retransmission, duties, subscriptions and peer selection. CL requires no tracing, ordinary-log forwarding, packet capture or peer lists.
+Use the [bounded asynchronous exporter](exporter-health.md#additive-cl-family-applicability) and preserve publication, validation, retransmission, duties, subscriptions and peer selection. CL measurement needs no packet capture or peer lists.
 
-| OTLP item | Mapping |
-| --- | --- |
-| Payload | One `eth.cl.<field>` attribute per top-level `data.<field>`. Preserve nested maps/arrays, decimal nanoseconds, integer indices and missing markers. Disallow `eth.cl.data`, undeclared CL fields, PQ payload attributes and duplicate attribute/map keys. Retain unrelated metadata separately if needed. |
-| Envelope | Use existing resource and `eth.telemetry.*` mappings. LogRecord Timestamp holds source occurrence. Body is absent or a display-only string. TraceId/SpanId are optional. Keep collector callback/ObservedTimestamp separate and avoid deriving events from human logs. |
-| `error.type` | Use the non-`none` reason (otherwise the outcome) on publication `failed\|not_observed` and processing `rejected\|decode_error\|error\|dropped\|expired\|cancelled`. Omit it from other lifecycle outcomes and context. See [stage errors](cl-readiness.md#exact-record-shape). |
+For the [shared OTLP mapping](common.md#wire-representation), prefix each top-level `data.<field>` once with `eth.cl.`. Reject `eth.cl.data`, undeclared CL fields, PQ payload attributes and duplicate attribute or map keys. Preserve typed nested values and keep unrelated metadata separate.
+
+Set `error.type` to the non-`none` reason, or the outcome when no reason is available, on publication `failed|not_observed` and processing `rejected|decode_error|error|dropped|expired|cancelled`. Other lifecycle outcomes and context omit it. See also [stage errors](cl-readiness.md#exact-record-shape).
 
 ## Context and clocks
 
-| Type | Meaning |
-| --- | --- |
-| `Point` | `{process_id, unix_ns, mono_ns}` captured together at the source boundary. Both times are exact decimal nanoseconds. `mono_ns` uses a fixed process origin. A coarse clock remains coarse. |
-| `LocalRef` | `{process_id, id}`. All CL points and local references name the emitter. A restart uses a fresh process UUID and starts its own local IDs and monotonic origin. |
-| Context key | `(CL family, process_id, context_id)`. Use distinct CL and PQ contexts and IDs with a shared process-wide `event_seq`. CL requires no PQ prover metadata or changes to `pq.context`. |
-| Export identity | `(process_id, event_seq)`. Retried records keep their sequence and payload. A forwarding sidecar preserves the original resource, envelope, clocks and sequence. An adapter without that source identity cannot claim the baseline. |
+Use the [shared paired source clocks](common.md#source-clocks-and-missing-points). All CL points and `LocalRef` values name the emitter. Resolve context by family, process and context ID. Use distinct CL and PQ contexts and IDs with a shared process-wide `event_seq`. CL requires no PQ prover metadata or changes to `pq.context`. A forwarding sidecar must preserve the original resource, envelope, clocks and sequence to claim baseline coverage.
 
 Publish immutable context before dependent emission. Reannounce the identical record on reconnection. A new publication of unchanged context data may use a new sequence. Changed context data requires a new ID. Retain the observation's context on compatible attempts. Changed semantics require a new context and a real delivery to begin another receipt lifecycle.
 
@@ -31,7 +24,7 @@ Context declares chain genesis root/time and slot duration, client and instrumen
 
 For each kind declare supported receive sources and publication roles. In `description`, name exact code locations, boundary semantics, paths and outcomes for handoff, network result, receipt, decode, application validation, import, payload availability and EL result. Use `available` for actual hooks, `not_exposed` for applicable gaps, and `not_applicable` for operations absent from the path. Event reservation and SSE subscription alone provide no coverage. Declare API/RPC/self/replay paths independently and whether decompression, deduplication and the networking validation queue precede receipt (`yes|no|unknown`). Exclude unsupported or unknown boundary cohorts from complete-baseline comparisons.
 
-Set `clock.source_process_id` to the emitter and declare positive clock resolution. Capture actual wall time and keep wall steps. Preserve precision by avoiding floating point or reconstruction from an export-time anchor. Subtract monotonic times only within one process origin.
+Set `clock.source_process_id` to the emitter and declare positive clock resolution at its actual precision. Capture actual wall time including wall steps, without floating-point conversion or reconstruction from an export-time anchor.
 
 | Event | Source occurrence used for record Timestamp |
 | --- | --- |
@@ -58,7 +51,7 @@ Treat decoded fields as claims until validated. Use `{missing:"not_exposed"}` fo
 | `not_applicable` | No corresponding operation or identity for this path. Exclude that stage from comparisons. |
 | `not_decoded` | Whole-object metadata when decoding did not complete successfully. Local signed publication already has an object. |
 
-Keep a known receipt message unchanged on all its attempts. A receipt with message `not_exposed` may resolve to the stack ID on an attempt without changing the receipt row. An inapplicable receipt stays inapplicable. Different concrete IDs for one observation conflict. Attempt-level `not_exposed` supplies no new identity and can coexist with a concrete attempt ID if the original receipt ID was unexposed or its row is absent. Attempt-level `not_applicable` requires the same marker across the observation's attempts. Missing identity reduces matching coverage.
+Use [`check_causal_identity`](../tools/reference/cl_lifecycle.py#L252) for exact message and missing-marker compatibility across a first receipt and its attempts. Later evidence can resolve an unexposed receipt identity while preserving the original record. Missing identity limits matching coverage.
 
 When required observations are unavailable, omit the unsupported event/path and declare the gap. Preserve the other supported events and attempts for the same object. Use zero only for an observed zero.
 
@@ -74,16 +67,7 @@ Capture one summary per application handoff of a complete signed object, includi
 | `invoked` | Immediately before the actual networking-library call, after caller encoding/queues. May equal handoff on a direct call. Library-internal encoding/queues follow invocation. |
 | `returned` | Actual synchronous return or asynchronous result callback. A channel enqueue or its success cannot stand in for the result. |
 
-| Observation | Outcome and reason |
-| --- | --- |
-| Actual library success with both invocation and result points | `accepted/none`. This is library acceptance only. Bytes on wire, peer receipt and causal attribution need separate evidence. |
-| Actual library duplicate suppression | `duplicate_suppressed/duplicate` |
-| Definitive failure | `failed` with `no_peers\|queue_full\|encode_error\|invalid\|cancelled\|timeout\|other`. Use `failed/timeout` for an actual operation timeout with a definitive failure. |
-| Observation expires with no known result | `not_observed/timeout` and `returned = {missing:"not_exposed"}`, including while queued or encoding. |
-
-Use [`publication_at_opportunity`](../tools/reference/cl_lifecycle.py#L37) for closure. A result already known at the actual close opportunity takes precedence, including when the first opportunity follows the deadline. Without a known result, close on an explicitly observed result-observation timeout, or at the first opportunity at or after two slots from handoff. Capture terminal at closure. Telemetry closure leaves protocol work running and later results cannot change the summary.
-
-A confirmed pre-invocation failure has both points `not_reached`. If still pending at closure, mark invocation `not_reached` only when known unreached, and use `not_exposed` when invocation or its timing is unobservable. Use `not_applicable` if the library-stage distinction does not exist. The observation-timeout result always uses `returned=not_exposed`. A known success without both source points is an unsupported path.
+Supply the captured call points and any definitive library or local result to [`publication_at_opportunity`](../tools/reference/cl_lifecycle.py#L37). It defines the exact outcome, missing points and one-time closure decision, including when known results take precedence over observation expiry. Evaluate it at the actual source opportunity to close, including the first opportunity once the reference deadline is reached. Pass a definitive operation timeout as a failure and signal an observed timeout of the measurement separately. Library acceptance establishes neither bytes on wire nor peer receipt or origin. Telemetry expiry closes only the observation and leaves protocol work running. Declare a known success with unavailable required source timing as an unsupported path.
 
 | `role` | Origin evidence |
 | --- | --- |
@@ -101,11 +85,9 @@ API arrival, valid signatures, first observed publication and propagation peers 
 | `decode_started`, `decode_finished` | Active decode boundaries, including the actual failed return. Use `not_applicable` for predecoded RPC/API, resumed or zero-copy paths without a distinct decode. |
 | `validation_started`, `validation_finished` | Active application acceptance-check boundaries. Prior executor queueing is outside decode and validation. |
 
-Use [`observe_delivery`](../tools/reference/cl_lifecycle.py#L158) and [`bind_attempt`](../tools/reference/cl_lifecycle.py#L214). The `receipt` ID identifies the first observation of a distinct message in a compatible [window](#observation-windows). Later copies reuse it. Key by object kind, full topic and gossip ID within process and scope, without inferring identity from slots or roots.
+The receipt ID names the first observed delivery of a distinct message in a compatible [observation window](#observation-windows). Use [`observe_delivery`](../tools/reference/cl_lifecycle.py#L158) to decide whether an actual delivery emits a receipt. Retain its reference before export enqueue, and attempt the enqueue before application validation starts. Failed export can leave the retained reference unresolved. Set `source` to the actual path (`gossip|rpc|api|self|replay`). Declare per-delivery coverage for unkeyed observations. An ID first exposed on an attempt cannot retroactively deduplicate earlier receipts.
 
-Capture and try to enqueue the first receipt before application validation starts. Retain its reference before enqueue. Failed export can leave the retained reference unresolved. Set `source` to `gossip|rpc|api|self|replay` for the actual path. Without a key, carry per-delivery observations and declare the deduplication gap. An ID first exposed on an attempt does not retroactively deduplicate receipts.
-
-Each real processing attempt or retry carries the compatible first observation's token and original context, with a fresh attempt ID and its own admission, decode and validation points. A duplicate discarded before application processing has no attempt. An unresolved token must still identify an actual first observation. If no compatible binding is recoverable, omit the unsupported processing summary and declare/account for the gap. Preserve independent supported observations. Use the [bandwidth profile](bandwidth.md) for duplicate volume.
+Use [`bind_attempt`](../tools/reference/cl_lifecycle.py#L214) for each real processing attempt, whether on a later copy or a genuine retry. Allocate a fresh attempt ID and capture that attempt's own admission, decode and validation. Duplicates discarded before application processing add no attempt. If the binding is unavailable, omit the unsupported processing summary, account for the gap and preserve independent supported observations. Use the [bandwidth profile](bandwidth.md) to measure duplicate volume.
 
 | Disposition | Processing outcome |
 | --- | --- |
@@ -136,29 +118,25 @@ An uncaptured snapshot point can be `not_exposed` even when the context declares
 
 ### Observation windows
 
-Keep a message binding for observed slots `[s, s + 64)`, where `s` is its first observation. Normal expiry permits a new first receipt when history is complete. Use nondecreasing receiver slots independent of object claims. Binding hits leave expiry unchanged. Genuine retries can carry the binding beyond lookup expiry.
+The [reference window and key budget](../tools/reference/cl_lifecycle.py#L96-L97) are 64 receiver slots and 4,096 keys per process, including recovery markers. Supply nondecreasing slots from the receiver's timeline, independent of object claims. [`observation_key`](../tools/reference/cl_lifecycle.py#L144) defines the lookup key.
 
-Observation scope includes chain genesis and slot duration, protocol, variant and ID rule, source, mode and declared receipt/decode/validation boundaries, including preprocessing order and clock semantics. Carry the earlier context ID across a context change only with established equivalence of those semantics. Unknown boundaries cannot prove equivalence between different contexts. A new actual delivery under incompatible semantics starts its own window. Retrying old work under an incompatible scope does not synthesize a receipt.
+Scope covers chain genesis and slot duration, protocol, variant, ID rule, source, mode, receipt/decode/validation boundaries, preprocessing order and clock semantics. Use a distinct scope when equivalence across contexts is unknown. A compatible retry can carry the original reference past lookup expiry. Changed scope needs a new actual delivery to begin a first-observation window.
 
-Resolve concurrent copies with nonblocking lookup and reservation. Keep usable bindings. Extend the [loss horizon](../tools/reference/cl_lifecycle.py#L153) only when key evidence is lost. Use the expiry of an early-evicted entry or the current slot plus 64 when lookup or reservation fails. Scopes can share a horizon on the same slot timeline.
+Apply [`observe_delivery`](../tools/reference/cl_lifecycle.py#L158) to live entries, expiry, misses and recovery markers. Resolve competing copies with nonblocking lookup and reservation. Retire entries at expiry and keep usable bindings. When evicting key evidence early, pass its expiry to [`observation_loss_until`](../tools/reference/cl_lifecycle.py#L153). Scopes on the same receiver timeline may share a horizon. More precise bounded evidence can establish absence sooner.
 
-During recovery, store a marker without a receipt ID for an unproven miss. Later unproven copies may start another hidden window, so extend only that key's marker expiry to the current slot plus 64. Known in-window duplicates leave live entries unchanged and create a marker if none survives. Once the loss horizon expires, fresh misses can emit while active markers still suppress their own keys. Report withheld coverage separately from tracking failure. More precise bounded evidence can establish absence sooner.
+A recovery marker retains evidence for its key without carrying a receipt. A marker may still withhold a receipt for that key after general recovery. Report withheld coverage separately from tracking failure.
 
 ## Bounded state, loss and evidence
 
-- Track at most 4,096 receipt keys, including recovery markers, and 4,096 pending summaries per process. Optional [stage correlations](cl-readiness.md#async-ownership-ordering-and-bounded-state) share the pending budget. Publish telemetry limits independently of protocol limits.
-- Retire bindings and recovery markers at their [expiry](#observation-windows). Keep loss tracking bounded within the same telemetry budget.
+- Keep observation evidence and loss tracking within the [bounded observation budget](#observation-windows). Track at most 4,096 pending summaries per process, sharing that pending budget with optional [stage correlations](cl-readiness.md#async-ownership-ordering-and-bounded-state). Publish telemetry limits independently of protocol limits.
 - Apply [exporter health and shutdown rules](exporter-health.md#additive-cl-family-applicability). Account for pre-record loss (including contention or lost dedup/summary state), abandoned constructed records and correlation-detail loss at their respective boundaries. Equivalent metrics may be mapped. Flush captured summaries within the exporter shutdown deadline and count known losses.
 - Report uptime, sequence gaps, health and unresolved context/receipt joins together. A sequence gap alone establishes no loss cause.
 
 ### Offline record validation
 
-Apply shape and wire checks before joining. These invariants concern recorded facts, regardless of arrival order.
+Apply shape and wire checks before joining. [`check`](../tools/cl.py#L18) covers recorded source identity, occurrence and monotonic ordering. Wall-time order is unrestricted. [`check_sequence`](../tools/cl.py#L70) covers retry identity, lifecycle IDs, context/coverage consistency and resolved receipt timing.
 
-1. Require source process identity on all captured points and local refs. Check occurrence against its source point. Require nondecreasing monotonic order across observed publication points and across admission, decode, validation and terminal for an attempt. All snapshot points are at or before terminal. Wall-time order is unrestricted.
-2. Deduplicate identical exports by process/sequence and flag conflicting records. Require distinct lifecycle IDs in each process and event type and unchanged data for each context key. With context present, check kind and the declared receipt source or publication role where applicable.
-3. Use [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L297) to compare known claims on shared causal refs and same-process/context message keys even without their receipt or context rows. Across different contexts, qualify by compatible network and message-ID evidence or an actual shared causal reference. Unknown fields supply no conflicting claim.
-4. With a resolved receipt, check mono ordering to observed processing boundaries. Apply the [native stage link rules](cl-readiness.md#offline-stage-links) for optional refs, retaining unresolved IDs and missing markers. Preserve conflicts through [storage and queries](../guides/ingestion.md#cl-object-ingestion).
+Use [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L297) for known claims on carried causal refs and same-context message keys, even if the receipt or context rows are missing. Compare across contexts only with compatible network and message-ID evidence or an actual shared causal reference. Apply the [native stage link rules](cl-readiness.md#offline-stage-links) to optional refs. Preserve unresolved IDs, missing markers and conflicts through [storage and queries](../guides/ingestion.md#cl-object-ingestion).
 
 [Fixture validators](../guides/tooling.md#static-and-round-trip-checks) check selected invariants. Receipt enqueue ordering, real expiry opportunities, complete coverage and bounded nonblocking capture require [source and canary evidence](../guides/implementing-cl.md#acceptance).
 

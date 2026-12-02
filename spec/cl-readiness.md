@@ -39,23 +39,15 @@ Declare actual post-EL or post-import DA gates in `coverage.hooks.payload_availa
 
 ## Async ownership, ordering and bounded state
 
-```python
-def on_actual_native_result(work, result):
-    observed = capture_at_result()
-    receipt, attempt = actual_unambiguous_refs_if_carried(work)
-    try_emit(object_stage, fresh_local_ref(), work.decoded_identity,
-             stage_context_at_observation(), receipt, attempt, result, observed)
-```
+Capture the paired clock and stage context at the actual result and emit it once with a fresh ID. Distinct EL requests or real retries producing new results get fresh IDs. Preserve non-final `syncing` and `accepted` alongside any later actual `valid`/`invalid` results. Cached reads add no results or timing points. Cache replay after restart without original source timing is outside coverage. Later fork-choice verdicts require a separate labeled source. Avoid inferring definitive-validity time from a later cache read.
 
-Emit each actual result once. Distinct EL requests or real retries producing new results get fresh IDs. Preserve non-final `syncing` and `accepted` alongside any later actual `valid`/`invalid` results. Cached reads add no results or timing points. Cache replay after restart without original source timing is outside coverage. Later fork-choice verdicts require a separate labeled source. Avoid inferring definitive-validity time from a later cache read.
-
-Carry cheap refs through existing work where practical. Shared work with ambiguous receipt ownership keeps missing refs and can join by qualified object identity in analysis. Correlation tracking shares the [4,096 pending budget](cl.md#bounded-state-loss-and-evidence). Evict only telemetry state, then keep later valid results with missing refs when necessary. Count correlation loss separately from record loss and apply the [exporter bounds](exporter-health.md#additive-cl-family-applicability). Avoid prolonging object lifetime for telemetry.
+Carry cheap refs through existing work where practical. Shared work with ambiguous receipt ownership keeps missing refs and can join by qualified object identity in analysis. Correlation tracking shares the [pending-summary budget](cl.md#bounded-state-loss-and-evidence). Evict only telemetry state, then keep later valid results with missing refs when necessary. Count correlation loss separately from record loss and apply the [exporter bounds](exporter-health.md#additive-cl-family-applicability). Avoid prolonging object lifetime for telemetry.
 
 Gossip validation, DA, EL and import are independent. DA and EL may overlap or finish in either order. Stages can occur after summary closure and beyond its two-slot deadline. Timers and shutdown do not manufacture native outcomes. Abrupt shutdown or loss leaves outcomes unknown. Capture actual cancellation when observed. Internal steps without an applicable stage result need no additional event.
 
 ### Offline stage links
 
-If context is present, the corresponding declared hook must be `available`. Use [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L297) for known node, kind, network and object/message claims on carried refs. Repeated claims about one attempt must agree on its receipt even when the attempt is missing. A stage may omit its own message ID. Older compatible receipt/attempt contexts are allowed. When a target resolves, require `observed.mono_ns >= received.mono_ns` or `admitted.mono_ns` respectively. Apply these checks independently of row arrival order.
+Apply [`check_readiness_sequence`](../tools/readiness.py#L5) for declared hook applicability and monotonic ordering to resolved receipt or admission points. [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L297) checks carried causal claims even when their target rows are missing. A stage may omit its own message ID and may reference earlier compatible receipt or attempt contexts. Arrival order does not change these checks.
 
 ## CL readiness conformance
 
