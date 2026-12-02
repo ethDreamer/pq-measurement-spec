@@ -25,6 +25,7 @@ Run from the repository root:
 python tools/validate.py
 python tools/build_registry.py --check
 python tools/build_cl_registry.py --check
+python tools/validate_readiness.py
 weaver registry check -r registry --future
 weaver registry generate markdown docs -r registry
 ```
@@ -78,3 +79,6 @@ For operational Prometheus conformance, run the [exporter-health acceptance scen
 - [Weaver 0.28.0 documentation](https://github.com/open-telemetry/weaver/tree/v0.28.0) — pinned registry/generation/live-check behavior used here.
 
 The CL projection is generated independently by `tools/build_cl_registry.py` into `registry/cl.yaml`; it leaves the PQ projection unchanged. Validate nested CL payloads with `cl.schema.json` and semantic joins with `tools/cl.py`. Registry package version 0.4.0 adds event definitions without changing wire envelope 0.3. The combined validator and live fixture check include CL records and mixed PQ/CL transport. New-family context, origin, whole-object boundaries and rollout requirements are defined in [CL.md](CL.md).
+
+
+Registry 0.5.0 adds the optional native readiness shape; `tools/validate_readiness.py` checks late/parallel stage results, optional source references and error outcomes. `tools/validate.py` includes these checks. Live fixture checks also send `readiness.examples.json`; use `--negative --negative-family cl-readiness` to remove the required native observation point. Existing PQ and four-event CL shape fixtures are unchanged. This validates syntax/correlation, not hook placement or native-stage coverage.

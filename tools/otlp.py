@@ -3,7 +3,7 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 from opentelemetry.proto.common.v1.common_pb2 import AnyValue, KeyValue
 
 VERSION = "eth.telemetry/0.3"
-CL_EVENTS = {"eth.cl." + n for n in ("context", "object_published", "object_received", "object_processed")}
+CL_EVENTS = {"eth.cl." + n for n in ("context", "object_published", "object_received", "object_processed", "object_stage")}
 
 def payload_prefix(name):
     if name in CL_EVENTS:
@@ -17,6 +17,7 @@ META = {k: f"eth.telemetry.{k}" for k in
 RESOURCE = {"node_id": "eth.node.id", "service_name": "service.name",
             "process_id": "service.instance.id"}
 FAILURES = {
+    "eth.cl.object_stage": ("outcome", {"invalid", "error", "cancelled"}),
     "eth.cl.object_published": ("outcome", {"failed", "not_observed"}),
     "eth.cl.object_processed": ("outcome", {"rejected", "decode_error", "error", "dropped", "expired", "cancelled"}),
     "pq.aggregate_processed": ("validation_outcome", {"rejected", "error", "dropped", "expired", "cancelled"}),
@@ -91,7 +92,7 @@ def encode(records, display_body=None):
         resource.resource.attributes.extend(attributes({wire: record[key] for key, wire in RESOURCE.items()}))
         scope = resource.scope_logs.add()
         scope.scope.name = "eth.telemetry.spec.fixtures"
-        scope.scope.version = "0.4.0"
+        scope.scope.version = "0.5.0"
         log = scope.log_records.add()
         log.event_name = record["event_name"]
         log.time_unix_nano = int(record["timestamp_unix_ns"])

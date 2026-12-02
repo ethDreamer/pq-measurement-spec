@@ -91,6 +91,28 @@ First complete-object application receipt before application validation.
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
 | `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
 
+## `eth.cl.object_stage`
+
+Actual native import, data-availability or EL result independent of gossip-attempt closure.
+
+| Attribute | Type | Presence | Meaning |
+| --- | --- | --- | --- |
+| `error.type` | `string` | conditional; see contract | Bounded failure reason or outcome derived by the event contract; standard OpenTelemetry error classification. |
+| `eth.cl.message` | `any` | required | Message; precise occurrence and nested constraints are defined in CL.md and cl.schema.json. |
+| `eth.cl.object` | `any` | required | Object; precise occurrence and nested constraints are defined in CL.md and cl.schema.json. |
+| `eth.cl.object_kind` | `string` | required | Object kind; precise occurrence and nested constraints are defined in CL.md and cl.schema.json. |
+| `eth.cl.observed` | `any` | required | Observed; precise occurrence and nested constraints are defined in CL.md and cl.schema.json. |
+| `eth.cl.outcome` | `string` | required | Outcome; precise occurrence and nested constraints are defined in CL.md and cl.schema.json. |
+| `eth.cl.reason` | `string` | required | Reason; precise occurrence and nested constraints are defined in CL.md and cl.schema.json. |
+| `eth.cl.related_attempt` | `any` | required | Related attempt; precise occurrence and nested constraints are defined in CL.md and cl.schema.json. |
+| `eth.cl.related_receipt` | `any` | required | Related receipt; precise occurrence and nested constraints are defined in CL.md and cl.schema.json. |
+| `eth.cl.stage` | `string` | required | Stage; precise occurrence and nested constraints are defined in CL.md and cl.schema.json. |
+| `eth.cl.stage_id` | `any` | required | Stage id; precise occurrence and nested constraints are defined in CL.md and cl.schema.json. |
+| `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
+| `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
+| `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
+| `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
+
 ## `pq.aggregate_processed`
 
 Terminal observation of a validation attempt and its proposal-pool outcome.

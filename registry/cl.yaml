@@ -105,7 +105,7 @@ groups:
     brief: Outcome; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
     stability: development
     examples:
-    - accepted
+    - success
   - id: eth.cl.reason
     type: string
     brief: Reason; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
@@ -153,6 +153,28 @@ groups:
   - id: eth.cl.admitted
     type: any
     brief: Admitted; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.stage_id
+    type: any
+    brief: Stage id; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.related_receipt
+    type: any
+    brief: Related receipt; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.related_attempt
+    type: any
+    brief: Related attempt; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+  - id: eth.cl.stage
+    type: string
+    brief: Stage; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
+    stability: development
+    examples:
+    - import
+  - id: eth.cl.observed
+    type: any
+    brief: Observed; precise occurrence and nested constraints are defined in CL.md and cl.schema.json.
     stability: development
 - id: event.eth.cl.context
   type: event
@@ -301,6 +323,46 @@ groups:
   - ref: eth.cl.readiness
     requirement_level: required
   - ref: eth.cl.admitted
+    requirement_level: required
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in CL.md; derived from reason or
+        outcome.
+  note: No structured Body. Validate cl.schema.json plus lifecycle invariants in CL.md; Weaver does not establish
+    actual hook coverage.
+- id: event.eth.cl.object_stage
+  type: event
+  name: eth.cl.object_stage
+  brief: Actual native import, data-availability or EL result independent of gossip-attempt closure.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.cl.stage_id
+    requirement_level: required
+  - ref: eth.cl.object_kind
+    requirement_level: required
+  - ref: eth.cl.object
+    requirement_level: required
+  - ref: eth.cl.message
+    requirement_level: required
+  - ref: eth.cl.related_receipt
+    requirement_level: required
+  - ref: eth.cl.related_attempt
+    requirement_level: required
+  - ref: eth.cl.stage
+    requirement_level: required
+  - ref: eth.cl.observed
+    requirement_level: required
+  - ref: eth.cl.outcome
+    requirement_level: required
+  - ref: eth.cl.reason
     requirement_level: required
   - ref: error.type
     requirement_level:

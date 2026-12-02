@@ -1,4 +1,12 @@
 {
+  "cl_readiness": {
+    "records": 14,
+    "stage_records": 6,
+    "negative_cases": 12,
+    "late_and_parallel_stages": "passed",
+    "reordering_retry_unresolved_refs": "passed",
+    "protobuf_roundtrip": "passed"
+  },
   "cl_family": {
     "examples": 8,
     "valid_shapes": 13,
@@ -30,82 +38,66 @@
     "generated_docs": "passed"
   },
   "live_check": {
-    "records_observed": 74,
+    "records_observed": 80,
     "advice_levels": {
-      "improvement": 1367,
-      "information": 191
+      "improvement": 1463,
+      "information": 196
     },
     "events_observed": {
-      "pq.context": 2,
-      "pq.duty_scheduled": 2,
-      "pq.operation_admitted": 4,
-      "pq.operation_completed": 12,
-      "pq.aggregate_published": 4,
-      "pq.aggregate_received": 2,
-      "pq.aggregate_processed": 20,
-      "pq.duty_completed": 2,
-      "pq.aggregate_traffic": 3,
-      "pq.validation_batch": 2,
-      "eth.cl.context": 2,
       "eth.cl.object_published": 7,
-      "eth.cl.object_received": 4,
-      "eth.cl.object_processed": 8
-    },
-    "note": "Current mixed PQ/CL fixture-only loopback OTLP/gRPC. Positive exit 0; required-field negatives exit 1. Development/optional-field advisories expected. This replaces prior PQ-only fixture evidence, not deployed-client evidence."
-  },
-  "live_check_negative": {
-    "records_observed": 74,
-    "advice_levels": {
-      "improvement": 1366,
-      "violation": 1,
-      "information": 191
-    },
-    "events_observed": {
-      "pq.context": 2,
-      "pq.duty_scheduled": 2,
-      "pq.operation_admitted": 4,
-      "pq.operation_completed": 12,
-      "pq.aggregate_published": 4,
       "pq.aggregate_received": 2,
-      "pq.aggregate_processed": 20,
-      "pq.duty_completed": 2,
-      "pq.aggregate_traffic": 3,
       "pq.validation_batch": 2,
-      "eth.cl.context": 2,
-      "eth.cl.object_published": 7,
+      "pq.duty_completed": 2,
       "eth.cl.object_received": 4,
-      "eth.cl.object_processed": 8
+      "pq.aggregate_traffic": 3,
+      "pq.operation_admitted": 4,
+      "pq.context": 2,
+      "pq.operation_completed": 12,
+      "eth.cl.object_stage": 6,
+      "pq.aggregate_processed": 20,
+      "pq.aggregate_published": 4,
+      "eth.cl.context": 2,
+      "eth.cl.object_processed": 8,
+      "pq.duty_scheduled": 2
     },
-    "note": "Current mixed PQ/CL fixture-only loopback OTLP/gRPC. Positive exit 0; required-field negatives exit 1. Development/optional-field advisories expected. This replaces prior PQ-only fixture evidence, not deployed-client evidence."
+    "exit": 0,
+    "note": "Local mixed-family format fixtures, not a single causal lifecycle or live client/Xatu coverage. Development/optional-field advisories expected."
   },
-  "live_check_cl_negative": {
-    "records_observed": 74,
+  "live_check_readiness_negative": {
+    "records_observed": 80,
     "advice_levels": {
-      "improvement": 1366,
-      "information": 191,
+      "improvement": 1462,
+      "information": 196,
       "violation": 1
     },
     "events_observed": {
-      "pq.context": 2,
-      "pq.duty_scheduled": 2,
-      "pq.operation_admitted": 4,
-      "pq.operation_completed": 12,
       "pq.aggregate_published": 4,
-      "pq.aggregate_received": 2,
       "pq.aggregate_processed": 20,
-      "pq.duty_completed": 2,
-      "pq.aggregate_traffic": 3,
-      "pq.validation_batch": 2,
-      "eth.cl.context": 2,
       "eth.cl.object_published": 7,
+      "eth.cl.object_stage": 6,
+      "pq.duty_completed": 2,
       "eth.cl.object_received": 4,
-      "eth.cl.object_processed": 8
+      "pq.operation_admitted": 4,
+      "pq.context": 2,
+      "pq.aggregate_traffic": 3,
+      "eth.cl.object_processed": 8,
+      "pq.operation_completed": 12,
+      "eth.cl.context": 2,
+      "pq.aggregate_received": 2,
+      "pq.validation_batch": 2,
+      "pq.duty_scheduled": 2
     },
-    "note": "Current mixed PQ/CL fixture-only loopback OTLP/gRPC. Positive exit 0; required-field negatives exit 1. Development/optional-field advisories expected. This replaces prior PQ-only fixture evidence, not deployed-client evidence."
+    "exit": 1,
+    "note": "Local mixed-family format fixtures, not a single causal lifecycle or live client/Xatu coverage. Development/optional-field advisories expected."
+  },
+  "prior_fixture_evidence": {
+    "commit": "90c99625547d6d0d411662acff952350d48068a4",
+    "file": "validation.json",
+    "note": "Prior registry0.4 PQ/CL required-field-negative loopback evidence retained at the published base commit. Current positive loopback includes those unchanged event families plus stage records."
   },
   "validation_environment": {
-    "python": "Python 3.13; tools/requirements.txt",
+    "python": "Python3.13; tools/requirements.txt",
     "weaver": "0.28.0",
-    "scope": "Static and local-loopback fixtures only; no client or Xatu deployment test."
+    "scope": "Static and local loopback fixtures only."
   }
 }

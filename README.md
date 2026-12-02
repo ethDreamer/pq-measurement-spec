@@ -1,6 +1,6 @@
 # Ethereum telemetry events — PQ and CL object families
 
-**Wire envelope 0.3 · Registry 0.4.0 · 1 December 2026**
+**Wire envelope 0.3 · Registry 0.5.0 · 1 December 2026**
 
 This repository defines a reusable OpenTelemetry event envelope, the `pq.*` measurement family and the independently enabled [`eth.cl.*` consensus-object timing family](CL.md). Both use the unchanged `eth.telemetry/0.3` envelope, identity and OTLP Logs configuration. The PQ contract below is unchanged; CL has its own context, schema and `cl` selector. Other families, including `eth.el.*`, are not defined or enabled. This is an experimental community registry, not an upstream OpenTelemetry standard.
 
@@ -21,7 +21,7 @@ Every record has these required fields:
 | Field | Type and meaning |
 | --- | --- |
 | `schema_version` | Literal `eth.telemetry/0.3`. |
-| `event_name` | Registered event name; the PQ schema defines the ten `pq.*` events below; [CL.md](CL.md) defines four independently dispatched CL events. |
+| `event_name` | Registered event name; the PQ schema defines the ten `pq.*` events below; [CL.md](CL.md) defines four base CL events and [CL_READINESS.md](CL_READINESS.md) adds the optional native stage event. |
 | `node_id` | Stable, operator-assigned logical node/group identity. For PQ, shared by an associated BN and VC/prover. |
 | `service_name` | Nonempty service identity, mapped to standard `service.name`; identify the client and role, for example `lighthouse-bn`. |
 | `process_id` | UUID generated on each emitting process start. |
@@ -257,7 +257,7 @@ All clients expose:
 --telemetry-events=pq
 ```
 
-The value is a comma-separated list of registered event-family selectors, with no whitespace; selectors are case-sensitive. The registered selectors are `pq`, selecting all applicable `pq.*` events, and `cl`, selecting the four [CL object events](CL.md). `pq,cl` explicitly enables both; `pq` alone is unchanged. The option may occur once; duplicate option occurrences are a configuration error. Omission disables these event hooks and export. Empty values/items, unknown selectors and wildcards are startup configuration errors; repeated selectors within the list are idempotent. This version does not enable future families implicitly. Clients may support more registered families in later versions without changing the envelope.
+The value is a comma-separated list of registered event-family selectors, with no whitespace; selectors are case-sensitive. The registered selectors are `pq`, selecting all applicable `pq.*` events; `cl`, selecting the four [CL object events](CL.md); and `cl-readiness`, selecting those four plus the [native stage-result event](CL_READINESS.md). `pq,cl-readiness` includes PQ and native readiness; `cl,cl-readiness` is an idempotent union. `pq,cl` explicitly enables the original two families; `pq` alone is unchanged. The option may occur once; duplicate option occurrences are a configuration error. Omission disables these event hooks and export. Empty values/items, unknown selectors and wildcards are startup configuration errors; repeated selectors within the list are idempotent. This version does not enable future families implicitly. Clients may support more registered families in later versions without changing the envelope.
 
 This switch enables **measurement events only**. It must not implicitly enable general tracing, ordinary-log export, extra subnet subscriptions or observer proving experiments. Existing metrics are unaffected. `OTEL_*` variables configure transport/resources but do not, by themselves, enable these event hooks. Traces and ordinary application logs have their own switches. Trace sampling must not sample or suppress measurement events; queue/size/export losses remain explicitly counted.
 
@@ -327,7 +327,7 @@ The router reconstructs the normalized record before JSON Schema and lifecycle v
 
 ### Registry and compatibility
 
-[registry/](registry/) is a Weaver semantic-convention registry for the shared metadata/resources, all ten PQ events and four CL object events. [REGISTRY.md](REGISTRY.md) gives pinned commands for checking it, generating documentation and live-checking real OTLP. Scalar types and event attribute requirements are registered. Structurally meaningful maps/arrays use `any` in Weaver 0.28; **the JSON Schema remains required for their nested structure, conditional fields, ranges and lifecycle checks**. Weaver does not prove cross-client gossip-ID compatibility or correct measurement hooks.
+[registry/](registry/) is a Weaver semantic-convention registry for the shared metadata/resources, all ten PQ events and five CL object events. [REGISTRY.md](REGISTRY.md) gives pinned commands for checking it, generating documentation and live-checking real OTLP. Scalar types and event attribute requirements are registered. Structurally meaningful maps/arrays use `any` in Weaver 0.28; **the JSON Schema remains required for their nested structure, conditional fields, ranges and lifecycle checks**. Weaver does not prove cross-client gossip-ID compatibility or correct measurement hooks.
 
 Version **0.3** makes decoded metadata explicit and requires bounded signer bitlists (or explicit field gaps) on aggregate summaries. It removes optional metadata from first-receipt records, keeping that hook before decoding. This strengthens the strict **0.2** schema incompatibly, so the wire version and registry version advance to `eth.telemetry/0.3` and `0.3.0`. The envelope layout, OTLP mapping, enable flag, event names and transport settings stay the same. The prior [0.2 contract is preserved at commit 54e255b](https://github.com/ethDreamer/pq-measurement-spec/tree/54e255b742ef6046262ffca48193682fc80f7452). Do not relabel 0.2 records or infer missing bitlists from counts; route by the declared version. Mixed-version timing comparisons may use genuinely equivalent fields, but report metadata/signer coverage separately.
 
@@ -355,3 +355,8 @@ The measurement boundaries incorporate source-hook feasibility reviews of Lighth
 ### Additive CL registry release
 
 Registry package **0.4.0** adds the independently dispatched [CL object family](CL.md) under shared wire envelope `eth.telemetry/0.3`. `schema.json`, PQ fixtures and PQ required-field semantics remain unchanged. `cl.schema.json` is separate; `pq.context` never resolves CL context references. Deploy receiver/schema/storage support before selecting `cl`; older receivers may acknowledge and discard unsupported names. Changing shared envelope fields or existing PQ/context semantics would require a separate compatibility decision, which this addition does not make.
+
+
+### Additive native readiness extension
+
+Registry **0.5.0** adds `eth.cl.object_stage` and the explicit `cl-readiness` selector for native import, data-availability and EL results, including results after a processing summary closes. Existing `cl` behavior, event shapes, optional snapshot semantics and wire `eth.telemetry/0.3` remain unchanged. [CL_READINESS.md](CL_READINESS.md) defines the stronger opt-in coverage profile and compatibility/rollout requirements. Source-hook conformance and actual storage acceptance remain required.
