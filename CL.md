@@ -2,7 +2,7 @@
 
 The `cl` family measures signed beacon blocks and signed execution-payload envelopes. Its events are `eth.cl.context`, `eth.cl.object_published`, `eth.cl.object_received`, `eth.cl.object_processed` and [`eth.cl.object_stage`](CL_READINESS.md).
 
-[cl.schema.json](cl.schema.json) defines exact record shape under `eth.telemetry/0.4`. The capture tables and pseudocode here and in [CL_READINESS.md](CL_READINESS.md) specify source behavior. Pseudocode operates on observations of existing client work. It prescribes no client data structures or task scheduling. See the [implementation checklist](CL_IMPLEMENTATION.md) and [wire migration guide](SCHEMA_0_4.md).
+[cl.schema.json](cl.schema.json) defines exact record shape under `eth.telemetry/0.4`. The capture tables, linked reference functions and [native stage rules](CL_READINESS.md) specify source behavior using observations of existing client work. Clients choose their own data structures and scheduling. See the [implementation checklist](CL_IMPLEMENTATION.md) and [wire migration guide](SCHEMA_0_4.md).
 
 ## Enablement and export
 
@@ -58,7 +58,7 @@ Treat decoded fields as claims until validated. Use `{missing:"not_exposed"}` fo
 | `not_applicable` | No corresponding operation or identity for this path. Exclude that stage from comparisons. |
 | `not_decoded` | Whole-object metadata when decoding did not complete successfully. Local signed publication already has an object. |
 
-Keep a known receipt message unchanged on all its attempts. A receipt with message `not_exposed` may resolve to the stack ID on an attempt without changing the receipt row. Different resolved IDs for one receipt conflict. A `not_applicable` receipt message cannot resolve to a gossip ID. Missing identity reduces matching coverage.
+Keep a known receipt message unchanged on all its attempts. A receipt with message `not_exposed` may resolve to the stack ID on an attempt without changing the receipt row. An inapplicable receipt stays inapplicable. Different concrete IDs for one delivery conflict. Attempt-level `not_exposed` supplies no new identity and can coexist with a concrete attempt ID if the original receipt ID was unexposed or its row is absent. Attempt-level `not_applicable` requires the same marker across that delivery's attempts. Missing identity reduces matching coverage.
 
 When required observations are unavailable, omit the unsupported event/path and declare the gap. Preserve the other supported events and attempts for the same object. Use zero only for an observed zero.
 
@@ -78,10 +78,12 @@ Capture one summary per application handoff of a complete signed object, includi
 | --- | --- |
 | Actual library success with both invocation and result points | `accepted/none`. This is library acceptance only. Bytes on wire, peer receipt and causal attribution need separate evidence. |
 | Actual library duplicate suppression | `duplicate_suppressed/duplicate` |
-| Known ordinary failure | `failed` with `no_peers\|queue_full\|encode_error\|invalid\|cancelled\|other` |
-| Result timeout | `not_observed/timeout`, `returned = {missing:"not_exposed"}`. Protocol work may still succeed or fail. |
+| Definitive failure | `failed` with `no_peers\|queue_full\|encode_error\|invalid\|cancelled\|timeout\|other`. Use `failed/timeout` for an actual operation timeout with a definitive failure. |
+| Observation expires with no known result | `not_observed/timeout` and `returned = {missing:"not_exposed"}`, including while queued or encoding. |
 
-If handoff terminates without reaching the library, mark invocation and return `not_reached`. Use `not_exposed` for unobservable boundaries and `not_applicable` for a dissemination implementation without that library-stage distinction.
+Use [`publication_at_opportunity`](tools/cl_lifecycle.py#L37) for closure. A result already known at the actual close opportunity takes precedence, including when the first opportunity follows the deadline. Without a known result, close on an explicitly observed result-observation timeout, or at the first opportunity at or after two slots from handoff. Capture terminal at closure. Telemetry closure leaves protocol work running and later results cannot change the summary.
+
+A confirmed pre-invocation failure has both points `not_reached`. If still pending at closure, mark invocation `not_reached` only when known unreached, and use `not_exposed` when invocation or its timing is unobservable. Use `not_applicable` if the library-stage distinction does not exist. The observation-timeout result always uses `returned=not_exposed`. A known success without both source points is an unsupported path.
 
 | `role` | Origin evidence |
 | --- | --- |
@@ -99,21 +101,11 @@ API arrival, valid signatures, first observed publication and propagation peers 
 | `decode_started`, `decode_finished` | Active decode boundaries, including the actual failed return. Use `not_applicable` for predecoded RPC/API, resumed or zero-copy paths without a distinct decode. |
 | `validation_started`, `validation_finished` | Active application acceptance-check boundaries. Prior executor queueing is outside decode and validation. |
 
-```python
-def on_complete_delivery(delivery, received):
-    receipt, context = retain_delivery_identity(delivery)
-    if is_first_receipt(delivery) and received_is_observable(received):
-        try_emit(object_received, receipt, context, received)
+Use [`observe_delivery`](tools/cl_lifecycle.py#L105) and [`bind_attempt`](tools/cl_lifecycle.py#L125). Each actual complete delivery gets a fresh stable receipt token and its context. Deduplicate first-receipt rows by `(object_kind, full topic, gossip_id)` within [retention](#bounded-state-loss-and-evidence). Distinct keys stay distinct even with equal slot/root. Without a stable message key, emit per actual delivery and declare the dedup gap. Suppress a duplicate when actual evidence identifies it, including after tracking loss.
 
-def on_attempt_admission(delivery, admitted):
-    if has_actual_delivery_ref(delivery):
-        attempt = fresh_local_ref()
-        observe_attempt(attempt, delivery.receipt, delivery.context, admitted)
-```
+Capture and try to enqueue an observable first receipt before application validation starts. Allocate the token before the enqueue attempt. Use source `gossip|rpc|api|self|replay`; mark replay deliveries as replay.
 
-Capture and try to enqueue an observable first receipt before application validation starts. Allocate its reference before enqueue. Deduplicate receipt observations by `(object_kind, full topic, gossip_id)` within [retention](#bounded-state-loss-and-evidence). With no stable message key, allocate a reference per actual complete delivery and declare the dedup gap. Distinct message IDs remain distinct even when slot/root agrees. Use source `gossip|rpc|api|self|replay`; mark replay deliveries as replay.
-
-Emit one processing summary for each actual representable attempt. Each real retry gets a fresh attempt and admission, with the same stable receipt reference and context. Reprocessing adds no receipt. Keep disjoint intervals separate. A lost receipt row leaves the genuine reference unresolved. The required processing receipt reference has no missing marker or placeholder.
+Every representable processing attempt carries its actual delivery's token and context, including when deduplication suppresses that delivery's receipt row or export loses it. Preserve such unresolved references without inferring their cause. A retry of the same delivery keeps its token and original context, adds its own admission and fresh attempt ID, and adds no receipt. Keep disjoint intervals separate. The required receipt reference has no missing marker or placeholder.
 
 | Disposition | Processing outcome |
 | --- | --- |
@@ -125,20 +117,9 @@ Emit one processing summary for each actual representable attempt. Each real ret
 
 Use schema-bounded reasons and a non-`none` reason for failure. No exception text or payload is required.
 
-### Summary closure
+### Processing summary closure
 
-```python
-def on_summary_close(summary, terminal):
-    disposition = summary.observed_disposition
-    if summary.is_processing and still_running_at_expiry(summary):
-        disposition = ("expired", "timeout")
-    elif summary.is_publication and result_timed_out(summary):
-        disposition = ("not_observed", "timeout")
-        summary.returned = missing("not_exposed")
-    try_emit(freeze_summary(summary, disposition, terminal))
-```
-
-Close after the observed disposition and any selected readiness observations, by `anchor.mono_ns + 2 * slot_duration_ns` or at the first scheduler opportunity after expiry. Use handoff for the publication anchor and this attempt's admission for processing. Capture actual terminal at closure. Close once, without cancelling or rescheduling protocol work. Later native results neither mutate it nor create a processing attempt. Only real reprocessing creates a new attempt.
+Close after the observed disposition and selected readiness observations, by two slots from this attempt's admission or at the first scheduler opportunity after expiry. A still-running attempt at expiry closes as `expired/timeout`. Capture actual terminal. Close once, without cancelling or rescheduling protocol work. Later native results leave the summary unchanged and do not create a processing attempt.
 
 ### Readiness snapshot
 
@@ -166,8 +147,8 @@ Apply shape and wire checks before joining. These invariants concern recorded fa
 
 1. Require source process identity on all captured points and local refs. Check occurrence against its source point. Require nondecreasing monotonic order across observed publication points and across admission, decode, validation and terminal for an attempt. All snapshot points are at or before terminal. Wall-time order is unrestricted.
 2. Deduplicate identical exports by process/sequence and flag conflicting records. Require distinct lifecycle IDs in each process and event type and unchanged data for each context key. With context present, check kind and the declared receipt source or publication role where applicable.
-3. When receipt resolves, check process-qualified identity, kind, context, message rules and mono ordering from receipt to observed processing boundaries. Unresolved IDs can remain unresolved. [Native stage links](CL_READINESS.md#async-ownership-ordering-and-bounded-state) permit related older contexts. Preserve absent optional refs as explicit markers.
-4. Compare known identities where matching is qualified. An unavailable root supplies no conflicting identity. Preserve conflicts and unresolved references through [storage and queries](INGESTION.md#cl-object-family-addition).
+3. Use [`check_partial_identity`](tools/cl_lifecycle.py#L208) to compare known claims on shared causal refs and same-process/context message keys even without their receipt or context rows. Across different contexts, qualify by compatible network and message-ID evidence or an actual shared causal reference. Unknown fields supply no conflicting claim.
+4. With a resolved receipt, check mono ordering to observed processing boundaries. Apply the [native stage link rules](CL_READINESS.md#offline-stage-links) for optional refs, retaining unresolved IDs and missing markers. Preserve conflicts through [storage and queries](INGESTION.md#cl-object-family-addition).
 
 [Fixture validators](REGISTRY.md#static-and-round-trip-checks) check selected invariants. Receipt enqueue ordering, real expiry opportunities, complete coverage and bounded nonblocking capture require [source and canary evidence](CL_IMPLEMENTATION.md#acceptance).
 

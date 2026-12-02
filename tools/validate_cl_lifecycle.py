@@ -1,12 +1,21 @@
 """Exercise connected CL records through the shared schema, joins, and OTLP mapper."""
 import json
 from copy import deepcopy
+from itertools import permutations
 from pathlib import Path
 
 from jsonschema import ValidationError
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 
 from cl import check
+from cl_lifecycle import (
+    Point,
+    PublicationResult,
+    bind_attempt,
+    message_key,
+    observe_delivery,
+    publication_at_opportunity,
+)
 from otlp import decode, encode
 from readiness import check_readiness_sequence
 
@@ -100,6 +109,168 @@ def expect_error(records, reason=None, field=None):
         assert list(error.absolute_path) == ["data", field], error
     else:
         raise AssertionError(f"Expected rejection for {reason or field}")
+
+
+def check_publication_closure():
+    context, _, publication = json.loads((ROOT / "cl.examples.json").read_text())[:3]
+    handoff = Point(**publication["data"]["handoff"])
+    invoked = Point(**publication["data"]["invoked"])
+    slot_ns = int(context["data"]["chain"]["slot_duration_ns"])
+
+    def at(elapsed_ns, invocation="not_reached", result=None, **kwargs):
+        # Deliberately step the wall clock backwards across closure.
+        now = Point(handoff.process_id, str(int(handoff.unix_ns) - 1), str(int(handoff.mono_ns) + elapsed_ns))
+        return publication_at_opportunity(handoff, now, slot_ns, invocation, result, **kwargs)
+
+    deadline = 2 * slot_ns
+    assert at(deadline - 1) is None
+    closures = []
+    for invocation in ("not_reached", "not_exposed", "not_applicable", invoked):
+        closed = at(deadline, invocation)
+        assert (closed.invoked, closed.returned, closed.outcome, closed.reason) == (
+            invocation, "not_exposed", "not_observed", "timeout",
+        )
+        assert int(closed.terminal.mono_ns) - int(handoff.mono_ns) == deadline
+        closures.append(closed)
+    assert at(deadline + 5).terminal.mono_ns == str(int(handoff.mono_ns) + deadline + 5)
+    assert at(1, result_observation_timed_out=True).outcome == "not_observed"
+
+    for reason in ("encode_error", "timeout"):
+        closed = at(1, result=PublicationResult("failure", failure_reason=reason))
+        assert (closed.invoked, closed.returned, closed.outcome, closed.reason) == (
+            "not_reached", "not_reached", "failed", reason,
+        )
+        closures.append(closed)
+
+    later_elapsed = deadline + 3
+    returned = Point(handoff.process_id, handoff.unix_ns, str(int(handoff.mono_ns) + later_elapsed))
+    actual_timeout = PublicationResult("failure", returned, "timeout")
+    for result, outcome, reason in (
+        (PublicationResult("success", returned), "accepted", "none"),
+        (PublicationResult("duplicate", returned), "duplicate_suppressed", "duplicate"),
+        (actual_timeout, "failed", "timeout"),
+    ):
+        # A result already visible at a delayed first opportunity wins over absence.
+        closed = at(later_elapsed, invoked, result)
+        assert (closed.outcome, closed.reason, closed.returned) == (outcome, reason, returned)
+        closures.append(closed)
+        assert at(later_elapsed, invoked, result, closed=closures[0]) is closures[0]
+    assert at(later_elapsed, "not_exposed", PublicationResult("success", returned)) == "unsupported"
+    try:
+        at(later_elapsed, result=actual_timeout)
+    except ValueError as error:
+        assert str(error) == "A definitive pre-invocation result requires a local failure without a library return"
+    else:
+        raise AssertionError("An unreached invocation cannot have a library return")
+
+    def boundary(value):
+        return value._asdict() if isinstance(value, Point) else {"missing": value}
+
+    records = [context]
+    for sequence, closed in enumerate(closures, 1):
+        record = deepcopy(publication)
+        record.update(event_seq=sequence, timestamp_unix_ns=closed.terminal.unix_ns)
+        record["data"]["publication"]["id"] = f"publication-{sequence}"
+        record["data"].update(
+            invoked=boundary(closed.invoked), returned=boundary(closed.returned),
+            terminal=closed.terminal._asdict(), outcome=closed.outcome, reason=closed.reason,
+        )
+        records.append(record)
+    assert check_readiness_sequence(round_trip(list(reversed(records)))) == RESOLVED
+
+
+def check_distinct_deliveries(records):
+    receipt = records["deferred_receipt"]
+    data = receipt["data"]
+    process_id, context_id = receipt["process_id"], receipt["context_id"]
+    kind, message = data["object_kind"], data["message"]
+    key = message_key(kind, message)
+    first, emit = observe_delivery(process_id, data["receipt"]["id"], context_id, kind, message, set())
+    duplicate, duplicate_emits = observe_delivery(process_id, "second-delivery", context_id, kind, message, {key})
+    assert emit and not duplicate_emits and first.receipt() != duplicate.receipt()
+    assert observe_delivery(process_id, "new-window", context_id, kind, message, set())[1]
+    assert observe_delivery(process_id, "unkeyed", context_id, kind, NOT_EXPOSED, {key})[1]
+    assert observe_delivery(process_id, "distinct-topic", context_id, kind, {**message, "topic": "other"}, {key})[1]
+    assert not observe_delivery(process_id, "after-eviction", context_id, kind, message, set(), known_duplicate=True)[1]
+
+    initial = records["deferred_attempt"]["data"]
+    retry = records["retry_attempt"]["data"]
+    bindings = [
+        bind_attempt(owner, attempt_id, Point(**admitted))
+        for owner, attempt_id, admitted in (
+            (first, "initial", initial["admitted"]),
+            (first, "retry", retry["admitted"]),
+            (duplicate, "duplicate-attempt", retry["admitted"]),
+        )
+    ]
+    assert bindings[0]["receipt"] == bindings[1]["receipt"] == data["receipt"]
+    assert bindings[0]["admitted"] != bindings[1]["admitted"]
+    assert bindings[1]["receipt"] != bindings[2]["receipt"]
+    assert bind_attempt(None, "unsupported-attempt", Point(**initial["admitted"])) is None
+
+    other = deepcopy(records["retry_attempt"])
+    other["context_id"] = bindings[2].pop("context_id")
+    other["data"].update(bindings[2])
+    assert check_readiness_sequence([other, receipt, records["context"]]) == {
+        **RESOLVED, "unresolved_receipts": 1,
+    }
+
+
+def check_partial_claims(records):
+    receipt = records["deferred_receipt"]
+    first, retry = records["deferred_attempt"], records["retry_attempt"]
+    unresolved = {**RESOLVED, "unresolved_contexts": 2, "unresolved_receipts": 2}
+    hidden = deepcopy(first)
+    hidden["data"]["message"] = NOT_EXPOSED
+    hidden["data"]["object"]["beacon_block_root"] = NOT_EXPOSED
+    for claims in [(first, retry), (hidden, retry), (first, retry, first)]:
+        for order in permutations(claims):
+            assert check_readiness_sequence(order) == unresolved
+
+    changed = deepcopy(retry)
+    changed["data"]["message"]["gossip_id"] = "0xaaaa"
+    for order in permutations([first, changed]):
+        expect_error(order, reason="Conflicting IDs for one receipt or attempt")
+    changed["data"]["message"] = NOT_APPLICABLE
+    for order in permutations([hidden, changed]):
+        expect_error(order, reason="Incompatible message markers for one receipt")
+    inapplicable = deepcopy(first)
+    inapplicable["data"]["message"] = NOT_APPLICABLE
+    assert check_readiness_sequence([inapplicable, changed]) == unresolved
+    for order in permutations([receipt, hidden]):
+        expect_error(order, reason="Known receipt message changed")
+
+    changed = deepcopy(retry)
+    changed["context_id"] = "other-context"
+    for order in permutations([first, changed]):
+        expect_error(order, reason="Receipt context changed")
+    changed = deepcopy(retry)
+    changed["data"]["object"]["slot"] += 1
+    changed["data"]["receipt"]["id"] = "independent-delivery"
+    for order in permutations([first, changed]):
+        expect_error(order, reason="Conflicting object identity in one context")
+    changed["context_id"] = "other-context"
+    assert check_readiness_sequence([first, changed]) == unresolved
+
+    wrong_kind = deepcopy(records["expired_attempt"])
+    wrong_kind["data"]["receipt"] = first["data"]["receipt"]
+    for order in permutations([first, wrong_kind]):
+        expect_error(order, reason="Receipt or attempt kind mismatch")
+
+    native, later = records["late_syncing"], deepcopy(records["late_valid"])
+    later["context_id"] = "independent-stage-context"
+    assert check_readiness_sequence([later, native]) == {
+        **RESOLVED, "unresolved_contexts": 2, "unresolved_stage_receipts": 2,
+        "unresolved_stage_attempts": 2,
+    }
+    later["data"]["related_receipt"]["id"] = "different-cause"
+    for order in permutations([native, later]):
+        expect_error(order, reason="Stage receipt and attempt disagree")
+
+    later["data"]["related_receipt"] = NOT_EXPOSED
+    later["data"]["object"]["builder_index"] = "8"
+    for order in permutations([native, later]):
+        expect_error(order, reason="Conflicting causal object identity")
 
 
 def validate_cl_lifecycle():
@@ -229,11 +400,15 @@ def validate_cl_lifecycle():
 
     check_publication_delivery_order()
     check_stage_context_change(records)
+    check_publication_closure()
+    check_distinct_deliveries(records)
+    check_partial_claims(records)
     return {
         "roundtrip_records": len(records),
         "negative_cases_rejected": 10,
         "lifecycle_and_unresolved_joins": "passed",
         "publication_order_and_stage_context_change": "passed",
+        "closure_delivery_and_partial_identity_decisions": "passed",
     }
 
 

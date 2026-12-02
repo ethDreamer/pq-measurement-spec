@@ -10,7 +10,7 @@ Apply [lifecycle capture rules](CL.md), [native stage rules](CL_READINESS.md) an
 
 ## When a point or path is unavailable
 
-Use the [missing markers](CL.md#object-and-message-identity) and [unsupported-path rules](CL.md#receipt-and-processing-lifecycle). Scope hook coverage to the real path. Describe initial-only or success-only capture and any omitted retries in the description, since context has no structured per-retry flag. A gossip-only claim can leave RPC/replay unsupported. Missing gossip retries still leave gossip lifecycle coverage incomplete.
+Apply the [missing observation rules](CL.md#object-and-message-identity). Scope hook coverage to the real path. Describe initial-only or success-only capture and any omitted retries in the description, since context has no structured per-retry flag. A gossip-only claim can leave RPC/replay unsupported. Missing gossip retries still leave gossip lifecycle coverage incomplete.
 
 ## Acceptance
 
@@ -18,9 +18,9 @@ Use controlled clocks, queues and barriers around production hooks. Assert paire
 
 | Drive | Verify |
 | --- | --- |
-| Unknown parent then real retry, malformed input, invalid validation, full queue | Hold validation start and verify receipt capture and enqueue attempt first. Keep failed decode finish and invalid validation duration. Queue rejection preserves admission and unreached work. Retry has fresh admission/attempt and original receipt/context. An old task cannot close the new attempt. |
+| Unknown parent then real retry, malformed input, invalid validation, full queue | Hold validation start and verify receipt capture and enqueue attempt first. Keep failed decode finish and invalid validation duration. Queue rejection preserves admission and unreached work. A retry keeps its delivery token and context. A duplicate delivery gets its own token, even if no receipt row is emitted. An old task cannot close a newer attempt. |
 | Actual cancellation/operation timeout, telemetry expiry, late stages | Advance expiry without aborting work. Release late work and verify original causal refs if known, one independent stage and no extra summary. Exercise data-last and envelope-last DA, DA beyond two slots, optimistic/failed import, each EL status on distinct requests, local work and cache replay. |
-| Slow library result, full/disconnected export, retries, reordering, restart and clock step | Queue success leaves publication open. Capture stays bounded despite export pressure. Verify independent receipt, original timestamps/IDs, counters, conflicting retry detection, bounded context resolution and unresolved IDs through cutoff. Check actual transport and acknowledgements with the exporter tests. |
+| Slow library result, full/disconnected export, retries, reordering, restart and clock step | Queue success leaves publication open. Distinguish definite early failure from queued-at-expiry and keep late completion separate. Capture stays bounded despite export pressure. Verify independent receipt, original timestamps/IDs, counters, conflicting retry detection, bounded context resolution and unresolved IDs through cutoff. Check actual transport and acknowledgements with the exporter tests. |
 
 In a canary, match real originating blocks and envelopes across clients by compatible ID and root. Exercise API/self/RPC/republication as applicable, duplicate delivery, encode failure and no peers. Report clock uncertainty, missing coverage and overhead. A full 40-epoch rotation is a useful PQ control window. Extend it until each client has real originating examples.
 

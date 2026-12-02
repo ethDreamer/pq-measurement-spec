@@ -3,15 +3,12 @@ import json
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
+from cl_lifecycle import check_partial_identity, merge_object_claims, ref_key, require
+
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / 'cl.schema.json').read_text())
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
 EVENTS = set(SCHEMA['properties']['event_name']['enum'])
-
-
-def require(ok, message):
-    if not ok:
-        raise ValueError(message)
 
 
 def point(value):
@@ -95,7 +92,6 @@ def check_sequence(records):
             table[k] = record
     result = {'unresolved_contexts':0, 'unresolved_receipts':0}
     objects_by_message = {}
-    resolved_by_receipt = {}
     for r in unique:
         d = r['data']; name = r['event_name']
         ctx = contexts.get((r['process_id'],r['context_id']))
@@ -112,27 +108,16 @@ def check_sequence(records):
             chain = ctx['data']['chain']; message = d['message']; obj = d['object']
             key = (chain['genesis_validators_root'], chain['genesis_time_unix_seconds'], ctx['data']['protocol'], ctx['data']['gossip_id_rule'], message['topic'], message['gossip_id'])
             known = objects_by_message.setdefault(key, {})
-            for field, value in obj.items():
-                if isinstance(value, dict):
-                    continue  # An explicit root gap is not a conflicting root.
-                require(field not in known or known[field] == value, 'Conflicting object identity for network message')
-                known[field] = value
+            merge_object_claims(known, obj, 'Conflicting object identity for network message')
         if name.endswith('processed'):
-            rec = receipts.get((d['receipt']['process_id'],d['receipt']['id']))
+            rec = receipts.get(ref_key(d['receipt']))
             if rec is None:
                 result['unresolved_receipts'] += 1
                 continue
-            require(rec['context_id'] == r['context_id'], 'Receipt context changed')
-            require(rec['data']['object_kind'] == d['object_kind'], 'Receipt kind mismatch')
-            receipt_key = (d['receipt']['process_id'], d['receipt']['id'])
-            if 'gossip_id' in d['message']:
-                resolved = resolved_by_receipt.setdefault(receipt_key, d['message'])
-                require(resolved == d['message'], 'Conflicting resolved IDs for one receipt')
-            original_message = rec['data']['message']
-            require(original_message == d['message'] or (original_message == {'missing':'not_exposed'} and 'gossip_id' in d['message']), 'Known receipt message changed')
             received = int(rec['data']['received']['mono_ns'])
             require(int(d['terminal']['mono_ns']) >= received, 'Terminal before receipt')
             for k in ['admitted','decode_started','decode_finished','validation_started','validation_finished']:
                 if point(d[k]):
                     require(int(d[k]['mono_ns']) >= received, 'Processing before receipt')
+    check_partial_identity(unique, contexts)
     return result

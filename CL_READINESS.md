@@ -55,7 +55,7 @@ Gossip validation, DA, EL and import are independent. DA and EL may overlap or f
 
 ### Offline stage links
 
-If context is present, the corresponding declared hook must be `available`. Collected refs may be unresolved. For a resolved link, require the same source process, node and object kind, compatible network and known message/object identity, and `observed.mono_ns >= received.mono_ns` or `admitted.mono_ns` respectively. If both refs are carried, the related attempt's receipt must agree when that attempt resolves. Older immutable receipt/attempt contexts are allowed. Apply these checks independently of row arrival order.
+If context is present, the corresponding declared hook must be `available`. Use [`check_partial_identity`](tools/cl_lifecycle.py#L208) for known node, kind, network and object/message claims on carried refs. Repeated claims about one attempt must agree on its receipt even when the attempt is missing. A stage may omit its own message ID. Older compatible receipt/attempt contexts are allowed. When a target resolves, require `observed.mono_ns >= received.mono_ns` or `admitted.mono_ns` respectively. Apply these checks independently of row arrival order.
 
 ## CL readiness conformance
 
