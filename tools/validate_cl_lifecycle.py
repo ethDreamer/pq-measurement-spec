@@ -43,6 +43,14 @@ def elapsed(end, start):
     return int(end["mono_ns"]) - int(start["mono_ns"])
 
 
+def offset(point, nanoseconds):
+    return {
+        **point,
+        "unix_ns": str(int(point["unix_ns"]) + nanoseconds),
+        "mono_ns": str(int(point["mono_ns"]) + nanoseconds),
+    }
+
+
 def round_trip(records):
     wire = ExportLogsServiceRequest.FromString(encode(records).SerializeToString())
     decoded = decode(wire)
@@ -113,7 +121,8 @@ def expect_error(records, reason=None, field=None):
     except ValueError as error:
         assert str(error) == reason, error
     except ValidationError as error:
-        assert list(error.absolute_path) == ["data", field], error
+        path = field if isinstance(field, tuple) else (field,)
+        assert tuple(error.absolute_path) == ("data", *path), error
     else:
         raise AssertionError(f"Expected rejection for {reason or field}")
 
@@ -337,6 +346,12 @@ def check_shared_observation(records):
 
     initial_record, retry_record = records["deferred_attempt"], records["retry_attempt"]
     retry_admitted = Point(**retry_record["data"]["submitted"])
+    assert bind_attempt(first, scope, "unsubmitted-attempt", "not_reached") == {
+        "context_id": context_id,
+        "attempt": {"process_id": process_id, "id": "unsubmitted-attempt"},
+        "receipt": data["receipt"],
+        "submitted": NOT_REACHED,
+    }
     for changed_scope in (
         scope._replace(hooks="changed-hooks"),
         scope._replace(hooks="unverified-new-context"),
@@ -365,18 +380,10 @@ def check_shared_observation(records):
     for name in (
         "submitted", "decode_started", "decode_finished", "validation_started", "validation_finished",
     ):
-        initial_point = initial_record["data"][name]
-        later_attempt[name] = {
-            **initial_point,
-            "unix_ns": str(int(initial_point["unix_ns"]) + slot_ns),
-            "mono_ns": str(int(initial_point["mono_ns"]) + slot_ns),
-        }
+        later_attempt[name] = offset(initial_record["data"][name], slot_ns)
+    later_attempt["admission"]["at"] = offset(initial_record["data"]["admission"]["at"], slot_ns)
     initial_close = initial_record["data"]["closed"]["at"]
-    later_attempt["closed"]["at"] = {
-        **initial_close,
-        "unix_ns": str(int(initial_close["unix_ns"]) + slot_ns),
-        "mono_ns": str(int(initial_close["mono_ns"]) + slot_ns),
-    }
+    later_attempt["closed"]["at"] = offset(initial_close, slot_ns)
     duplicate_record["event_seq"] += 10_000
     duplicate_record["timestamp_unix_ns"] = later_attempt["closed"]["at"]["unix_ns"]
     binding = bind_attempt(later.binding, scope, "later-copy-attempt", Point(**later_attempt["submitted"]))
@@ -464,6 +471,90 @@ def check_partial_claims(records):
         expect_error(order, reason="Conflicting causal object identity")
 
 
+def check_processing_order(records):
+    context, receipt = records["context"], records["invalid_receipt"]
+    before_queue = records["invalid_attempt"]["data"]
+    after_queue = records["deferred_attempt"]["data"]
+    assert elapsed(before_queue["submitted"], before_queue["decode_finished"]) == 2_000_000
+    assert elapsed(before_queue["admission"]["at"], before_queue["submitted"]) == 1_000_000
+    assert elapsed(before_queue["validation_started"], before_queue["submitted"]) == 3_000_000
+    assert elapsed(before_queue["validation_started"], before_queue["decode_finished"]) == 5_000_000
+    assert elapsed(after_queue["decode_started"], after_queue["admission"]["at"]) == 5_000_000
+    assert elapsed(after_queue["admission"]["at"], after_queue["submitted"]) == 5_000_000
+
+    # Decode can also finish while queue admission is pending.
+    candidate = deepcopy(records["invalid_attempt"])
+    candidate["data"]["submitted"] = offset(before_queue["decode_started"], -1)
+    assert check_readiness_sequence(round_trip([context, receipt, candidate])) == RESOLVED
+
+    # Unknown disposition and known acceptance with unavailable timing both
+    # preserve the actual decode and validation clocks.
+    for admission in ({"outcome": "unknown"}, {"outcome": "accepted", "at": NOT_EXPOSED}):
+        candidate = deepcopy(records["invalid_attempt"])
+        candidate["data"].update(admission=admission, outcome="accepted", reason="none")
+        assert check_readiness_sequence(round_trip([context, receipt, candidate])) == RESOLVED
+
+    def with_boundary(record, field, value):
+        candidate = deepcopy(record)
+        if field == "admission":
+            candidate["data"][field]["at"] = value
+        else:
+            candidate["data"][field] = value
+        return candidate
+
+    def expect_record_error(record, reason):
+        try:
+            check(record)
+        except ValueError as error:
+            assert str(error) == reason, error
+        else:
+            raise AssertionError(f"Expected rejection for {reason}")
+
+    impossible_orders = (
+        ("invalid_attempt", "decode_started", offset(before_queue["decode_finished"], 1)),
+        ("invalid_attempt", "admission", offset(before_queue["submitted"], -1)),
+        ("invalid_attempt", "validation_started", offset(before_queue["admission"]["at"], -1)),
+        ("deferred_attempt", "validation_started", offset(after_queue["decode_finished"], -1)),
+    )
+    for name, field, value in impossible_orders:
+        candidate = with_boundary(records[name], field, value)
+        expect_record_error(candidate, "Reversed monotonic boundaries")
+
+    candidate = deepcopy(records["deferred_attempt"])
+    candidate["data"].update(
+        validation_started=NOT_EXPOSED,
+        validation_finished=offset(after_queue["decode_finished"], -1),
+    )
+    expect_record_error(candidate, "Reversed monotonic boundaries")
+
+    # With each other point unavailable, every observed point still has both
+    # its receipt lower bound and its closure upper bound.
+    boundaries = ("submitted", "admission", "decode_started", "decode_finished",
+                  "validation_started", "validation_finished")
+    sparse = deepcopy(records["invalid_attempt"])
+    sparse["data"].update(dict.fromkeys(boundaries, NOT_EXPOSED))
+    sparse["data"]["admission"] = {"outcome": "accepted", "at": NOT_EXPOSED}
+    for field in boundaries:
+        candidate = with_boundary(sparse, field, offset(receipt["data"]["received"], -1))
+        expect_error([context, receipt, candidate], reason="Processing before receipt")
+        candidate = with_boundary(sparse, field, offset(before_queue["closed"]["at"], 1))
+        expect_record_error(candidate, "Reversed monotonic boundaries")
+
+        boundary = before_queue[field]
+        if field == "admission":
+            boundary = boundary["at"]
+        candidate = with_boundary(records["invalid_attempt"], field, {
+            **boundary,
+            "process_id": "44444444-4444-4444-8444-444444444444",
+        })
+        expect_record_error(candidate, "Mixed source clock origins")
+
+    candidate = deepcopy(records["decode_error_attempt"])
+    candidate["data"]["admission"] = {"outcome": "unknown"}
+    expect_error([candidate], field=("admission", "outcome"))
+    return len(impossible_orders) + 1 + 3 * len(boundaries) + 1
+
+
 def validate_cl_lifecycle():
     vectors = json.loads((ROOT / "tests/fixtures/cl/lifecycle.json").read_text())
     decoded = round_trip(list(vectors.values()))
@@ -497,17 +588,25 @@ def validate_cl_lifecycle():
         observed = data(path + "_attempt")
         assert (observed["outcome"], observed["reason"]) == (outcome, reason)
 
-    assert data("queue_full_attempt")["admission"] == {"outcome":"rejected", "at":NOT_EXPOSED, "reason":"queue_full"}
+    refused = data("queue_full_attempt")
+    assert (refused["admission"]["outcome"], refused["admission"]["reason"]) == ("rejected", "queue_full")
+    assert elapsed(refused["decode_finished"], refused["decode_started"]) == 5_000_000
+    assert elapsed(refused["submitted"], refused["decode_finished"]) == 4_000_000
+    assert elapsed(refused["admission"]["at"], refused["submitted"]) == 1_000_000
+    assert refused["object"]["kind"] == "beacon_block"
     invalid = data("invalid_attempt")
     assert elapsed(invalid["validation_finished"], invalid["validation_started"]) == 10_000_000
     failed_decode = data("decode_error_attempt")
     assert elapsed(failed_decode["decode_finished"], failed_decode["decode_started"]) == 7_000_000
+    assert failed_decode["submitted"] == NOT_REACHED
+    assert failed_decode["admission"] == {"outcome": "not_reached"}
+    assert failed_decode["closed"]["cause"] == "resolved"
     for path in ("decode_error", "queue_full", "cancelled"):
         observed = data(path + "_attempt")
-        assert observed["object"] == {"missing": "not_decoded"}
         assert observed["validation_started"] == observed["validation_finished"] == NOT_REACHED
-    for path in ("queue_full", "cancelled"):
-        assert data(path + "_attempt")["decode_started"] == data(path + "_attempt")["decode_finished"] == NOT_REACHED
+    for path in ("decode_error", "cancelled"):
+        assert data(path + "_attempt")["object"] == {"missing": "not_decoded"}
+    assert data("cancelled_attempt")["decode_started"] == data("cancelled_attempt")["decode_finished"] == NOT_REACHED
 
     expired = data("expired_attempt")
     slot_duration = int(data("context")["chain"]["slot_duration_ns"])
@@ -558,7 +657,11 @@ def validate_cl_lifecycle():
     expect_error([ctx, receipt, candidate], reason="Processing before receipt")
 
     candidate = deepcopy(records["decode_error_attempt"])
-    candidate["data"]["validation_started"] = failed_decode["decode_finished"]
+    candidate["data"].update(
+        submitted=offset(failed_decode["decode_started"], -1),
+        admission={"outcome": "accepted", "at": NOT_EXPOSED},
+        validation_started=failed_decode["decode_finished"],
+    )
     try:
         check(candidate)
     except ValueError as error:
@@ -568,7 +671,7 @@ def validate_cl_lifecycle():
 
     candidate = deepcopy(records["queue_full_attempt"])
     candidate["data"]["submitted"] = NOT_REACHED
-    expect_error([ctx, candidate], field="submitted")
+    expect_error([ctx, candidate], field=("admission", "outcome"))
 
     candidate = deepcopy(records["partial_attempt"])
     candidate["data"]["validation_finished"] = NOT_EXPOSED
@@ -602,9 +705,10 @@ def validate_cl_lifecycle():
     check_publication_closure()
     check_shared_observation(records)
     check_partial_claims(records)
+    processing_order_negatives = check_processing_order(records)
     return {
         "roundtrip_records": len(records),
-        "negative_cases_rejected": 10,
+        "negative_cases_rejected": 10 + processing_order_negatives,
         "lifecycle_and_unresolved_joins": "passed",
         "publication_order_and_stage_context_change": "passed",
         "closure_delivery_and_partial_identity_decisions": "passed",

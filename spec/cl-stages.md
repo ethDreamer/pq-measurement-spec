@@ -47,7 +47,7 @@ Gossip validation, DA, EL and import are independent. DA and EL may overlap or f
 
 ### Offline stage links
 
-Apply [`check_readiness_sequence`](../tools/readiness.py#L5) for declared hook applicability and monotonic ordering to resolved receipt or admission points. [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L266) checks carried causal claims even when their target rows are missing. A stage may omit its own message ID and may reference earlier compatible receipt or attempt contexts. Arrival order does not change these checks.
+Apply [`check_readiness_sequence`](../tools/readiness.py#L5) for declared hook applicability and monotonic ordering to resolved receipt or attempt submission points when observed. [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L267) checks carried causal claims even when their target rows are missing. A stage may omit its own message ID and may reference earlier compatible receipt or attempt contexts. Arrival order does not change these checks.
 
 ## CL readiness conformance
 
