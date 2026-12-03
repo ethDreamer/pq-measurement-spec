@@ -125,6 +125,11 @@ def validate():
     else: raise AssertionError("Duplicate nested key accepted")
     check_examples(examples)
     lifecycle_cases = check_lifecycle(examples, shapes, validator)
+    excerpt = (ROOT / "spec/common.md").read_text().split("<!-- BEGIN GENERATED OTLP ERROR TYPE -->")[1]
+    namespace = {}
+    exec(excerpt.split("```python\n")[1].split("```")[0], namespace)
+    for record in [*records, *read("tests/fixtures/cl/lifecycle.json").values()]:
+        assert namespace["error_type"](record) == error_type(record)
     assert PQ_EVENTS == set(schema["properties"]["event_name"]["enum"])
     for family, events in (("cl", CL_EVENTS), ("bandwidth", BANDWIDTH_EVENTS)):
         assert events == set(read(f"schemas/{family}.schema.json")["properties"]["event_name"]["enum"])
@@ -135,6 +140,7 @@ def validate():
     subprocess.run([sys.executable, str(ROOT / "tools/build_spec_excerpts.py"), "--check"], check=True)
     return {
             "pq_lifecycle": lifecycle_cases,
+            "failure_excerpt_execution": "passed",
             "duty_timing": validate_duties(),
             "bandwidth": validate_bandwidth(),
             "selector_contract": validate_selection(),
@@ -218,6 +224,24 @@ def check_lifecycle(examples, shapes, validator):
     refused = copy.deepcopy(next(c["record"] for c in shapes["valid"] if c["name"] == "queue_drop"))
     refused["data"]["started"] = refused["data"]["closed"]["at"]
     assert not validator.is_valid(refused)
+    for admission in ("pending", "not_reached"):
+        row = copy.deepcopy(proc)
+        row["data"]["admission"] = {"outcome": admission}
+        assert not validator.is_valid(row)
+    row = copy.deepcopy(proc)
+    row["data"]["admission"] = {"outcome": "unknown"}
+    verify(row)
+    row["data"].update(outcome="unknown", finished=unknown)
+    row["data"].pop("decision_stage")
+    row["data"]["closed"]["cause"] = "interrupted"
+    verify(row)
+    row = copy.deepcopy(proc)
+    row["data"].update(outcome="not_reached", reason="none", started=unreached, finished=unreached,
+                       admission={"outcome":"rejected", "at":unknown, "reason":"queue_full"})
+    row["data"].pop("decision_stage")
+    assert not validator.is_valid(row)
+    row = next(c["record"] for c in shapes["valid"] if c["name"] == "deferred_but_pool_available")
+    verify(row)
 
     row = copy.deepcopy(pub)
     row["data"]["invoked"] = row["data"]["result"]["at"] = unknown

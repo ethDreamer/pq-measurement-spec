@@ -12,6 +12,11 @@ VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
 EVENTS = set(SCHEMA['properties']['event_name']['enum'])
 
 
+def processing_points(data):
+    return [data['submitted'], data['admission'].get('at', {}), data['decode_started'],
+            data['decode_finished'], data['validation_started'], data['validation_finished']]
+
+
 def check(record):
     """Validate exact shape and locally checkable source/identity/order invariants."""
     VALIDATOR.validate(record)
@@ -41,8 +46,7 @@ def check(record):
         if data['role'] != 'originator':
             require(data['origin'] == {'basis':'unknown'}, 'Non-originator must not claim origin evidence')
     elif name.endswith('processed'):
-        boundaries = [data['submitted'], data['admission'].get('at', {}), data['decode_started'],
-                      data['decode_finished'], data['validation_started'], data['validation_finished']]
+        boundaries = processing_points(data)
         if data['outcome'] == 'decode_error':
             require(data['object'] == {'missing':'not_decoded'}, 'Decode failure cannot claim decoded identity')
             require(not point(data['validation_started']) and not point(data['validation_finished']), 'Decode failure cannot claim validation execution')
@@ -110,8 +114,8 @@ def check_sequence(records):
                 continue
             received = int(rec['data']['received']['mono_ns'])
             require(int(d['closed']['at']['mono_ns']) >= received, 'Terminal before receipt')
-            for k in ['submitted','decode_started','decode_finished','validation_started','validation_finished']:
-                if point(d[k]):
-                    require(int(d[k]['mono_ns']) >= received, 'Processing before receipt')
+            for boundary in processing_points(d):
+                if point(boundary):
+                    require(int(boundary['mono_ns']) >= received, 'Processing before receipt')
     check_partial_identity(unique, contexts)
     return result

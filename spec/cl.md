@@ -49,7 +49,7 @@ Treat decoded fields as claims until validated. Use `{missing:"not_exposed"}` fo
 | `not_applicable` | No corresponding operation or identity for this path. Exclude that stage from comparisons. |
 | `not_decoded` | Whole-object metadata when decoding did not complete successfully. Local signed publication already has an object. |
 
-Use [`check_causal_identity`](../tools/reference/cl_lifecycle.py#L218) for exact message and missing-marker compatibility across a first receipt and its attempts. Later evidence can resolve an unexposed receipt identity while preserving the original record. Missing identity limits matching coverage.
+Use [`check_causal_identity`](../tools/reference/cl_lifecycle.py#L221) for exact message and missing-marker compatibility across a first receipt and its attempts. Later evidence can resolve an unexposed receipt identity while preserving the original record. Missing identity limits matching coverage.
 
 When required observations are unavailable, omit the unsupported event/path and declare the gap. Preserve the other supported events and attempts for the same object. Use zero only for an observed zero.
 
@@ -59,7 +59,7 @@ For Gossipsub, verify compatible ID rules, match by genesis root/time, kind, ful
 
 Use the [publication boundaries](common.md#publication-capture) for each complete signed-object handoff before protocol serialization. Pure library forwarding, an HTTP request alone and slot/socket events do not qualify. Direct calls may share handoff and invocation.
 
-Close at the first actual opportunity with a known result, or the first opportunity at/after two slots from handoff. The reference takes definitive pre-call failure, suppression and real operation timeout as results. Pass observation timeout separately. `handoff` timing can be unavailable when the actual handoff is known. Use the same monotonic horizon from the real locally tracked handoff.
+Close at the first actual opportunity with a known result, or the first opportunity at/after two slots from handoff. The reference takes definitive pre-call failure, suppression and real operation timeout as results. Pass observation timeout or an actual interruption separately. `handoff` timing can be unavailable when the actual handoff is known. Use the same monotonic horizon from the real locally tracked handoff.
 
 <!-- BEGIN GENERATED CL PUBLICATION CLOSURE -->
 
@@ -75,6 +75,7 @@ def publication_at_opportunity(
     *,
     result_pending: bool = False,
     result_observation_timed_out: bool = False,
+    observation_interrupted: bool = False,
     closed: ClosedPublication | None = None,
 ) -> ClosedPublication | None:
     if closed is not None:
@@ -90,8 +91,10 @@ def publication_at_opportunity(
     require(times == sorted(times), "Reversed monotonic publication points")
     if result is not None:
         return ClosedPublication(invoked, result, now, "resolved")
-    if times[-1] - times[0] >= 2 * slot_duration_ns or result_observation_timed_out:
-        return ClosedPublication(invoked, "pending" if result_pending else "unknown", now, "expired")
+    expired = times[-1] - times[0] >= 2 * slot_duration_ns or result_observation_timed_out
+    if expired or observation_interrupted:
+        state = "pending" if result_pending else "unknown"
+        return ClosedPublication(invoked, state, now, "expired" if expired else "interrupted")
     return None
 ```
 
@@ -125,11 +128,11 @@ Put actual import, DA and EL results in [native stages](cl-stages.md). Optional 
 
 ### Observation windows
 
-The [reference window and key budget](../tools/reference/cl_lifecycle.py#L96-L97) are 64 receiver slots and 4,096 keys per process, including recovery markers. Supply nondecreasing slots from the receiver's timeline, independent of object claims. [`observation_key`](../tools/reference/cl_lifecycle.py#L110) defines the lookup key.
+The [reference window and key budget](../tools/reference/cl_lifecycle.py#L65-L66) are 64 receiver slots and 4,096 keys per process, including recovery markers. Supply nondecreasing slots from the receiver's timeline, independent of object claims. [`observation_key`](../tools/reference/cl_lifecycle.py#L113) defines the lookup key.
 
 Scope covers chain genesis and slot duration, protocol, variant, ID rule, source, mode, receipt/decode/validation boundaries, preprocessing order and clock semantics. Use a distinct scope when equivalence across contexts is unknown. A compatible retry can carry the original reference past lookup expiry. Changed scope needs a new actual delivery to begin a first-observation window.
 
-Apply [`observe_delivery`](../tools/reference/cl_lifecycle.py#L124) to live entries, expiry, misses and recovery markers. Resolve competing copies with nonblocking lookup and reservation. Retire entries at expiry and keep usable bindings. When evicting key evidence early, pass its expiry to [`observation_loss_until`](../tools/reference/cl_lifecycle.py#L119). Scopes on the same receiver timeline may share a horizon. More precise bounded evidence can establish absence sooner.
+Apply [`observe_delivery`](../tools/reference/cl_lifecycle.py#L127) to live entries, expiry, misses and recovery markers. Resolve competing copies with nonblocking lookup and reservation. Retire entries at expiry and keep usable bindings. When evicting key evidence early, pass its expiry to [`observation_loss_until`](../tools/reference/cl_lifecycle.py#L122). Scopes on the same receiver timeline may share a horizon. More precise bounded evidence can establish absence sooner.
 
 A recovery marker retains evidence for its key without carrying a receipt. A marker may still withhold a receipt for that key after general recovery. Report withheld coverage separately from tracking failure.
 
@@ -141,9 +144,9 @@ A recovery marker retains evidence for its key without carrying a receipt. A mar
 
 ### Offline record validation
 
-Apply shape and wire checks before joining. [`check`](../tools/cl.py#L15) covers recorded source identity, occurrence and monotonic ordering. Wall-time order is unrestricted. [`check_sequence`](../tools/cl.py#L60) covers retry identity, lifecycle IDs, context/coverage consistency and resolved receipt timing.
+Apply shape and wire checks before joining. [`check`](../tools/cl.py#L20) covers recorded source identity, occurrence and monotonic ordering. Wall-time order is unrestricted. [`check_sequence`](../tools/cl.py#L64) covers retry identity, lifecycle IDs, context/coverage consistency and resolved receipt timing.
 
-Use [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L263) for known claims on carried causal refs and same-context message keys, even if the receipt or context rows are missing. Compare across contexts only with compatible network and message-ID evidence or an actual shared causal reference. Apply the [native stage link rules](cl-stages.md#offline-stage-links) to optional refs. Preserve unresolved IDs, missing markers and conflicts through [storage and queries](../guides/ingestion.md#cl-object-ingestion).
+Use [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L266) for known claims on carried causal refs and same-context message keys, even if the receipt or context rows are missing. Compare across contexts only with compatible network and message-ID evidence or an actual shared causal reference. Apply the [native stage link rules](cl-stages.md#offline-stage-links) to optional refs. Preserve unresolved IDs, missing markers and conflicts through [storage and queries](../guides/ingestion.md#cl-object-ingestion).
 
 [Fixture validators](../guides/tooling.md#static-and-round-trip-checks) check selected invariants. Receipt enqueue ordering, real expiry opportunities, complete coverage and bounded nonblocking capture require [source and canary evidence](../guides/implementing-cl.md#acceptance).
 

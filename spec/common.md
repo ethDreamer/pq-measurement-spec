@@ -41,7 +41,7 @@ Where the schema expects a timing point but no timestamp exists, use exactly one
 
 ## Summary capture
 
-Capture `submitted` when work is presented to the named queue. Record the queue disposition in `admission`; its `at` measures actual acceptance or refusal when exposed. A before-send stamp remains a submission point. Immediate dispatch may share the execution start point. Measure execution around the actual work and keep downstream readiness independent.
+Capture `submitted` when work is presented to the named queue. Record the queue disposition in `admission`; its `at` measures actual acceptance or refusal when exposed. A before-send stamp remains a submission point. Immediate dispatch may share the execution start point. A pending, unreached or refused admission precludes validation through that queue. Unavailable admission evidence can coexist with actual execution. Measure execution around the actual work and keep downstream readiness independent.
 
 A known result can have an unavailable time. `pending` means known still pending, and `unknown` means the disposition is unavailable. Neither supplies a completion timestamp. A genuine first-observation reference stays resolvable even when its record is missing. Use `{missing:"not_exposed"}` for unavailable identity without creating a placeholder. The attempt and its independent observations remain valid.
 

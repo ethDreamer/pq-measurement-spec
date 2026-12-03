@@ -136,6 +136,10 @@ def check_publication_closure():
     assert at(deadline + 5).at.mono_ns == str(int(handoff.mono_ns) + deadline + 5)
     assert at(1, result_observation_timed_out=True, result_pending=True).result == "pending"
     closures.append(at(deadline, invoked, result_pending=True))
+    interrupted = at(1, "not_exposed", observation_interrupted=True)
+    assert interrupted.cause == "interrupted" and interrupted.result == "unknown"
+    closures.append(interrupted)
+    assert at(deadline, invoked, observation_interrupted=True).cause == "expired"
     for reason in ("encode_error", "timeout"):
         result = PublicationResult("local", "failed", reason=reason)
         closure = at(1, result=result)
@@ -154,7 +158,10 @@ def check_publication_closure():
         assert closure.result == result and closure.cause == "resolved"
         closures.append(closure)
         assert at(later_elapsed, invoked, result, closed=closures[0]) is closures[0]
-    closures.append(at(later_elapsed, "not_exposed", PublicationResult("network", "accepted")))
+    untimed = PublicationResult("network", "accepted")
+    accepted = at(later_elapsed, "not_exposed", untimed, observation_interrupted=True)
+    assert accepted.cause == "resolved" and accepted.result == untimed
+    closures.append(accepted)
     try:
         at(later_elapsed, result=PublicationResult("network", "accepted", returned))
     except ValueError as error:

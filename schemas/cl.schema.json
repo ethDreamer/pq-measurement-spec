@@ -1226,6 +1226,48 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "properties": {
+                  "outcome": {
+                    "const": "accepted"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "validation_started": {
+                    "$ref": "#/$defs/time"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "validation_finished": {
+                    "$ref": "#/$defs/time"
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "admission": {
+                "properties": {
+                  "outcome": {
+                    "enum": [
+                      "accepted",
+                      "unknown",
+                      "not_applicable"
+                    ]
+                  }
+                }
+              }
+            }
+          }
         }
       ]
     },

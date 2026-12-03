@@ -1259,6 +1259,95 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "pool_outcome": {
+                "enum": [
+                  "inserted",
+                  "already_available",
+                  "error",
+                  "pending"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "accepted",
+                  "deferred",
+                  "unknown"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "properties": {
+                  "outcome": {
+                    "const": "accepted"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "started": {
+                    "$ref": "#/$defs/time"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "finished": {
+                    "$ref": "#/$defs/time"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "decision_stage": {
+                    "const": "validation"
+                  }
+                },
+                "required": [
+                  "decision_stage"
+                ]
+              },
+              {
+                "properties": {
+                  "pool_outcome": {
+                    "enum": [
+                      "inserted",
+                      "already_available",
+                      "error",
+                      "pending"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "admission": {
+                "properties": {
+                  "outcome": {
+                    "enum": [
+                      "accepted",
+                      "unknown",
+                      "not_applicable"
+                    ]
+                  }
+                }
+              }
+            }
+          }
         }
       ]
     },

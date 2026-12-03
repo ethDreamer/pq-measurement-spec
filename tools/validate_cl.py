@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
-from cl import SCHEMA, check, check_sequence
+from cl import SCHEMA, VALIDATOR, check, check_sequence
 from otlp import encode, decode, any_value
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -40,6 +40,30 @@ def validate_cl():
     assert check_sequence(examples)=={'unresolved_contexts':0,'unresolved_receipts':0,'missing_receipt_ids':0}
     # Known matched source UTC difference; unrelated monotonic origins are never subtracted.
     pub,rec,proc=examples[2:5]
+    for outcome in ("pending", "not_reached"):
+        candidate = copy.deepcopy(proc)
+        candidate["data"]["admission"] = {"outcome": outcome}
+        assert not VALIDATOR.is_valid(candidate)
+    candidate = copy.deepcopy(proc)
+    candidate["data"]["admission"] = {"outcome": "unknown"}
+    check(candidate)
+    early = copy.deepcopy(next(c["record"] for c in cases["valid"] if c["name"] == "decode error retains early receipt"))
+    early["data"].update(submitted={"missing": "not_reached"}, admission={"outcome": "not_reached"})
+    check(early)
+    candidate = copy.deepcopy(proc)
+    candidate["data"].update(
+        submitted={"missing": "not_exposed"},
+        admission={"outcome": "accepted", "at": {
+            "process_id": proc["process_id"], "unix_ns": "1", "mono_ns": "1",
+        }},
+    )
+    check(candidate)
+    try:
+        check_sequence([*examples[:4], candidate, *examples[5:]])
+    except ValueError as error:
+        assert str(error) == "Processing before receipt"
+    else:
+        raise AssertionError("Admission before the resolved receipt was accepted")
     assert int(rec['data']['received']['unix_ns'])-int(pub['data']['handoff']['unix_ns'])==300000000
     assert int(proc['data']['decode_started']['mono_ns']) - int(proc['data']['submitted']['mono_ns']) == 500000
     sentinel = next(c['record'] for c in cases['valid'] if c['name'] == 'self-built envelope uint64 max sentinel')

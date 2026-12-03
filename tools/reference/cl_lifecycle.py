@@ -13,7 +13,7 @@ class Point(NamedTuple):
 
 MissingPoint = Literal["not_reached", "not_exposed", "not_applicable"]
 Boundary = Point | MissingPoint
-MessageKey = tuple[str, str]
+MessageKey = tuple[str, str, str]
 
 
 class PublicationResult(NamedTuple):
@@ -27,7 +27,7 @@ class ClosedPublication(NamedTuple):
     invoked: Boundary
     result: PublicationResult | Literal["pending", "unknown"]
     at: Point
-    cause: Literal["resolved", "expired"]
+    cause: Literal["resolved", "expired", "interrupted"]
 
 
 def publication_at_opportunity(
@@ -39,6 +39,7 @@ def publication_at_opportunity(
     *,
     result_pending: bool = False,
     result_observation_timed_out: bool = False,
+    observation_interrupted: bool = False,
     closed: ClosedPublication | None = None,
 ) -> ClosedPublication | None:
     if closed is not None:
@@ -54,8 +55,10 @@ def publication_at_opportunity(
     require(times == sorted(times), "Reversed monotonic publication points")
     if result is not None:
         return ClosedPublication(invoked, result, now, "resolved")
-    if times[-1] - times[0] >= 2 * slot_duration_ns or result_observation_timed_out:
-        return ClosedPublication(invoked, "pending" if result_pending else "unknown", now, "expired")
+    expired = times[-1] - times[0] >= 2 * slot_duration_ns or result_observation_timed_out
+    if expired or observation_interrupted:
+        state = "pending" if result_pending else "unknown"
+        return ClosedPublication(invoked, state, now, "expired" if expired else "interrupted")
     return None
 
 

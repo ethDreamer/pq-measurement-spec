@@ -1,5 +1,6 @@
 {
   "pq_lifecycle": "scoped outcomes, receipt gaps, publication states and version dispatch passed",
+  "failure_excerpt_execution": "passed",
   "duty_timing": {
     "valid_cases": 14,
     "invalid_shapes_rejected": 22,
