@@ -12,7 +12,7 @@ Record actual network activity and validator duties. Each measurement must ident
 
 Use the [aggregate events](pq.md#aggregate-events) to measure dissemination from actual API invocation to first application delivery. Compare earlier handoff separately where available and preserve competing publisher attribution. Document receipt relative to decompression and gossip deduplication.
 
-Report receipt-to-validation-start (including decode, cheap checks and waiting), validation duration, and validation-finish-to-pool-usability. Keep validation and insertion outcomes independent, including malformed, deferred and unavailable paths. Use the [decoded metadata rules](pq.md#decoded-aggregate-metadata-and-signer-coverage) for committee-resolved unique usable participation. Report unknown coverage alongside latency, including missing publication or receipt records. Distinguish historical availability from current packing eligibility.
+Report receipt-to-validation-start (including preceding decode, preliminary gates and waiting), elapsed validation with its declared waits, and validation-finish-to-pool-usability. Keep validation and insertion outcomes independent, including malformed, deferred and unavailable paths. Use the [decoded metadata rules](pq.md#decoded-aggregate-metadata-and-signer-coverage) for committee-resolved unique usable participation. Report unknown coverage alongside latency, including missing publication or receipt records. Distinguish historical availability from current packing eligibility.
 
 ## 2. Committee proving
 

@@ -30,7 +30,7 @@
   "cl_readiness": {
     "records": 14,
     "stage_records": 6,
-    "negative_cases": 12,
+    "negative_cases": 16,
     "late_and_parallel_stages": "passed",
     "reordering_retry_unresolved_refs": "passed",
     "protobuf_roundtrip": "passed"
@@ -46,8 +46,9 @@
   },
   "cl_lifecycle": {
     "roundtrip_records": 20,
-    "negative_cases_rejected": 34,
+    "negative_cases_rejected": 39,
     "lifecycle_and_unresolved_joins": "passed",
+    "holding_store_and_serialized_validation": "passed",
     "publication_order_and_stage_context_change": "passed",
     "closure_delivery_and_partial_identity_decisions": "passed"
   },

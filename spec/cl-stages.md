@@ -30,7 +30,7 @@ Use the [shared failure mapping](common.md#failure-attribute).
 | --- | --- |
 | `success`, `valid`, `syncing`, `accepted` | `none` |
 | `invalid` | `invalid_object` or actual `invalid_block_hash` status |
-| `error` | Applicable `storage_error\|rpc_error\|timeout\|other`. Timeout is the operation's actual timeout. |
+| `error` | `invalid_object` when import or DA terminates on invalid input. Use applicable `storage_error\|rpc_error\|timeout\|other` for other errors. Timeout is the operation's actual timeout. |
 | `cancelled` | `cancelled` |
 
 Use only import on blocks in this split-envelope profile. Other fork/object models require a separate applicability agreement. Without EL, declare execution `not_applicable`. Local hash checks and import do not establish EL results. For a DA bypass, such as finalized sync where the resolver never runs, declare the path and emit no DA result.

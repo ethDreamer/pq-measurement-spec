@@ -92,7 +92,7 @@ First complete-object application receipt before application validation.
 
 ## `eth.cl.object_stage`
 
-Actual native import, data-availability or EL result independent of gossip-attempt closure.
+Actual native import, data-availability or EL result. Import and data-availability errors can report invalid_object.
 
 | Attribute | Type | Presence | Meaning |
 | --- | --- | --- | --- |

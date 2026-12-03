@@ -335,7 +335,7 @@ groups:
 - id: event.eth.cl.object_stage
   type: event
   name: eth.cl.object_stage
-  brief: Actual native import, data-availability or EL result independent of gossip-attempt closure.
+  brief: Actual native import, data-availability or EL result. Import and data-availability errors can report invalid_object.
   stability: development
   attributes:
   - ref: eth.telemetry.schema_version

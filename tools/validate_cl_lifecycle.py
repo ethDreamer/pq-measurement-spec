@@ -22,7 +22,7 @@ from reference.cl_lifecycle import (
     observe_delivery,
     publication_at_opportunity,
 )
-from otlp import decode, encode
+from otlp import decode, encode, error_type
 from readiness import check_readiness_sequence
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,6 +127,15 @@ def expect_error(records, reason=None, field=None):
         raise AssertionError(f"Expected rejection for {reason or field}")
 
 
+def expect_record_error(record, reason):
+    try:
+        check(record)
+    except ValueError as error:
+        assert str(error) == reason, error
+    else:
+        raise AssertionError(f"Expected rejection for {reason}")
+
+
 def check_publication_closure():
     context, _, publication = json.loads((ROOT / "tests/fixtures/cl/examples.json").read_text())[:3]
     handoff = Point(**publication["data"]["handoff"])
@@ -158,8 +167,10 @@ def check_publication_closure():
     later_elapsed = deadline + 3
     returned = Point(handoff.process_id, handoff.unix_ns, str(int(handoff.mono_ns) + later_elapsed))
     for result in (
-        PublicationResult("network", "accepted", returned, "none"),
+        PublicationResult("network", "accepted", returned, "none"),  # successful API return without a count
+        PublicationResult("network", "accepted", returned, "accepted_zero_recipients"),
         PublicationResult("network", "duplicate_suppressed", returned, "duplicate"),
+        PublicationResult("network", "failed", returned, "no_peers"),  # explicit API refusal
         PublicationResult("network", "failed", returned, "timeout"),
         PublicationResult("network", "cancelled", returned, "cancelled"),
     ):
@@ -191,6 +202,8 @@ def check_publication_closure():
             d["result"]["at"] = closed.result.at._asdict() if closed.result.at else NOT_EXPOSED
         else:
             d["result"] = {"outcome": closed.result}
+        expected_error = d["result"]["reason"] if d["result"]["outcome"] == "failed" else None
+        assert error_type(record) == expected_error
         records.append(record)
     assert check_readiness_sequence(round_trip(list(reversed(records)))) == RESOLVED
 
@@ -502,19 +515,11 @@ def check_processing_order(records):
             candidate["data"][field] = value
         return candidate
 
-    def expect_record_error(record, reason):
-        try:
-            check(record)
-        except ValueError as error:
-            assert str(error) == reason, error
-        else:
-            raise AssertionError(f"Expected rejection for {reason}")
-
     impossible_orders = (
         ("invalid_attempt", "decode_started", offset(before_queue["decode_finished"], 1)),
         ("invalid_attempt", "admission", offset(before_queue["submitted"], -1)),
         ("invalid_attempt", "validation_started", offset(before_queue["admission"]["at"], -1)),
-        ("deferred_attempt", "validation_started", offset(after_queue["decode_finished"], -1)),
+        ("deferred_attempt", "validation_finished", offset(after_queue["validation_started"], -1)),
     )
     for name, field, value in impossible_orders:
         candidate = with_boundary(records[name], field, value)
@@ -553,6 +558,75 @@ def check_processing_order(records):
     candidate["data"]["admission"] = {"outcome": "unknown"}
     expect_error([candidate], field=("admission", "outcome"))
     return len(impossible_orders) + 1 + 3 * len(boundaries) + 1
+
+
+def check_holding_store(records):
+    context, receipt, deferred, retry = (
+        deepcopy(records[name]) for name in ("context", "deferred_receipt", "deferred_attempt", "retry_attempt")
+    )
+    data = deferred["data"]
+    handoff = offset(data["validation_started"], 5_000_000)
+    data.update(submitted=NOT_APPLICABLE, admission={"outcome": "not_applicable"})
+    assert check_readiness_sequence(round_trip([deferred, context, receipt])) == RESOLVED
+
+    # The bounded dependency store can refuse retention after real validation.
+    dropped = deepcopy(deferred)
+    dropped["data"].update(outcome="dropped", reason="queue_full")
+    assert check_readiness_sequence(round_trip([context, receipt, dropped])) == RESOLVED
+    assert error_type(dropped) == "queue_full"
+
+    mislabeled = deepcopy(dropped)
+    mislabeled["data"].update(submitted=handoff, admission={"outcome": "rejected", "at": handoff, "reason": "queue_full"})
+    expect_error([mislabeled], field="outcome")
+    mislabeled["data"]["admission"] = {"outcome": "accepted", "at": handoff}
+    expect_record_error(mislabeled, "Reversed monotonic boundaries")
+
+    # This handoff belongs to a real retry that the store actually dispatches.
+    # Its submission can predate closure of the original inline attempt.
+    retry["data"].update(submitted=handoff, admission={"outcome": "accepted", "at": handoff})
+    assert elapsed(data["closed"]["at"], handoff) > 0
+    assert check_readiness_sequence(round_trip([retry, deferred, receipt, context])) == RESOLVED
+    return 2
+
+
+def check_serialized_validation(records):
+    context, receipt, attempt = (records[name] for name in ("context", "partial_receipt", "partial_attempt"))
+    started = attempt["data"]["validation_started"]
+    data = {
+        **attempt["data"],
+        "admission": {"outcome": "accepted", "at": offset(started, -1)},
+        "decode_started": offset(started, 1_000_000),
+        "decode_finished": offset(started, 2_000_000),
+    }
+    # The elapsed operation includes acceptance checks before decode, decode,
+    # and subsequent validation before disposition.
+    spanned = {**attempt, "data": data}
+    rejected = {**attempt, "data": {
+        **data, "outcome": "rejected", "reason": "invalid", "object": {"missing": "not_decoded"},
+        "decode_started": NOT_REACHED, "decode_finished": NOT_REACHED,
+    }}
+    gate = {**rejected, "data": {
+        **rejected["data"], "outcome": "ignored", "reason": "none",
+        "validation_started": NOT_REACHED, "validation_finished": NOT_REACHED,
+        "submitted": NOT_REACHED, "admission": {"outcome": "not_reached"},
+    }}
+    failed_decode = {**attempt, "data": {
+        **data, "outcome": "decode_error", "reason": "decode_error", "object": {"missing": "not_decoded"},
+        "validation_finished": data["decode_finished"],
+    }}
+    for candidate in (spanned, rejected, gate, failed_decode):
+        assert check_readiness_sequence(round_trip([candidate, receipt, context])) == RESOLVED
+
+    impossible = (
+        ("validation_started", NOT_REACHED, "Validation finished without starting"),
+        ("validation_finished", NOT_REACHED, "Decode failure must preserve the started validation operation"),
+        ("validation_started", offset(data["decode_finished"], 1), "Reversed monotonic boundaries"),
+        ("object", attempt["data"]["object"], "Decode failure cannot claim decoded identity"),
+    )
+    for field, value, reason in impossible:
+        candidate = {**failed_decode, "data": {**failed_decode["data"], field: value}}
+        expect_record_error(candidate, reason)
+    return len(impossible)
 
 
 def validate_cl_lifecycle():
@@ -656,19 +730,6 @@ def validate_cl_lifecycle():
     candidate["data"]["submitted"].update(mono_ns="999000000", unix_ns="1800000000999000000")
     expect_error([ctx, receipt, candidate], reason="Processing before receipt")
 
-    candidate = deepcopy(records["decode_error_attempt"])
-    candidate["data"].update(
-        submitted=offset(failed_decode["decode_started"], -1),
-        admission={"outcome": "accepted", "at": NOT_EXPOSED},
-        validation_started=failed_decode["decode_finished"],
-    )
-    try:
-        check(candidate)
-    except ValueError as error:
-        assert str(error) == "Decode failure cannot claim validation execution", error
-    else:
-        raise AssertionError("Decode error incorrectly accepted validation work")
-
     candidate = deepcopy(records["queue_full_attempt"])
     candidate["data"]["submitted"] = NOT_REACHED
     expect_error([ctx, candidate], field=("admission", "outcome"))
@@ -706,10 +767,13 @@ def validate_cl_lifecycle():
     check_shared_observation(records)
     check_partial_claims(records)
     processing_order_negatives = check_processing_order(records)
+    holding_store_negatives = check_holding_store(records)
+    serialized_validation_negatives = check_serialized_validation(records)
     return {
         "roundtrip_records": len(records),
-        "negative_cases_rejected": 10 + processing_order_negatives,
+        "negative_cases_rejected": 9 + processing_order_negatives + holding_store_negatives + serialized_validation_negatives,
         "lifecycle_and_unresolved_joins": "passed",
+        "holding_store_and_serialized_validation": "passed",
         "publication_order_and_stage_context_change": "passed",
         "closure_delivery_and_partial_identity_decisions": "passed",
     }

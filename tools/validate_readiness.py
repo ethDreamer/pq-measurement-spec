@@ -5,7 +5,7 @@ from pathlib import Path
 from jsonschema import ValidationError
 from cl import check
 from readiness import check_readiness_sequence
-from otlp import encode, decode
+from otlp import encode, decode, error_type
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -43,6 +43,12 @@ def validate_readiness():
     case('wrong cause object', lambda r: r[-2]['data']['object'].update(slot=84))
     case('wrong cause receipt', lambda r: r[-2]['data']['related_receipt'].update(id='recv-0'))
     case('error must not claim none', lambda r: r[-1]['data'].update(reason='none'))
+    case('success cannot carry invalid input', lambda r: r[8]['data'].update(reason='invalid_object'))
+    case('DA invalid input uses the error outcome', lambda r: r[9]['data'].update(outcome='invalid', reason='invalid_object'))
+    case('execution invalid input uses the native invalid outcome',
+         lambda r: r[-1]['data'].update(outcome='error', reason='invalid_object'))
+    case('invalid block hash requires an execution status',
+         lambda r: r[8]['data'].update(outcome='error', reason='invalid_block_hash'))
     case('known message conflict', lambda r: r[-2]['data']['message'].update(gossip_id='0xabab'))
     case('duplicate stage identity', lambda r: r[-1]['data'].update(stage_id=r[-2]['data']['stage_id']))
     case('unavailable hook cannot emit stage', lambda r: r[1]['data']['coverage'][1]['hooks']['execution_validation'].update(status='not_exposed'))
@@ -68,9 +74,17 @@ def validate_readiness():
     # The actual self-build sentinel must remain a decimal string through OTLP.
     r=copy.deepcopy(records[-1]);r['data']['object']['builder_index']='18446744073709551615';check(r)
     assert decode(ExportLogsServiceRequest.FromString(encode([r]).SerializeToString())) == [r]
-    # A failing import is not a successful readiness transition.
-    r=copy.deepcopy(records[8]);r['data'].update(outcome='error',reason='storage_error');check(r)
-    assert decode(ExportLogsServiceRequest.FromString(encode([r]).SerializeToString())) == [r]
+    # Keep invalid input distinct from operational failures on either side of gossip acceptance.
+    for index, stage, other_error in [(8, 'import', 'storage_error'), (9, 'data_availability', 'rpc_error')]:
+        for reason in ('invalid_object', other_error):
+            candidate = copy.deepcopy(records)
+            result = candidate[index]
+            assert result['data']['stage'] == stage
+            result['data'].update(outcome='error', reason=reason)
+            assert error_type(result) == reason
+            wire = ExportLogsServiceRequest.FromString(encode(candidate).SerializeToString())
+            assert decode(wire) == candidate
+            assert check_readiness_sequence(candidate) == zero
     return {'records':len(records),'stage_records':6,'negative_cases':len(cases),'late_and_parallel_stages':'passed','reordering_retry_unresolved_refs':'passed','protobuf_roundtrip':'passed'}
 
 if __name__ == '__main__':

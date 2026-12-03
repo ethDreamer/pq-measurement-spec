@@ -243,6 +243,29 @@ def check_lifecycle(examples, shapes, validator):
     row = next(c["record"] for c in shapes["valid"] if c["name"] == "deferred_but_pool_available")
     verify(row)
 
+    for outcome, reason, failure in (
+        ("deferred", "missing_state", None), ("dropped", "queue_full", "queue_full"),
+    ):
+        row = copy.deepcopy(proc)
+        row["data"].update(
+            submitted={"missing": "not_applicable"}, admission={"outcome": "not_applicable"},
+            outcome=outcome, reason=reason, pool_outcome="not_applicable",
+            usable={"missing": "not_applicable"}, decision_stage="validation",
+        )
+        verify(row, failure)
+        row["data"].update(decision_stage="precheck", started=unreached, finished=unreached)
+        verify(row, failure)
+
+    row = copy.deepcopy(pub)
+    row["data"]["result"]["reason"] = "accepted_zero_recipients"
+    row["data"]["recipient_count"] = 0
+    verify(row)
+    row["data"]["result"]["reason"] = "no_peers"
+    assert not validator.is_valid(row)
+    row["data"]["result"]["reason"] = "accepted_zero_recipients"
+    row["data"]["message"] = {"topic": pub["data"]["message"]["topic"], "missing": "not_created"}
+    assert not validator.is_valid(row)
+
     row = copy.deepcopy(pub)
     row["data"]["invoked"] = row["data"]["result"]["at"] = unknown
     verify(row)

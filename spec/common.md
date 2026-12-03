@@ -41,7 +41,9 @@ Where the schema expects a timing point but no timestamp exists, use exactly one
 
 ## Summary capture
 
-Capture `submitted` when work is presented to the named queue. Record the queue disposition in `admission`; its `at` measures actual acceptance or refusal when exposed. A before-send stamp remains a submission point. Immediate dispatch may share the execution start point. A pending, unreached or refused admission precludes validation through that queue. Unavailable admission evidence can coexist with actual execution. Measure execution around the actual work and keep downstream readiness independent.
+Capture `submitted` when work is presented to the named queue that dispatches this attempt's validation, including a worker that decodes before validating. Record the actual queue disposition in `admission` and its acceptance or refusal instant in `admission.at` when exposed. Immediate dispatch may share the execution start point. An inline path with no such queue uses `submitted={missing:"not_applicable"}` and `admission={outcome:"not_applicable"}`. A pending, unreached or refused admission precludes work dispatched by that queue. Keep earlier inline work and any actual decode points. Unavailable admission evidence can coexist with execution.
+
+A dependency holding, pending or quarantine store reached during processing is downstream of the current attempt's admission boundary. Preserve the actual decision and completed work. Report `deferred` when work is retained for later processing, `dropped/queue_full` for observed discard due to capacity, or another actual disposition, such as an ignored duplicate. A handoff to the store can be submission for a real retry if it dispatches that retry's validation and its ownership is observed. Use the real retry's timing and identity. Downstream readiness alone creates no new validation attempt.
 
 A successful send may return after the worker starts. It establishes `admission.outcome=accepted`. Use `at={missing:"not_exposed"}` when only the return from the send is observable and the acceptance instant is unavailable.
 
@@ -51,7 +53,9 @@ For processing and publication, `closed.at` is actual summary closure and suppli
 
 ## Publication capture
 
-Capture application `handoff` before caller encoding/queues, and `invoked` immediately before the networking API. A local pre-call disposition uses `result.stage=local`. Capture a network result at API return or its actual async callback. Known acceptance requires a network result and permits unavailable invocation/result times. An unresolved result has no completion point. Record one reference per actual measured attempt. Library acceptance supplies no evidence of transmission or peer receipt.
+Capture application `handoff` before caller encoding/queues, and `invoked` immediately before the networking API. A local pre-call disposition uses `result.stage=local`. Capture the observed network API return or actual async callback. A successful API return is `accepted` at `stage=network`, even if the API can silently suppress a send. Use `accepted_zero_recipients` when that return reports zero recipients and supplies no more specific disposition. Use `failed/no_peers` or `duplicate_suppressed/duplicate` only with direct evidence of the corresponding refusal or suppression. If the API reports a definite failure with no exposed cause, use `failed/other`. Use `unknown` when the disposition itself is unavailable at observation closure, with no completion point. An unavailable invocation or result timestamp can coexist with a known result. Record one reference per actual measured attempt.
+
+Declare ambiguous API returns in the network-result hook description and retain reported counts where the family has a count field. Exclude known suppression and accepted zero recipients from sender attribution. If an accepted return can hide suppression and lacks evidence distinguishing it from dispatch, qualify it as a candidate only where independent origin evidence supports that role. Exclude unresolved ambiguity from precise attribution. API acceptance alone gives no evidence of transmission or peer receipt.
 
 ## Common enable switch
 

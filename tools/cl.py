@@ -13,10 +13,14 @@ EVENTS = set(SCHEMA['properties']['event_name']['enum'])
 
 
 def processing_chains(data):
-    validation = (data['validation_started'], data['validation_finished'])
+    started, finished = data['validation_started'], data['validation_finished']
+    decode = (data['decode_started'], data['decode_finished'])
+    if data['outcome'] == 'decode_error':
+        # Any validation on this path started on serialized data.
+        decode = (started, *decode)
     return (
-        (data['submitted'], data['admission'].get('at', {}), *validation),
-        (data['decode_started'], data['decode_finished'], *validation),
+        (data['submitted'], data['admission'].get('at', {}), started, finished),
+        (*decode, finished),
     )
 
 
@@ -52,8 +56,13 @@ def check(record):
         chains = processing_chains(data)
         if data['outcome'] == 'decode_error':
             require(data['object'] == {'missing':'not_decoded'}, 'Decode failure cannot claim decoded identity')
-            require(data['validation_started'] == data['validation_finished'] == {'missing':'not_reached'},
-                    'Decode failure cannot claim validation execution')
+            started, finished = data['validation_started'], data['validation_finished']
+            if started == {'missing': 'not_reached'}:
+                require(finished == started, 'Validation finished without starting')
+            else:
+                require(started != {'missing': 'not_applicable'} and
+                        (point(finished) or finished == {'missing': 'not_exposed'}),
+                        'Decode failure must preserve the started validation operation')
     else:
         occurrence = data.get('received', data.get('observed'))
         require(occurrence['process_id'] == pid, 'Mixed source clock origins')

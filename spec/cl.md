@@ -105,7 +105,7 @@ def publication_at_opportunity(
 | `originator` | `local_duty` when this process constructs/signs or owns the actual proposer/builder duty, or `configured_producer` for an explicit VC/builder origin association. The opaque `reference` resolves to that duty or the fixed deployment association for this object/slot. |
 | `api_submission`, `republication`, `unknown` | Unknown evidence. Use `api_submission` for an API caller of unknown provenance and `republication` for a known remotely obtained object. |
 
-API arrival, valid signatures, first observed publication and propagation peers provide no origin proof. Preserve genuine application attempts from API replicas and report ambiguous attribution. No peer ID is required.
+API arrival, valid signatures, first observed publication and propagation peers provide no origin proof. Preserve genuine application attempts from API replicas and apply the [shared result eligibility rules](common.md#publication-capture) to verified origin candidates. Use the `network_result` hook description for API-return semantics. No peer ID is required.
 
 ## Receipt and processing lifecycle
 
@@ -114,20 +114,22 @@ API arrival, valid signatures, first observed publication and propagation peers 
 | `received` | First complete-object application delivery from the adapter. Ignore socket bytes, fragments, announcements and postvalidation SSE/log callbacks as receipt hooks. Prefer a boundary before application decode and validation queueing. |
 | `submitted`, `admission` | Each attempt's [submission and queue disposition](common.md#summary-capture), including refusal. |
 | `decode_started`, `decode_finished` | Actual decode boundaries, including failed return. Use `not_applicable` for predecoded, resumed or zero-copy paths without separate decode. |
-| `validation_started`, `validation_finished` | Active application acceptance checks. A known acceptance can survive missing timing. |
+| `validation_started`, `validation_finished` | Elapsed application acceptance operation from its first substantive check to its acceptance or other disposition. A known acceptance can survive missing timing. |
 
-Use [`observe_delivery`](../tools/reference/cl_lifecycle.py) for actual deliveries. Retain the first observation's ref before export and attempt the enqueue before application validation. The `source` is `gossip|rpc|api|self|replay`. Declare unkeyed per-delivery scope. A later ID cannot retroactively deduplicate earlier deliveries.
+Use [`observe_delivery`](../tools/reference/cl_lifecycle.py) for actual deliveries. Retain the first observation's ref and attempt to enqueue the receipt **telemetry record** before application validation. The `source` is `gossip|rpc|api|self|replay`. Declare unkeyed per-delivery scope. A later ID cannot retroactively deduplicate earlier deliveries.
 
 Use [`bind_attempt`](../tools/reference/cl_lifecycle.py) for later copies and real retries with a compatible first observation. Allocate a fresh attempt ID and preserve its own timings and disposition, even if the original ref is unavailable. Duplicates discarded before application processing add no attempt. Use [bandwidth](bandwidth.md) for their volume.
 
-Record the actual order of decode and queueing. Decode may precede submission or follow queue admission. Keep `submitted` at the real handoff to the named queue. On the emitter's monotonic clock, the observed points in each chain must be nondecreasing, skipping unavailable points:
+Decode can precede submission or run in the worker after queue admission. A preliminary gate checks whether to present the input for validation, for example extracting a routing slot or filtering a raw prefix. If the gate ends the path before decode or validation, those boundaries are `not_reached`. A substantive check applies an object acceptance rule, such as the envelope's transaction limit derived from the parent gas limit or bid. Count it inside validation even when it operates on serialized bytes. Validation can therefore end without decode or span a subsequent decode.
+
+On the emitter's monotonic clock, the observed points in each chain must be nondecreasing, skipping missing points:
 
 - `submitted` → `admission.at` → `validation_started` → `validation_finished`
-- `decode_started` → `decode_finished` → `validation_started` → `validation_finished`
+- `decode_started` → `decode_finished` → `validation_finished`
 
-Every observed processing point is at or before `closed.at` and, when the first receipt resolves, at or after `received`. Context describes which work happened on each side of the queue.
+Every observed point is at or before `closed.at` and, when the first receipt resolves, at or after `received`. In the validation hook description name the serialized checks, work on each side of the queue, and included waits such as slot eligibility, state fetches or internal lock acquisition. The interval measures elapsed time, including those waits. Finish when the application disposition is fixed, even if import continues in the same call. [Native stages](cl-stages.md) keep their own boundaries.
 
-Close on the application decision, decode failure or queue refusal. Preserve available timings and object identity. A queue refusal records `admission.outcome=rejected` and leaves the decision and validation boundaries `not_reached`. Keep any earlier decode timings and decoded identity, including when a full queue rejects already decoded work. If decode fails, preserve its failed return when exposed, set `outcome=decode_error` and use `object={missing:"not_decoded"}` and validation boundaries `not_reached`. If the failure precedes submission, use `submitted={missing:"not_reached"}` and `admission={outcome:"not_reached"}`.
+Close on the application decision, decode failure or refusal of this attempt's admission queue. That refusal records `admission.outcome=rejected` with decision and validation `not_reached`. Preserve prior decode and decoded identity. For a failed decode, retain the failed return when exposed and use `outcome=decode_error` and `object={missing:"not_decoded"}`. Validation stays `not_reached` for decode-first failure. If substantive validation had already started, retain its actual start and finish at the decode failure or its resulting application disposition. If an applicable queue's submission is unreached on an early exit, use `submitted={missing:"not_reached"}` and `admission={outcome:"not_reached"}`.
 
 At the first observation opportunity at or after two slots, close unresolved work with expiry and the available result state. Measure the horizon from the attempt's actual submission once reached, including when its timestamp is unavailable on the wire. Before submission, or on a path with no queue, measure from the actual start of the current attempt, such as delivery for its initial decode or the start of work on a real retry. Apply [shared closure rules](common.md#summary-capture).
 
@@ -153,7 +155,7 @@ A recovery marker retains evidence for its key without carrying a receipt. A mar
 
 ### Offline record validation
 
-Apply shape and wire checks before joining. [`check`](../tools/cl.py#L23) covers recorded source identity, occurrence and monotonic ordering. Wall-time order is unrestricted. [`check_sequence`](../tools/cl.py#L69) covers retry identity, lifecycle IDs, context/coverage consistency and resolved receipt timing.
+Apply shape and wire checks before joining. [`check`](../tools/cl.py#L27) covers recorded source identity, occurrence and monotonic ordering. Wall-time order is unrestricted. [`check_sequence`](../tools/cl.py#L78) covers retry identity, lifecycle IDs, context/coverage consistency and resolved receipt timing.
 
 Use [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L267) for known claims on carried causal refs and same-context message keys, even if the receipt or context rows are missing. Compare across contexts only with compatible network and message-ID evidence or an actual shared causal reference. Apply the [native stage link rules](cl-stages.md#offline-stage-links) to optional refs. Preserve unresolved IDs, missing markers and conflicts through [storage and queries](../guides/ingestion.md#cl-object-ingestion).
 
@@ -165,8 +167,8 @@ Use [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L267) for know
 | --- | --- |
 | Publication offset | `handoff.unix_ns - nominal_slot_start`. Includes scheduling/waiting and production. Construction, VC signing and builder/API transfer require separate correlated instrumentation. |
 | Dissemination interval | `remote.received.unix_ns - origin.handoff.unix_ns`. Includes sender encoding/queueing and any receiver work before its declared boundary. This whole-object interval gives neither wire one-way latency nor relay causality. |
-| Submission-to-work per attempt | Subtract `submitted.mono_ns` from the start of the first work that the named queue dispatches, when both points are exposed. Use decode start for decode in the worker, or validation start when the queue dispatches validation after inline decode or on a path without separate decode. The interval includes admission and dispatch. To isolate admission-to-work, use `admission.at.mono_ns` when the actual acceptance instant is exposed. |
+| Submission-to-work per attempt | Subtract `submitted.mono_ns` from the start of the first work that the named queue dispatches, when both points are exposed. Use the declared first worker boundary, decode start or validation start. The interval includes admission and dispatch. To isolate admission-to-work, use `admission.at.mono_ns` when the actual acceptance instant is exposed. |
 | First observation to attempt completion | `closed.at.mono_ns - received.mono_ns` on the shared observation. For subsequent copies and retries this measures elapsed time since first observation. Per-copy delivery delay needs a separate capture. |
-| Decode-to-validation interval | `validation_started.mono_ns - decode_finished.mono_ns` when both points exist. On decode-before-queue paths this includes handoff and queueing. Active decode and validation durations use their own start and finish. |
+| Decode-to-validation interval | `validation_started.mono_ns - decode_finished.mono_ns` when decode precedes validation and both points exist. On decode-before-queue paths this includes handoff and queueing. Use each operation's own start and finish for its elapsed duration. Compare equivalent validation scopes and do not add overlapping decode and validation intervals. |
 
 For network-only cohorts use gossip and, separately, identified RPC/repair. Exclude API/self/replay. Cross-node UTC comparisons require offset/error/sync evidence for both hosts. Report combined uncertainty and origin ambiguity, treat absent clock quality as unknown and exclude unsynchronized/ambiguous measurements from precise claims. Preserve negative intervals. A receiver can observe before the publisher's asynchronous return.
