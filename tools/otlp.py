@@ -1,10 +1,15 @@
-"""Reference lossless mapping for eth.telemetry/0.4, not a production exporter."""
+"""Reference lossless mapping for eth.telemetry/0.5, not a production exporter."""
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from opentelemetry.proto.common.v1.common_pb2 import AnyValue, KeyValue
 
-VERSION = "eth.telemetry/0.4"
-CL_EVENTS = {"eth.cl." + n for n in ("context", "object_published", "object_received", "object_processed", "object_stage")}
+VERSION = "eth.telemetry/0.5"
+CL_EVENTS = {"eth.cl." + n for n in ("context", "object_publication", "object_received", "object_processed", "object_stage")}
 
+PQ_EVENTS = {"pq." + n for n in (
+    "context", "aggregate_received", "aggregate_processed", "aggregate_publication",
+    "validation_batch", "operation_admitted", "operation_completed", "duty_scheduled",
+    "duty_completed", "aggregate_traffic",
+)}
 BANDWIDTH_EVENTS = {"eth.cl.traffic_context"}
 
 def payload_prefix(name):
@@ -12,7 +17,7 @@ def payload_prefix(name):
         return "eth.cl.traffic."
     if name in CL_EVENTS:
         return "eth.cl."
-    if name.startswith("pq."):
+    if name in PQ_EVENTS:
         return "pq."
     raise ValueError("Unknown event family for this reference mapper")
 
@@ -20,28 +25,35 @@ META = {k: f"eth.telemetry.{k}" for k in
         ("schema_version", "event_seq", "context_id", "mode")}
 RESOURCE = {"node_id": "eth.node.id", "service_name": "service.name",
             "process_id": "service.instance.id"}
+PROCESSING_FAILURES = {"rejected", "error", "dropped", "decode_error"}
 FAILURES = {
-    "eth.cl.object_stage": ("outcome", {"invalid", "error", "cancelled"}),
-    "eth.cl.object_published": ("outcome", {"failed", "not_observed"}),
-    "eth.cl.object_processed": ("outcome", {"rejected", "decode_error", "error", "dropped", "expired", "cancelled"}),
-    "pq.aggregate_processed": ("validation_outcome", {"rejected", "error", "dropped", "expired", "cancelled"}),
-    "pq.aggregate_published": ("outcome", {"failed"}),
-    "pq.validation_batch": ("outcome", {"failed", "cancelled"}),
-    "pq.operation_completed": ("outcome", {"failed", "expired", "cancelled", "discarded_late"}),
-    "pq.duty_completed": ("outcome", {"failed", "unavailable", "missed_deadline"}),
+    "eth.cl.object_stage": ((None, "outcome", {"invalid", "error"}, "reason"),),
+    "eth.cl.object_publication": (("result", "outcome", {"failed"}, "reason"),),
+    "pq.aggregate_publication": (("result", "outcome", {"failed"}, "reason"),),
+    "eth.cl.object_processed": (
+        (None, "outcome", PROCESSING_FAILURES, "reason"),
+        ("admission", "outcome", {"rejected"}, "reason"),
+    ),
+    "pq.aggregate_processed": (
+        (None, "pool_outcome", {"error"}, "pool_reason"),
+        (None, "outcome", PROCESSING_FAILURES, "reason"),
+        ("admission", "outcome", {"rejected"}, "reason"),
+    ),
+    "pq.validation_batch": ((None, "outcome", {"failed"}, "reason"),),
+    "pq.operation_completed": ((None, "outcome", {"failed", "expired"}, "reason"),),
+    "pq.duty_completed": ((None, "outcome", {"failed", "unavailable", "missed_deadline"}, "reason"),),
 }
 
 
 def error_type(record):
-    field, failures = FAILURES.get(record["event_name"], ("outcome", set()))
-    outcome = record["data"].get(field)
-    if record["event_name"] == "pq.aggregate_processed" and record["data"].get("pool_outcome") == "error":
-        reason = record["data"].get("reason")
-        return reason if reason and reason != "none" else "pool_error"
-    if outcome not in failures:
-        return None
-    reason = record["data"].get("reason")
-    return reason if reason and reason != "none" else outcome
+    data = record["data"]
+    for scope, field, failures, reason_field in FAILURES.get(record["event_name"], ()):
+        result = data if scope is None else data[scope]
+        outcome = result.get(field)
+        if outcome in failures:
+            reason = result.get(reason_field)
+            return reason if reason and reason != "none" else outcome
+    return None
 
 
 def any_value(value):
@@ -96,7 +108,7 @@ def encode(records, display_body=None):
         resource.resource.attributes.extend(attributes({wire: record[key] for key, wire in RESOURCE.items()}))
         scope = resource.scope_logs.add()
         scope.scope.name = "eth.telemetry.spec.fixtures"
-        scope.scope.version = "0.9.0"
+        scope.scope.version = "0.10.0"
         log = scope.log_records.add()
         log.event_name = record["event_name"]
         log.time_unix_nano = int(record["timestamp_unix_ns"])
@@ -122,7 +134,7 @@ def decode(request):
         for scope in resource.scope_logs:
             for log in scope.log_records:
                 if log.HasField("body") and log.body.WhichOneof("value") != "string_value":
-                    raise ValueError("Structured Body is not valid for 0.4 events")
+                    raise ValueError("Structured Body is not valid for 0.5 events")
                 attrs = attribute_map(log.attributes)
                 if attrs.get(META["schema_version"]) != VERSION:
                     raise ValueError("Unsupported wire version")

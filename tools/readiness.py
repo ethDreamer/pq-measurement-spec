@@ -1,5 +1,5 @@
 """Additional stage-reference checks; not source-hook or clock-accuracy certification."""
-from cl import check_sequence, require
+from cl import check_sequence, point, require
 
 
 def check_readiness_sequence(records):
@@ -26,7 +26,7 @@ def check_readiness_sequence(records):
             require(coverage['hooks'][hook_for_stage[d['stage']]]['status'] == 'available', 'Stage contradicts hook coverage')
         for key, table, counter, time_key in [
             ('related_receipt', receipts, 'unresolved_stage_receipts', 'received'),
-            ('related_attempt', attempts, 'unresolved_stage_attempts', 'admitted'),
+            ('related_attempt', attempts, 'unresolved_stage_attempts', 'submitted'),
         ]:
             link = d[key]
             if 'missing' in link:
@@ -36,5 +36,7 @@ def check_readiness_sequence(records):
                 result[counter] += 1
                 continue
             td = target['data']
+            if not point(td[time_key]):
+                continue
             require(int(d['observed']['mono_ns']) >= int(td[time_key]['mono_ns']), 'Stage precedes its cause')
     return result

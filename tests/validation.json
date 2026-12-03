@@ -1,4 +1,5 @@
 {
+  "pq_lifecycle": "scoped outcomes, receipt gaps, publication states and version dispatch passed",
   "duty_timing": {
     "valid_cases": 14,
     "invalid_shapes_rejected": 22,
@@ -49,7 +50,7 @@
     "publication_order_and_stage_context_change": "passed",
     "closure_delivery_and_partial_identity_decisions": "passed"
   },
-  "schema_version": "eth.telemetry/0.4",
+  "schema_version": "eth.telemetry/0.5",
   "schema_valid": true,
   "example_records_validated": 18,
   "saved_valid_shapes": 21,

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "schemas/pq.schema.json").read_text())
 EVENTS = SCHEMA["properties"]["event_name"]["enum"]
 COMMON = {
-    "eth.telemetry.schema_version": ("string", "Wire contract version; selects the normalized record and OTLP mapping.", "eth.telemetry/0.4"),
+    "eth.telemetry.schema_version": ("string", "Wire contract version; selects the normalized record and OTLP mapping.", "eth.telemetry/0.5"),
     "eth.telemetry.event_seq": ("int", "Logical sequence assigned before export admission; unique within the process instance.", 42),
     "eth.telemetry.context_id": ("string", "Immutable context identifier scoped to the emitting process instance.", "context-1"),
     "eth.telemetry.mode": ("string", "Production observations, separate experiments, or replayed workloads.", "production"),
@@ -22,7 +22,7 @@ BRIEFS = {
     "context": "Immutable chain, implementation, clock/hook and deployment context.",
     "aggregate_received": "First application receipt of an aggregate, before validation is queued.",
     "aggregate_processed": "Terminal observation of a validation attempt and its proposal-pool outcome.",
-    "aggregate_published": "Actual libp2p publication API result, including failure and suppression.",
+    "aggregate_publication": "One actual application publication attempt, including local failure.",
     "validation_batch": "Terminal observation of an actual inseparable validation batch; not an export batch.",
     "operation_admitted": "Admission of one actual backend computation request with fixed inputs.",
     "operation_completed": "Terminal observation of one backend call and result installation.",
@@ -42,15 +42,19 @@ FIELD_BRIEFS = {
     "finished": "Captured execution-finish boundary, or an explicit missing reason.",
     "usable": "Actual installation in the production proposal pool, or an explicit missing reason.",
     "received": "First application delivery timestamp; not socket arrival.",
-    "requested": "Timestamp immediately before the real libp2p publish call.",
-    "returned": "Actual libp2p publish result timestamp, or an explicit missing reason.",
+    "invoked": "Actual libp2p API invocation point or explicit gap.",
+    "submitted": "Presentation to the validation queue, including refusals.",
+    "admission": "Observed queue disposition, or explicit gap.",
+    "closed": "Actual summary closure point and cause.",
+    "result": "Local or networking publication result, or unresolved observation.",
+    "pool_reason": "Bounded reason for the pool disposition.",
     "backend_finished": "Actual backend API return timestamp, including failures.",
     "ready": "Result installation for its consumer, or an explicit missing reason.",
     "terminal": "Actual terminal observation timestamp.",
     "message": "Full gossip topic and existing message ID, or pre-publication ID absence.",
     "attempt": "Process-qualified validation attempt reference.",
     "receipt_attempt": "Original first-receipt attempt reference across deferred retries.",
-    "publication": "Process-qualified reference to one actual library publish invocation.",
+    "publication": "Process-qualified reference to one actual application publication attempt.",
     "operation": "Process-qualified reference to one actual backend call.",
     "duty": "Process-qualified owning/observed validator duty reference.",
     "batch": "Process-qualified reference to an actual inseparable validation batch.",
@@ -59,9 +63,8 @@ FIELD_BRIEFS = {
     "member_count": "Number of unique member attempt references in the real batch.",
     "reason": "Bounded reason for the recorded outcome; normal success uses none.",
     "outcome": "Event-specific terminal or publication outcome; interpret using this event's schema.",
-    "validation_outcome": "Application validation verdict, independent of proposal-pool availability.",
     "pool_outcome": "Actual proposal-pool insertion or coverage outcome; rejection is not availability.",
-    "terminal_stage": "Processing stage at which this attempt ends.",
+    "decision_stage": "Stage that supplies the application processing decision.",
     "buckets": "Exactly ten ordered 100 ms RX/TX payload byte/copy observations or explicit missing values.",
     "window_start": "Nominal UTC/monotonic window boundary mapped from a fixed clock anchor.",
     "rx_scope": "Actual RX accounting hook, payload encoding and copy basis.",
@@ -126,7 +129,7 @@ def model():
         attrs = [dict(ref=key, requirement_level="required") for key in COMMON]
         for key in payload["properties"]:
             attrs.append(dict(ref="pq."+key, requirement_level="required" if key in payload.get("required", []) else "opt_in"))
-        if event in {"pq.aggregate_processed", "pq.aggregate_published", "pq.validation_batch", "pq.operation_completed", "pq.duty_completed"}:
+        if event in {"pq.aggregate_processed", "pq.aggregate_publication", "pq.validation_batch", "pq.operation_completed", "pq.duty_completed"}:
             attrs.append(dict(ref="error.type", requirement_level={"conditionally_required": "When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping; derived from reason or outcome."}))
         groups.append(dict(id="event."+event, type="event", name=event, brief=BRIEFS[event[3:]], stability="development", attributes=attrs,
                            note="See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection."))

@@ -8,7 +8,7 @@ Every event record has these required fields.
 
 | Field | Type and meaning |
 | --- | --- |
-| `schema_version` | Literal `eth.telemetry/0.4`. |
+| `schema_version` | Literal `eth.telemetry/0.5`. |
 | `event_name` | Registered event name. |
 | `node_id` | Stable, operator-assigned logical node/group identity. For PQ, an associated BN and VC/prover share this value. |
 | `service_name` | Nonempty service identity, mapped to standard `service.name`. Identify the client and role, for example `lighthouse-bn`. |
@@ -39,9 +39,17 @@ Where the schema expects a timing point but no timestamp exists, use exactly one
 - `{"missing":"not_exposed"}`: the boundary may have occurred but this implementation cannot observe it.
 - `{"missing":"not_applicable"}`: this path has no such boundary, such as individual execution timing for an inseparable batch.
 
+## Summary capture
+
+Capture `submitted` when work is presented to the named queue. Record the queue disposition in `admission`; its `at` measures actual acceptance or refusal when exposed. A before-send stamp remains a submission point. Immediate dispatch may share the execution start point. Measure execution around the actual work and keep downstream readiness independent.
+
+A known result can have an unavailable time. `pending` means known still pending, and `unknown` means the disposition is unavailable. Neither supplies a completion timestamp. A genuine first-observation reference stays resolvable even when its record is missing. Use `{missing:"not_exposed"}` for unavailable identity without creating a placeholder. The attempt and its independent observations remain valid.
+
+For processing and publication, `closed.at` is actual summary closure and supplies occurrence. Close once from the definitive result visible at that opportunity, or mark existing observation expiry/interruption in `closed.cause`. Preserve work and loss accounting when observation ends.
+
 ## Publication capture
 
-Application handoff is submission to dissemination. Capture invocation immediately before the networking API call. Caller encoding and queues precede invocation. Library encoding and queues follow it. Capture the result at the API return or its actual asynchronous result callback. A successful application enqueue supplies no API result. Library acceptance proves neither transmission nor peer receipt. Give each measured publication its own reference.
+Capture application `handoff` before caller encoding/queues, and `invoked` immediately before the networking API. A local pre-call disposition uses `result.stage=local`. Capture a network result at API return or its actual async callback. Known acceptance requires a network result and permits unavailable invocation/result times. An unresolved result has no completion point. Record one reference per actual measured attempt. Library acceptance supplies no evidence of transmission or peer receipt.
 
 ## Common enable switch
 
@@ -98,7 +106,7 @@ Generate `service.instance.id` once at process startup and use it as `process_id
 
 ## Wire representation
 
-Export through OTLP LogsService using **LogRecord EventName**, without requiring TraceId or SpanId. No legacy event-name attribute fallback is defined in version 0.4. Use default SeverityNumber `INFO` (9); producers may use `ERROR` (17) for a recorded local operation failure. Do not define a contract-specific SeverityText. Body may be absent or an optional human-readable display string; it must contain no structured event payload and is not used for calculations or retry identity.
+Export through OTLP LogsService using **LogRecord EventName**, without requiring TraceId or SpanId. No legacy event-name attribute fallback is defined in version 0.5. Use default SeverityNumber `INFO` (9); producers may use `ERROR` (17) for a recorded local operation failure. Do not define a contract-specific SeverityText. Body may be absent or an optional human-readable display string; it must contain no structured event payload and is not used for calculations or retry identity.
 
 | Normalized field | OTLP location |
 | --- | --- |
@@ -107,7 +115,7 @@ Export through OTLP LogsService using **LogRecord EventName**, without requiring
 | `node_id` | Resource attribute `eth.node.id`. |
 | `service_name` | Standard resource attribute `service.name`. |
 | `process_id` | Standard resource attribute `service.instance.id`. |
-| `schema_version` | String log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.4`. |
+| `schema_version` | String log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.5`. |
 | `event_seq` | Integer log attribute `eth.telemetry.event_seq`. |
 | `context_id` | String log attribute `eth.telemetry.context_id`. |
 | `mode` | String log attribute `eth.telemetry.mode`. |
@@ -125,35 +133,44 @@ Use a documented instrumentation scope name/version. Register future families be
 
 ### Failure attribute
 
-Derive `error.type` from the recorded outcome and bounded reason. Keep it outside normalized data and omit it when the function returns `None`.
+Export the first matching actual failure as `error.type` outside normalized data. Observation expiry, unavailable results and ordinary cancellation alone omit it.
 
 <!-- BEGIN GENERATED OTLP ERROR TYPE -->
 
-Tested reference decision [`FAILURES`](../tools/otlp.py#L23) and [`error_type`](../tools/otlp.py#L35).
+Tested reference decision [`PROCESSING_FAILURES`](../tools/otlp.py#L28) and [`FAILURES`](../tools/otlp.py#L29) and [`error_type`](../tools/otlp.py#L48).
 
 ```python
+PROCESSING_FAILURES = {"rejected", "error", "dropped", "decode_error"}
+
+
 FAILURES = {
-    "eth.cl.object_stage": ("outcome", {"invalid", "error", "cancelled"}),
-    "eth.cl.object_published": ("outcome", {"failed", "not_observed"}),
-    "eth.cl.object_processed": ("outcome", {"rejected", "decode_error", "error", "dropped", "expired", "cancelled"}),
-    "pq.aggregate_processed": ("validation_outcome", {"rejected", "error", "dropped", "expired", "cancelled"}),
-    "pq.aggregate_published": ("outcome", {"failed"}),
-    "pq.validation_batch": ("outcome", {"failed", "cancelled"}),
-    "pq.operation_completed": ("outcome", {"failed", "expired", "cancelled", "discarded_late"}),
-    "pq.duty_completed": ("outcome", {"failed", "unavailable", "missed_deadline"}),
+    "eth.cl.object_stage": ((None, "outcome", {"invalid", "error"}, "reason"),),
+    "eth.cl.object_publication": (("result", "outcome", {"failed"}, "reason"),),
+    "pq.aggregate_publication": (("result", "outcome", {"failed"}, "reason"),),
+    "eth.cl.object_processed": (
+        (None, "outcome", PROCESSING_FAILURES, "reason"),
+        ("admission", "outcome", {"rejected"}, "reason"),
+    ),
+    "pq.aggregate_processed": (
+        (None, "pool_outcome", {"error"}, "pool_reason"),
+        (None, "outcome", PROCESSING_FAILURES, "reason"),
+        ("admission", "outcome", {"rejected"}, "reason"),
+    ),
+    "pq.validation_batch": ((None, "outcome", {"failed"}, "reason"),),
+    "pq.operation_completed": ((None, "outcome", {"failed", "expired"}, "reason"),),
+    "pq.duty_completed": ((None, "outcome", {"failed", "unavailable", "missed_deadline"}, "reason"),),
 }
 
 
 def error_type(record):
-    field, failures = FAILURES.get(record["event_name"], ("outcome", set()))
-    outcome = record["data"].get(field)
-    if record["event_name"] == "pq.aggregate_processed" and record["data"].get("pool_outcome") == "error":
-        reason = record["data"].get("reason")
-        return reason if reason and reason != "none" else "pool_error"
-    if outcome not in failures:
-        return None
-    reason = record["data"].get("reason")
-    return reason if reason and reason != "none" else outcome
+    data = record["data"]
+    for scope, field, failures, reason_field in FAILURES.get(record["event_name"], ()):
+        result = data if scope is None else data[scope]
+        outcome = result.get(field)
+        if outcome in failures:
+            reason = result.get(reason_field)
+            return reason if reason and reason != "none" else outcome
+    return None
 ```
 
 <!-- END GENERATED OTLP ERROR TYPE -->
@@ -170,4 +187,4 @@ The router reconstructs the normalized record before JSON Schema and lifecycle v
 
 The [Weaver registry](../registry/) defines shared metadata/resources, PQ and CL events, the bandwidth context event and gossip metrics. It is an experimental community registry. Its version is separate from the event wire version.
 
-Scalar types and event-attribute requirements are registered. Maps and arrays use `any` in Weaver 0.28. The matching JSON Schema and family rules remain required for nested structure, conditional fields, ranges and lifecycle checks. See [tooling](../guides/tooling.md) for registry checks, generation and live OTLP fixture checks. See the [wire 0.4 migration guide](../guides/migrating-to-wire-0.4.md) for versioned intake.
+Scalar types and event-attribute requirements are registered. Maps and arrays use `any` in Weaver 0.28. The matching JSON Schema and family rules remain required for nested structure, conditional fields, ranges and lifecycle checks. See [tooling](../guides/tooling.md) for registry checks, generation and live OTLP fixture checks. See the [wire 0.5 migration guide](../guides/migrating-to-wire-0.5.md) for versioned intake.

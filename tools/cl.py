@@ -3,16 +3,13 @@ import json
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
+from lifecycle import check_summary, point
 from reference.cl_lifecycle import check_partial_identity, merge_object_claims, ref_key, require
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / 'schemas/cl.schema.json').read_text())
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
 EVENTS = set(SCHEMA['properties']['event_name']['enum'])
-
-
-def point(value):
-    return 'mono_ns' in value
 
 
 def check(record):
@@ -38,33 +35,26 @@ def check(record):
         require(int(obj['builder_index']) <= 18446744073709551615, 'Builder index exceeds uint64')
     if 'kind' in obj:
         require(obj['kind'] == data['object_kind'], 'Object kind mismatch')
-    points = [v for v in data.values() if isinstance(v, dict) and point(v)]
-    points += [v for v in data.get('readiness', {}).values() if isinstance(v, dict) and point(v)]
-    for p in points:
-        require(p['process_id'] == pid, 'Mixed source clock origins')
-    terminal = data.get('terminal', data.get('received', data.get('observed')))
-    require(record['timestamp_unix_ns'] == terminal['unix_ns'], 'Source event time differs from occurrence')
-    require(all(int(p['mono_ns']) <= int(terminal['mono_ns']) for p in points), 'Point later than summary terminal')
-    ordered = ['handoff', 'invoked', 'returned', 'terminal'] if name.endswith('published') else ['admitted', 'decode_started', 'decode_finished', 'validation_started', 'validation_finished', 'terminal']
-    observed = [int(data[k]['mono_ns']) for k in ordered if k in data and point(data[k])]
-    require(observed == sorted(observed), 'Reversed monotonic boundaries')
-    if name.endswith('published'):
+    if name.endswith('publication'):
+        boundaries = [data['handoff'], data['invoked'], data['result'].get('at', {})]
         require(data['object'] != {'missing':'not_decoded'}, 'Publication already has a signed object')
         if data['role'] != 'originator':
             require(data['origin'] == {'basis':'unknown'}, 'Non-originator must not claim origin evidence')
-    if name.endswith('processed'):
-        readiness = data['readiness']
-        if data['object_kind'] == 'beacon_block':
-            require(readiness['payload_available'] == {'missing':'not_applicable'}, 'Block is not its envelope')
-            require(readiness['execution_validated'] == {'missing':'not_applicable'}, 'Block EL status is not envelope EL status')
-            require(readiness['execution_status'] == 'not_applicable', 'Block EL status is not applicable')
-        if readiness['execution_status'] in {'valid','invalid','syncing','accepted'}:
-            require(point(readiness['execution_validated']), 'EL status requires observed response')
-        if point(readiness['execution_validated']):
-            require(readiness['execution_status'] in {'valid','invalid','syncing','accepted'}, 'EL response requires status')
+    elif name.endswith('processed'):
+        boundaries = [data['submitted'], data['admission'].get('at', {}), data['decode_started'],
+                      data['decode_finished'], data['validation_started'], data['validation_finished']]
         if data['outcome'] == 'decode_error':
             require(data['object'] == {'missing':'not_decoded'}, 'Decode failure cannot claim decoded identity')
             require(not point(data['validation_started']) and not point(data['validation_finished']), 'Decode failure cannot claim validation execution')
+    else:
+        occurrence = data.get('received', data.get('observed'))
+        require(occurrence['process_id'] == pid, 'Mixed source clock origins')
+        require(record['timestamp_unix_ns'] == occurrence['unix_ns'], 'Source event time differs from occurrence')
+        return
+    for boundary in boundaries:
+        if point(boundary):
+            require(boundary['process_id'] == pid, 'Mixed source clock origins')
+    check_summary(record, boundaries)
 
 
 def check_sequence(records):
@@ -85,12 +75,12 @@ def check_sequence(records):
             k = (record['process_id'], record['context_id'])
             require(k not in contexts or contexts[k]['data'] == d, 'Mutable CL context')
             contexts[k] = record
-        table, field = (receipts, 'receipt') if name.endswith('received') else (attempts, 'attempt') if name.endswith('processed') else (publications,'publication') if name.endswith('published') else (stages,'stage_id') if name.endswith('object_stage') else (None,None)
+        table, field = (receipts, 'receipt') if name.endswith('received') else (attempts, 'attempt') if name.endswith('processed') else (publications,'publication') if name.endswith('publication') else (stages,'stage_id') if name.endswith('object_stage') else (None,None)
         if table is not None:
             k = (d[field]['process_id'], d[field]['id'])
             require(k not in table, 'Reused lifecycle ID')
             table[k] = record
-    result = {'unresolved_contexts':0, 'unresolved_receipts':0}
+    result = {'unresolved_contexts':0, 'unresolved_receipts':0, 'missing_receipt_ids':0}
     objects_by_message = {}
     for r in unique:
         d = r['data']; name = r['event_name']
@@ -102,7 +92,7 @@ def check_sequence(records):
             require(coverage is not None, 'Object outside declared coverage')
             if name.endswith('received'):
                 require(d['source'] in coverage['receive_sources'], 'Source outside declared coverage')
-            if name.endswith('published'):
+            if name.endswith('publication'):
                 require(d['role'] in coverage['publication_roles'], 'Role outside declared coverage')
         if ctx is not None and 'kind' in d.get('object', {}) and 'gossip_id' in d.get('message', {}):
             chain = ctx['data']['chain']; message = d['message']; obj = d['object']
@@ -110,13 +100,17 @@ def check_sequence(records):
             known = objects_by_message.setdefault(key, {})
             merge_object_claims(known, obj, 'Conflicting object identity for network message')
         if name.endswith('processed'):
-            rec = receipts.get(ref_key(d['receipt']))
+            key = ref_key(d['receipt'])
+            if key is None:
+                result['missing_receipt_ids'] += 1
+                continue
+            rec = receipts.get(key)
             if rec is None:
                 result['unresolved_receipts'] += 1
                 continue
             received = int(rec['data']['received']['mono_ns'])
-            require(int(d['terminal']['mono_ns']) >= received, 'Terminal before receipt')
-            for k in ['admitted','decode_started','decode_finished','validation_started','validation_finished']:
+            require(int(d['closed']['at']['mono_ns']) >= received, 'Terminal before receipt')
+            for k in ['submitted','decode_started','decode_finished','validation_started','validation_finished']:
                 if point(d[k]):
                     require(int(d[k]['mono_ns']) >= received, 'Processing before receipt')
     check_partial_identity(unique, contexts)

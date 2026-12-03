@@ -63,7 +63,7 @@ weaver registry live-check -r registry \
   --format json --output out/client-live-check.json
 ```
 
-Run a client **implementing version 0.4** with `--telemetry-events=pq`, `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL=grpc`, `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://127.0.0.1:4317`, and an `eth.node.id` resource setting. Use an appropriate reachable host if the client is containerized. Do not enable tracing for this test. Let it exercise the relevant duties/gossip paths, then stop the receiver through its admin API or inactivity timeout. This test target is separate from production collection; do not overwrite a running collector's port or route live production data without deployment approval.
+Run a client **implementing version 0.5** with `--telemetry-events=pq`, `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL=grpc`, `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://127.0.0.1:4317`, and an `eth.node.id` resource setting. Use an appropriate reachable host if the client is containerized. Do not enable tracing for this test. Let it exercise the relevant duties/gossip paths, then stop the receiver through its admin API or inactivity timeout. This test target is separate from production collection; do not overwrite a running collector's port or route live production data without deployment approval.
 
 ## What Weaver does and does not validate
 
@@ -99,4 +99,4 @@ After editing a schema or projection description, run its build script without `
 
 The live fixture check sends PQ, CL lifecycle, CL native stage and traffic-context logs plus cumulative gossip metric points. To check a bandwidth client, point both `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` and `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` at the Weaver receiver. Verify the actual [bandwidth capture and pilot cases](../spec/bandwidth.md#required-conformance-and-pilot-tests).
 
-Current validators target wire 0.4. Use the [migration guide](migrating-to-wire-0.4.md) for dual-version receipt. Duty conformance checks cover both types of duty, removed-field rejection, actual abandonment cutoffs and signed publication offsets.
+Current validators target wire 0.5. Use the [migration guide](migrating-to-wire-0.5.md) for dual-version receipt. Duty conformance checks cover both types of duty, removed-field rejection, actual abandonment cutoffs and signed publication offsets.

@@ -4,7 +4,7 @@
 
 ## Compatibility and enablement
 
-Snapshot-only records remain valid within their scope. See [receiver rollout](../guides/ingestion.md#native-cl-stage-results) and [processing snapshots](cl.md#readiness-snapshot).
+Use native results and [optional processing gaps](cl.md#readiness-evidence). Older snapshot records retain their recorded scope under the [migration rules](../guides/migrating-to-wire-0.5.md).
 
 ## Exact record shape
 
@@ -47,7 +47,7 @@ Gossip validation, DA, EL and import are independent. DA and EL may overlap or f
 
 ### Offline stage links
 
-Apply [`check_readiness_sequence`](../tools/readiness.py#L5) for declared hook applicability and monotonic ordering to resolved receipt or admission points. [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L297) checks carried causal claims even when their target rows are missing. A stage may omit its own message ID and may reference earlier compatible receipt or attempt contexts. Arrival order does not change these checks.
+Apply [`check_readiness_sequence`](../tools/readiness.py#L5) for declared hook applicability and monotonic ordering to resolved receipt or admission points. [`check_partial_identity`](../tools/reference/cl_lifecycle.py#L263) checks carried causal claims even when their target rows are missing. A stage may omit its own message ID and may reference earlier compatible receipt or attempt contexts. Arrival order does not change these checks.
 
 ## CL readiness conformance
 

@@ -23,25 +23,17 @@ Keep every named summary timing field and use the [shared capture and missing-po
 | Event | Required identity and timing |
 | --- | --- |
 | `pq.aggregate_received` | `message`, first processing `attempt`, and `received` point. Envelope time equals receipt time. |
-| `pq.aggregate_processed` | `message`, processing `attempt`, original `receipt_attempt`, `queued`, `started`, `finished`, `usable`, `validation_outcome`, `pool_outcome`, `terminal_stage`, `reason`, and `metadata_status` (with decoded `vote`/`sizes` or explicit gaps). Envelope time is when this processing attempt ends. |
-| `pq.aggregate_published` | One publication summary per actual invocation. See [Aggregate publication](#aggregate-publication) for its occurrence time and eligible joins. |
-| `pq.validation_batch` | Unique `batch`, queued/start/finish points, member attempt references, `member_count`, and outcome. Envelope time is batch termination time. |
+| `pq.aggregate_processed` | One processing attempt with its original `receipt_attempt`, application decision, independent pool resolution and decoded metadata or gaps. |
+| `pq.aggregate_publication` | One eligible publication attempt. See [publication](#aggregate-publication). |
+| `pq.validation_batch` | One actual inseparable batch invocation with queue/start/finish, unique members/count and outcome. Occurrence is batch termination. |
 
-Timing boundaries:
+Capture `received` at first application delivery before SSZ decoding, validation queueing or metadata enrichment, including malformed messages with known topic/ID. Apply [shared submission and admission](common.md#summary-capture). `started` begins expensive application validation, including remaining state checks and cryptography. `finished` is its returned decision. Decode and cheap gates precede that interval.
 
-| Point | Exact boundary |
-| --- | --- |
-| `received` | First application delivery before validation is queued. Capture before metadata enrichment. This is not socket arrival. |
-| `queued` | Request becomes eligible for validation work. |
-| `started` | Worker begins the expensive application-validation phase, including remaining state checks and cryptography; excludes earlier decoding and cheap gates. |
-| `finished` | Application validation returns its decision. |
-| `usable` | Successful insertion into the production proposal pool makes the aggregate available to packing; not an observer store or validation promise return. |
+The processing `outcome` records the application decision and `decision_stage` its scope (`decode|precheck|queue|validation`). Give a refused enqueue its own admission disposition. A real dependency timeout or cancellation is a source result. Unreached phases retain their missing timing markers.
 
-Validation outcomes are `accepted`, `rejected`, `ignored`, `deferred`, `error`, `dropped`, `expired`, `cancelled`. `terminal_stage` is `decode`, `precheck`, `queue`, `validation`, or `pool`: the stage that ends the attempt. Pool outcomes are `inserted`, `already_available`, `not_inserted`, `not_applicable`, `error`. Only `inserted` has a new captured `usable` timestamp. `already_available` uses `not_applicable`; it must not invent the earlier insertion time. Validation/gossip verdict and pool insertion are independent. A deferred verdict may still yield a captured `usable` time if the aggregate enters the production proposal pool for later eligible packing. Pool availability does not imply immediate eligibility in the current block. A dependency-pending holding queue alone is not usable.
+Keep the application verdict when applicable asynchronous pool insertion resolves, then close the summary. `pool_outcome=inserted` establishes new production-pool availability at `usable` when timed. `already_available` supplies no new insertion. `not_inserted` and `error` are observed dispositions; use `pool_reason` when available. Distinguish a known insertion lacking timing from `unknown` insertion and known `pending` insertion. A deferred verdict can still produce availability for later eligible packing. A dependency holding queue does not qualify. Keep existing tracking and loss behavior when observation ends.
 
-Emit receipt before SSZ decoding, including malformed messages with known topic/ID. Early rejection, queue drop, dependency timeout and cancellation retain the attempt, with unreached timestamps marked `not_reached`. `queued` is absent in this sense if admission never succeeded. An accepted validation followed by asynchronous pool insertion is one attempt: hold its summary until insertion resolves, preserving accepted validation even if insertion fails (`pool_outcome=error`, `reason=pool_error`). Interrupted observation must use `not_exposed` for an unknown insertion boundary, never invent success.
-
-Deferred reprocessing creates a new attempt ID, references the original receipt attempt, and does not create a second first-receipt record. A message inserted later after deferred processing is represented by the later attempt's result. Export one first receipt per message/process; retained summary state and deduplication state must be bounded, with evictions reported as measurement loss.
+A real reprocessing attempt receives its own ID and carries the original `receipt_attempt` when available. Retain one first receipt per message/process with bounded state and reported evictions. Do not regenerate receipts after tracking loss.
 
 **Batch applicability:** emit `pq.validation_batch` only when the real application performs a validation batch whose relevant execution interval cannot be separated per member. Emit one record per actual such invocation, including an actual batch API invocation with one member. Do not manufacture batches from independent validations, shared queue drains, export batches or time windows. A client/path doing only individually timed validations emits no batch event and no batch references; this is conforming. Implementations must populate the context hook applicability fields and name the real hook/API; use `unknown` only for a declared coverage gap, not as evidence that no batches occur. If a real inseparable batch exists but the hook is missing, declare the gap; do not label per-member timing as measured. A reserved event name or schema fixture is not evidence of a production emitter.
 
@@ -51,7 +43,7 @@ Parallel cryptographic intervals are not additive CPU costs. If a batch is actua
 
 ### Decoded aggregate metadata and signer coverage
 
-Every `aggregate_processed` and `aggregate_published` summary has `metadata_status`:
+Every `aggregate_processed` and `aggregate_publication` summary has `metadata_status`:
 
 | Status | Meaning and required fields |
 | --- | --- |
@@ -93,13 +85,13 @@ Bit position j maps to element j of the committee under the state used by that a
 
 ### Aggregate publication
 
-Apply the [publication boundaries](common.md#publication-capture). The invocation is libp2p `requested`. Capture the publish API return as `returned` and include library compression and internal work in that interval. `handoff` optionally captures earlier application enqueue. Use API result time for occurrence, or final observation time for `unknown`.
+Use the [shared publication boundaries](common.md#publication-capture). Measure actual libp2p invocations and definitive local failures where an actual complete-object handoff is observed. Declare invocation-only coverage if the handoff hook is unavailable. Capture or close at the existing result or final-observation opportunity.
 
-For failure before ID creation, use `message={topic, missing:"not_created"}`. Keep decoded metadata per the rules above. Link `operation`, `duty` and `duty_revision` where applicable. Optional `recipient_count` is library-reported. Keep `duplicate_suppressed` and `accepted_zero_recipients` reasons and exclude those samples from sender-attributed dissemination. Join successful attempts and report ambiguous sources when several could have supplied the receipt.
+For a definitive failure before ID creation, use `message={topic, missing:"not_created"}`. Keep available metadata and applicable operation/duty refs. Exclude duplicate suppression and accepted-zero-recipient samples from sender attribution. Preserve library-reported recipient counts and ambiguity among successful candidate sources.
 
 ## Proof operation events
 
-`pq.operation_admitted` contains the operation reference, workload and `queued`, plus an owning duty reference/revision when one exists. `pq.operation_completed` repeats these unchanged, adding start/finish/readiness/terminal timing, outcome, and output fields. One operation ID describes one actual backend call. A proposal preparation plan may make several calls; it must not appear as a single backend sample.
+`pq.operation_admitted` contains the operation reference, workload and `queued`, plus an owning duty reference/revision when one exists. `pq.operation_completed` repeats these unchanged, adding start/finish/readiness/terminal timing, outcome, and output fields. One operation ID describes one admitted request with at most one actual backend call. A proposal preparation plan may make several calls; it must not appear as a single backend sample.
 
 | Point | Exact boundary |
 | --- | --- |
@@ -159,9 +151,9 @@ Every schedule includes `scheduled_publish_unix_ns`: the nominal UTC publication
 
 Outcomes: `published`, `suppressed`, `no_inputs`, `empty`, `unavailable`, `failed`, `cancelled`, `superseded`, `missed_deadline`. `suppressed` applies to committee broadcast; `empty`/`unavailable` apply to proposal selection. `published` requires `published_at`, meaning actual libp2p publish invocation with an accepted result; an earlier application enqueue is not publication. Successful publication after the nominal target remains `published`. Use `missed_deadline` only for a duty actually abandoned because its cutoff was reached, not for a later successful publication. Before publication, outcome remains unfinished unless an explicit terminal condition occurs.
 
-There is no `late` flag in 0.4. For `published`, join the exact duty reference and revision, check kind/slot consistency, and compute the signed integer difference `published_at.unix_ns - scheduled_publish_unix_ns`. Equality gives zero; preserve negative values. This is offset from a target, not construction duration or proof of a missed deadline. Missing or conflicting schedules leave delay unknown. Publish the distribution. If owner and publisher are different processes/hosts, this UTC comparison inherits their clock uncertainty; never subtract their monotonic clocks. Any classification threshold is a documented common experiment-analysis policy, not a hidden client tolerance.
+There is no `late` flag in 0.5. For `published`, join the exact duty reference and revision, check kind/slot consistency, and compute the signed integer difference `published_at.unix_ns - scheduled_publish_unix_ns`. Equality gives zero; preserve negative values. This is offset from a target, not construction duration or proof of a missed deadline. Missing or conflicting schedules leave delay unknown. Publish the distribution. If owner and publisher are different processes/hosts, this UTC comparison inherits their clock uncertainty; never subtract their monotonic clocks. Any classification threshold is a documented common experiment-analysis policy, not a hidden client tolerance.
 
-For `outcome=missed_deadline`, `reason` MUST be `deadline` and `deadline_unix_ns` MUST record the actual client cutoff that caused abandonment. The cutoff may equal or differ from the nominal target; never substitute the target, terminal time or an analysis tolerance for an unobserved cutoff. Capture it from the same policy used to abandon that duty. Document the cutoff policy in the deployment/hook mapping and distinguish unlike policies in analysis. If scheduling uses a monotonic deadline, retain its UTC mapping from the scheduling anchor, not a fresh export-time conversion. This field is forbidden for all other outcomes. A missed-deadline completion cannot carry `published_at` or `publication`; if publication may already have occurred, do not fabricate abandonment. Clients must instrument the applicable cutoff before claiming 0.4 conformance on this path. Suppression/cancellation remain their own outcomes and never erase proof work already performed.
+For `outcome=missed_deadline`, `reason` MUST be `deadline` and `deadline_unix_ns` MUST record the actual client cutoff that caused abandonment. The cutoff may equal or differ from the nominal target; never substitute the target, terminal time or an analysis tolerance for an unobserved cutoff. Capture it from the same policy used to abandon that duty. Document the cutoff policy in the deployment/hook mapping and distinguish unlike policies in analysis. If scheduling uses a monotonic deadline, retain its UTC mapping from the scheduling anchor, not a fresh export-time conversion. This field is forbidden for all other outcomes. A missed-deadline completion cannot carry `published_at` or `publication`; if publication may already have occurred, do not fabricate abandonment. Clients must instrument the applicable cutoff before claiming 0.5 conformance on this path. Suppression/cancellation remain their own outcomes and never erase proof work already performed.
 
 Scheduled duties and admitted operations without terminal records remain unfinished/unknown. Restart, collection loss, and actual failure cannot be distinguished solely by absence.
 

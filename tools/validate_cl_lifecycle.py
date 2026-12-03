@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RESOLVED = {
     "unresolved_contexts": 0,
     "unresolved_receipts": 0,
+    "missing_receipt_ids": 0,
     "unresolved_stage_receipts": 0,
     "unresolved_stage_attempts": 0,
 }
@@ -60,14 +61,14 @@ def check_publication_delivery_order():
     # The receiver stamps its own clock, and the asynchronous return follows
     # receipt even though the sender handed the object off earlier in real time.
     publication["data"]["invoked"]["unix_ns"] = str(int(handoff["unix_ns"]) - 5_000_000)
-    returned = publication["data"]["returned"]
+    returned = publication["data"]["result"]["at"]
     returned["unix_ns"] = str(int(handoff["unix_ns"]) + 390_000_000)
     returned["mono_ns"] = str(int(handoff["mono_ns"]) + 400_000_000)
-    publication["data"]["terminal"] = dict(returned)
+    publication["data"]["closed"]["at"] = dict(returned)
     publication["timestamp_unix_ns"] = returned["unix_ns"]
     for record in (receipt, attempt):
         # Preserve all local intervals while modeling receiver UTC uncertainty.
-        for point in record["data"].values():
+        for point in (*record["data"].values(), record["data"].get("closed", {}).get("at", {})):
             if isinstance(point, dict) and "unix_ns" in point:
                 point["unix_ns"] = str(int(point["unix_ns"]) - 310_000_000)
         record["timestamp_unix_ns"] = str(int(record["timestamp_unix_ns"]) - 310_000_000)
@@ -124,64 +125,56 @@ def check_publication_closure():
     slot_ns = int(context["data"]["chain"]["slot_duration_ns"])
 
     def at(elapsed_ns, invocation="not_reached", result=None, **kwargs):
-        # Deliberately step the wall clock backwards across closure.
         now = Point(handoff.process_id, str(int(handoff.unix_ns) - 1), str(int(handoff.mono_ns) + elapsed_ns))
         return publication_at_opportunity(handoff, now, slot_ns, invocation, result, **kwargs)
 
     deadline = 2 * slot_ns
     assert at(deadline - 1) is None
-    closures = []
-    for invocation in ("not_reached", "not_exposed", "not_applicable", invoked):
-        closed = at(deadline, invocation)
-        assert (closed.invoked, closed.returned, closed.outcome, closed.reason) == (
-            invocation, "not_exposed", "not_observed", "timeout",
-        )
-        assert int(closed.terminal.mono_ns) - int(handoff.mono_ns) == deadline
-        closures.append(closed)
-    assert at(deadline + 5).terminal.mono_ns == str(int(handoff.mono_ns) + deadline + 5)
-    assert at(1, result_observation_timed_out=True).outcome == "not_observed"
-
+    closures = [at(deadline, invocation) for invocation in ("not_reached", "not_exposed", "not_applicable", invoked)]
+    assert all(c.cause == "expired" and c.result == "unknown" for c in closures)
+    assert all(int(c.at.mono_ns) - int(handoff.mono_ns) == deadline for c in closures)
+    assert at(deadline + 5).at.mono_ns == str(int(handoff.mono_ns) + deadline + 5)
+    assert at(1, result_observation_timed_out=True, result_pending=True).result == "pending"
+    closures.append(at(deadline, invoked, result_pending=True))
     for reason in ("encode_error", "timeout"):
-        closed = at(1, result=PublicationResult("failure", failure_reason=reason))
-        assert (closed.invoked, closed.returned, closed.outcome, closed.reason) == (
-            "not_reached", "not_reached", "failed", reason,
-        )
-        closures.append(closed)
+        result = PublicationResult("local", "failed", reason=reason)
+        closure = at(1, result=result)
+        assert closure.result == result and closure.cause == "resolved"
+        closures.append(closure)
 
     later_elapsed = deadline + 3
     returned = Point(handoff.process_id, handoff.unix_ns, str(int(handoff.mono_ns) + later_elapsed))
-    actual_timeout = PublicationResult("failure", returned, "timeout")
-    assert at(later_elapsed, invoked, actual_timeout, result_observation_timed_out=True).outcome == "failed"
-    for result, outcome, reason in (
-        (PublicationResult("success", returned), "accepted", "none"),
-        (PublicationResult("duplicate", returned), "duplicate_suppressed", "duplicate"),
-        (actual_timeout, "failed", "timeout"),
+    for result in (
+        PublicationResult("network", "accepted", returned, "none"),
+        PublicationResult("network", "duplicate_suppressed", returned, "duplicate"),
+        PublicationResult("network", "failed", returned, "timeout"),
+        PublicationResult("network", "cancelled", returned, "cancelled"),
     ):
-        # A result already visible at a delayed first opportunity wins over absence.
-        closed = at(later_elapsed, invoked, result)
-        assert (closed.outcome, closed.reason, closed.returned) == (outcome, reason, returned)
-        closures.append(closed)
+        closure = at(later_elapsed, invoked, result, result_observation_timed_out=True)
+        assert closure.result == result and closure.cause == "resolved"
+        closures.append(closure)
         assert at(later_elapsed, invoked, result, closed=closures[0]) is closures[0]
-    assert at(later_elapsed, "not_exposed", PublicationResult("success", returned)) == "unsupported"
+    closures.append(at(later_elapsed, "not_exposed", PublicationResult("network", "accepted")))
     try:
-        at(later_elapsed, result=actual_timeout)
+        at(later_elapsed, result=PublicationResult("network", "accepted", returned))
     except ValueError as error:
-        assert str(error) == "A definitive pre-invocation result requires a local failure without a library return"
+        assert str(error) == "Result contradicts invocation"
     else:
         raise AssertionError("An unreached invocation cannot have a library return")
-
-    def boundary(value):
-        return value._asdict() if isinstance(value, Point) else {"missing": value}
 
     records = [context]
     for sequence, closed in enumerate(closures, 1):
         record = deepcopy(publication)
-        record.update(event_seq=sequence, timestamp_unix_ns=closed.terminal.unix_ns)
-        record["data"]["publication"]["id"] = f"publication-{sequence}"
-        record["data"].update(
-            invoked=boundary(closed.invoked), returned=boundary(closed.returned),
-            terminal=closed.terminal._asdict(), outcome=closed.outcome, reason=closed.reason,
-        )
+        record.update(event_seq=sequence, timestamp_unix_ns=closed.at.unix_ns)
+        d = record["data"]
+        d["publication"]["id"] = f"publication-{sequence}"
+        d["invoked"] = closed.invoked._asdict() if isinstance(closed.invoked, Point) else {"missing": closed.invoked}
+        d["closed"] = {"at": closed.at._asdict(), "cause": closed.cause}
+        if isinstance(closed.result, PublicationResult):
+            d["result"] = {k: v for k, v in closed.result._asdict().items() if v is not None}
+            d["result"]["at"] = closed.result.at._asdict() if closed.result.at else NOT_EXPOSED
+        else:
+            d["result"] = {"outcome": closed.result}
         records.append(record)
     assert check_readiness_sequence(round_trip(list(reversed(records)))) == RESOLVED
 
@@ -336,7 +329,7 @@ def check_shared_observation(records):
                      known_duplicate_in_window=True) == ObservationDecision(None, False, None)
 
     initial_record, retry_record = records["deferred_attempt"], records["retry_attempt"]
-    retry_admitted = Point(**retry_record["data"]["admitted"])
+    retry_admitted = Point(**retry_record["data"]["submitted"])
     for changed_scope in (
         scope._replace(hooks="changed-hooks"),
         scope._replace(hooks="unverified-new-context"),
@@ -355,7 +348,7 @@ def check_shared_observation(records):
     try:
         bind_attempt(first, scope, "foreign-attempt", retry_admitted._replace(process_id="new-process"))
     except ValueError as error:
-        assert str(error) == "Admission uses a foreign source clock"
+        assert str(error) == "Submission uses a foreign source clock"
     else:
         raise AssertionError("A carried receipt cannot bind a foreign-process admission")
 
@@ -363,7 +356,7 @@ def check_shared_observation(records):
     duplicate_record = deepcopy(retry_record)
     later_attempt = duplicate_record["data"]
     for name in (
-        "admitted", "decode_started", "decode_finished", "validation_started", "validation_finished", "terminal",
+        "submitted", "decode_started", "decode_finished", "validation_started", "validation_finished",
     ):
         initial_point = initial_record["data"][name]
         later_attempt[name] = {
@@ -371,19 +364,25 @@ def check_shared_observation(records):
             "unix_ns": str(int(initial_point["unix_ns"]) + slot_ns),
             "mono_ns": str(int(initial_point["mono_ns"]) + slot_ns),
         }
+    initial_close = initial_record["data"]["closed"]["at"]
+    later_attempt["closed"]["at"] = {
+        **initial_close,
+        "unix_ns": str(int(initial_close["unix_ns"]) + slot_ns),
+        "mono_ns": str(int(initial_close["mono_ns"]) + slot_ns),
+    }
     duplicate_record["event_seq"] += 10_000
-    duplicate_record["timestamp_unix_ns"] = later_attempt["terminal"]["unix_ns"]
-    binding = bind_attempt(later.binding, scope, "later-copy-attempt", Point(**later_attempt["admitted"]))
+    duplicate_record["timestamp_unix_ns"] = later_attempt["closed"]["at"]["unix_ns"]
+    binding = bind_attempt(later.binding, scope, "later-copy-attempt", Point(**later_attempt["submitted"]))
     duplicate_record["context_id"] = binding.pop("context_id")
     later_attempt.update(binding)
     attempts = [initial_record, retry_record, duplicate_record]
     assert all(record["data"]["receipt"] == data["receipt"] for record in attempts)
     assert len({record["data"]["attempt"]["id"] for record in attempts}) == 3
-    assert len({record["data"]["admitted"]["mono_ns"] for record in attempts}) == 3
-    assert elapsed(later_attempt["decode_started"], later_attempt["admitted"]) == 10_000_000
+    assert len({record["data"]["submitted"]["mono_ns"] for record in attempts}) == 3
+    assert elapsed(later_attempt["decode_started"], later_attempt["submitted"]) == 10_000_000
     assert elapsed(later_attempt["decode_finished"], later_attempt["decode_started"]) == 5_000_000
     assert elapsed(later_attempt["validation_finished"], later_attempt["validation_started"]) == 10_000_000
-    assert elapsed(later_attempt["terminal"], data["received"]) == slot_ns + 50_000_000
+    assert elapsed(later_attempt["closed"]["at"], data["received"]) == slot_ns + 50_000_000
 
     # Absence models a first-receipt exporter failure. It does not trigger a
     # second first receipt. All three attempts still carry their shared ID.
@@ -476,14 +475,14 @@ def validate_cl_lifecycle():
     first, retry = data("deferred_attempt"), data("retry_attempt")
     assert (first["outcome"], first["reason"], retry["outcome"]) == ("deferred", "unknown_parent", "accepted")
     assert first["attempt"] != retry["attempt"] and first["receipt"] == retry["receipt"]
-    assert elapsed(retry["admitted"], first["terminal"]) > 0
-    assert elapsed(retry["validation_started"], retry["admitted"]) == 10_000_000
+    assert elapsed(retry["submitted"], first["closed"]["at"]) > 0
+    assert elapsed(retry["validation_started"], retry["submitted"]) == 10_000_000
     assert retry["decode_started"] == retry["decode_finished"] == NOT_APPLICABLE
 
     for path, outcome, reason in (
         ("invalid", "rejected", "invalid"),
         ("decode_error", "decode_error", "decode_error"),
-        ("queue_full", "dropped", "queue_full"),
+        ("queue_full", "not_reached", "none"),
         ("cancelled", "cancelled", "cancelled"),
     ):
         assert sequence("context", path + "_receipt") == RESOLVED
@@ -491,6 +490,7 @@ def validate_cl_lifecycle():
         observed = data(path + "_attempt")
         assert (observed["outcome"], observed["reason"]) == (outcome, reason)
 
+    assert data("queue_full_attempt")["admission"] == {"outcome":"rejected", "at":NOT_EXPOSED, "reason":"queue_full"}
     invalid = data("invalid_attempt")
     assert elapsed(invalid["validation_finished"], invalid["validation_started"]) == 10_000_000
     failed_decode = data("decode_error_attempt")
@@ -504,15 +504,17 @@ def validate_cl_lifecycle():
 
     expired = data("expired_attempt")
     slot_duration = int(data("context")["chain"]["slot_duration_ns"])
-    assert elapsed(expired["terminal"], expired["admitted"]) == 2 * slot_duration + 5_000_000
-    assert (expired["outcome"], expired["reason"]) == ("expired", "timeout")
-    assert expired["validation_finished"] == expired["readiness"]["execution_validated"] == NOT_REACHED
+    assert elapsed(expired["closed"]["at"], expired["submitted"]) == 2 * slot_duration + 5_000_000
+    assert (expired["outcome"], expired["reason"]) == ("pending", "none")
+    assert expired["closed"]["cause"] == "expired"
+    assert expired["validation_finished"] == NOT_REACHED
+    assert expired["readiness_gaps"]["execution"] == "not_reached"
     stages = ("late_syncing", "native_timeout", "native_cancelled", "late_valid")
     stage_data = [data(name) for name in stages]
     assert [(stage["outcome"], stage["reason"]) for stage in stage_data] == [
         ("syncing", "none"), ("error", "timeout"), ("cancelled", "cancelled"), ("valid", "none"),
     ]
-    assert all(elapsed(stage["observed"], expired["terminal"]) > 0 for stage in stage_data)
+    assert all(elapsed(stage["observed"], expired["closed"]["at"]) > 0 for stage in stage_data)
     assert len({stage["stage_id"]["id"] for stage in stage_data}) == len(stages)
 
     # A carried ID whose target did not arrive is unresolved. An absent
@@ -530,7 +532,7 @@ def validate_cl_lifecycle():
     partial = data("partial_attempt")
     assert partial["outcome"] == "accepted"
     assert partial["decode_started"] == partial["decode_finished"] == NOT_EXPOSED
-    assert partial["readiness"]["payload_available"] == NOT_EXPOSED
+    assert partial["readiness_gaps"]["data_availability"] == "not_exposed"
     assert elapsed(partial["validation_finished"], partial["validation_started"]) == 20_000_000
     assert sequence("partial_attempt", "context", "partial_receipt") == RESOLVED
 
@@ -545,7 +547,7 @@ def validate_cl_lifecycle():
     expect_error([ctx, receipt, candidate], reason="Receipt context changed")
 
     candidate = deepcopy(records["retry_attempt"])
-    candidate["data"]["admitted"].update(mono_ns="999000000", unix_ns="1800000000999000000")
+    candidate["data"]["submitted"].update(mono_ns="999000000", unix_ns="1800000000999000000")
     expect_error([ctx, receipt, candidate], reason="Processing before receipt")
 
     candidate = deepcopy(records["decode_error_attempt"])
@@ -558,11 +560,16 @@ def validate_cl_lifecycle():
         raise AssertionError("Decode error incorrectly accepted validation work")
 
     candidate = deepcopy(records["queue_full_attempt"])
-    candidate["data"]["admitted"] = NOT_EXPOSED
-    expect_error([ctx, candidate], field="admitted")
+    candidate["data"]["submitted"] = NOT_REACHED
+    expect_error([ctx, candidate], field="submitted")
 
     candidate = deepcopy(records["partial_attempt"])
     candidate["data"]["validation_finished"] = NOT_EXPOSED
+    candidate["data"]["receipt"] = NOT_EXPOSED
+    assert check_readiness_sequence([ctx, records["partial_receipt"], candidate]) == {
+        **RESOLVED, "missing_receipt_ids": 1,
+    }
+    candidate["data"]["validation_finished"] = NOT_REACHED
     expect_error([ctx, records["partial_receipt"], candidate], field="validation_finished")
 
     candidate = deepcopy(records["partial_receipt"])

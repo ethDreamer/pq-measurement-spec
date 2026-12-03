@@ -92,26 +92,14 @@ groups:
     type: any
     brief: Invoked; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
-  - id: eth.cl.returned
+  - id: eth.cl.result
     type: any
-    brief: Returned; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
+    brief: Result; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
-  - id: eth.cl.terminal
+  - id: eth.cl.closed
     type: any
-    brief: Terminal; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
+    brief: Closed; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
-  - id: eth.cl.outcome
-    type: string
-    brief: Outcome; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
-    stability: development
-    examples:
-    - success
-  - id: eth.cl.reason
-    type: string
-    brief: Reason; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
-    stability: development
-    examples:
-    - none
   - id: eth.cl.receipt
     type: any
     brief: Receipt; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
@@ -146,13 +134,29 @@ groups:
     type: any
     brief: Validation finished; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
-  - id: eth.cl.readiness
-    type: any
-    brief: Readiness; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
+  - id: eth.cl.outcome
+    type: string
+    brief: Outcome; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
-  - id: eth.cl.admitted
+    examples:
+    - success
+  - id: eth.cl.reason
+    type: string
+    brief: Reason; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
+    stability: development
+    examples:
+    - none
+  - id: eth.cl.submitted
     type: any
-    brief: Admitted; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
+    brief: Submitted; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
+    stability: development
+  - id: eth.cl.admission
+    type: any
+    brief: Admission; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
+    stability: development
+  - id: eth.cl.readiness_gaps
+    type: any
+    brief: Readiness gaps; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.stage_id
     type: any
@@ -212,9 +216,9 @@ groups:
     requirement_level: required
   note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
     not establish actual hook coverage.
-- id: event.eth.cl.object_published
+- id: event.eth.cl.object_publication
   type: event
-  name: eth.cl.object_published
+  name: eth.cl.object_publication
   brief: One local signed-object handoff and networking result, including failures.
   stability: development
   attributes:
@@ -242,13 +246,9 @@ groups:
     requirement_level: required
   - ref: eth.cl.invoked
     requirement_level: required
-  - ref: eth.cl.returned
+  - ref: eth.cl.result
     requirement_level: required
-  - ref: eth.cl.terminal
-    requirement_level: required
-  - ref: eth.cl.outcome
-    requirement_level: required
-  - ref: eth.cl.reason
+  - ref: eth.cl.closed
     requirement_level: required
   - ref: error.type
     requirement_level:
@@ -285,7 +285,7 @@ groups:
 - id: event.eth.cl.object_processed
   type: event
   name: eth.cl.object_processed
-  brief: One processing attempt linked to its original receipt, with independent readiness.
+  brief: One processing attempt and its available first-observation reference.
   stability: development
   attributes:
   - ref: eth.telemetry.schema_version
@@ -314,16 +314,18 @@ groups:
     requirement_level: required
   - ref: eth.cl.validation_finished
     requirement_level: required
-  - ref: eth.cl.terminal
-    requirement_level: required
   - ref: eth.cl.outcome
     requirement_level: required
   - ref: eth.cl.reason
     requirement_level: required
-  - ref: eth.cl.readiness
+  - ref: eth.cl.submitted
     requirement_level: required
-  - ref: eth.cl.admitted
+  - ref: eth.cl.admission
     requirement_level: required
+  - ref: eth.cl.closed
+    requirement_level: required
+  - ref: eth.cl.readiness_gaps
+    requirement_level: opt_in
   - ref: error.type
     requirement_level:
       conditionally_required: When the event reports a failure outcome defined in spec/cl.md; derived from reason

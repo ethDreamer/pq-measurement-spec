@@ -53,7 +53,7 @@ def main():
             "publication_at_opportunity",
         ),
         render_excerpt(
-            "spec/common.md", "OTLP ERROR TYPE", "tools/otlp.py", "FAILURES", "error_type",
+            "spec/common.md", "OTLP ERROR TYPE", "tools/otlp.py", "PROCESSING_FAILURES", "FAILURES", "error_type",
         ),
     )
     for path, current, rendered in excerpts:

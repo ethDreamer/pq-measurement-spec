@@ -21,7 +21,7 @@ The context uses [shared OTLP Logs configuration](common.md#standard-exporter-co
 
 Apply the [shared envelope and identity](common.md#encoding-and-identity) and the [traffic-context schema](../schemas/bandwidth.schema.json). Traffic contexts describe only the process's `eth.cl.gossip.*` metrics. Share the instance UUID and event-sequence allocator across selected profiles and use distinct context IDs for separate context kinds.
 
-The traffic-context event uses wire `eth.telemetry/0.4`. The counters use OTLP Metrics resource identities and require no event sequence, context ID or event schema version. Deploy and verify [receiver and storage support](../guides/ingestion.md#optional-bandwidth-profile) before enabling the profile.
+The traffic-context event uses wire `eth.telemetry/0.5`. The counters use OTLP Metrics resource identities and require no event sequence, context ID or event schema version. Deploy and verify [receiver and storage support](../guides/ingestion.md#optional-bandwidth-profile) before enabling the profile.
 
 ## Scope and descriptors
 

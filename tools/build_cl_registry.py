@@ -19,6 +19,7 @@ def model():
     for event in events:
         payload = SCHEMA['$defs'][event.removeprefix('eth.cl.')]
         attrs = [dict(ref=k, requirement_level='required') for k in COMMON]
+        required = set(payload['required'])
         for key, shape in payload['properties'].items():
             name = 'eth.cl.' + key
             shape = resolve(shape)
@@ -26,14 +27,14 @@ def model():
             fields[name] = dict(id=name, type=typ, brief=key.replace('_',' ').capitalize()+'; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.', stability='development')
             if typ == 'string':
                 fields[name]['examples'] = [shape.get('enum',['example'])[0]]
-            attrs.append(dict(ref=name, requirement_level='required'))
-        if event.endswith(('published','processed','stage')):
+            attrs.append(dict(ref=name, requirement_level='required' if key in required else 'opt_in'))
+        if event.endswith(('publication','processed','stage')):
             attrs.append(dict(ref='error.type', requirement_level={'conditionally_required':'When the event reports a failure outcome defined in spec/cl.md; derived from reason or outcome.'}))
         groups.append(dict(id='event.'+event,type='event',name=event,brief={
             'eth.cl.context':'Immutable consensus-object clock, protocol and hook coverage.',
-            'eth.cl.object_published':'One local signed-object handoff and networking result, including failures.',
+            'eth.cl.object_publication':'One local signed-object handoff and networking result, including failures.',
             'eth.cl.object_received':'First complete-object application receipt before application validation.',
-            'eth.cl.object_processed':'One processing attempt linked to its original receipt, with independent readiness.',
+            'eth.cl.object_processed':'One processing attempt and its available first-observation reference.',
             'eth.cl.object_stage':'Actual native import, data-availability or EL result independent of gossip-attempt closure.'}[event],stability='development',attributes=attrs,note='No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does not establish actual hook coverage.'))
     return {'groups':[dict(id='registry.eth_cl',type='attribute_group',brief='Consensus-object payload attributes.',stability='development',attributes=list(fields.values()))]+groups}
 

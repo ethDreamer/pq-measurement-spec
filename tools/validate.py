@@ -7,7 +7,7 @@ import subprocess
 import sys
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
-from otlp import VERSION, encode, decode, any_value
+from otlp import BANDWIDTH_EVENTS, CL_EVENTS, PQ_EVENTS, VERSION, any_value, decode, encode, error_type
 from metadata import bit_positions, check_metadata, check_metadata_sequence
 from validate_cl import validate_cl
 from validate_cl_lifecycle import validate_cl_lifecycle
@@ -70,7 +70,7 @@ def validate():
                 assert category == "invalid_sequences", case["name"]
             else:
                 assert category == "valid_sequences", case["name"]
-                for field in ("unresolved_receipts", "unresolved_contexts"):
+                for field in ("unresolved_receipts", "unresolved_contexts", "missing_receipt_ids"):
                     if "expected_" + field in case:
                         assert result[field] == case["expected_" + field], case["name"]
     for vector in metadata_cases["bitlist_vectors"]:
@@ -82,7 +82,7 @@ def validate():
     conformance = read("tests/fixtures/pq/conformance-cases.json")
     assert metadata_cases["schema_version"] == shapes["schema_version"] == conformance["schema_version"] == VERSION
     # New wire/identity invariants are negative tests, not inferred from valid examples.
-    for key, value in [("schema_version", "pq.measurement/0.1"), ("schema_version", "eth.telemetry/0.2"), ("schema_version", "eth.telemetry/0.3"), ("service_name", ""),
+    for key, value in [("schema_version", "pq.measurement/0.1"), ("schema_version", "eth.telemetry/0.2"), ("schema_version", "eth.telemetry/0.3"), ("schema_version", "eth.telemetry/0.4"), ("service_name", ""),
                        ("process_id", "1234"), ("event_seq", 9007199254740992),
                        ("timestamp_unix_ns", 1800000000000000000)]:
         bad = copy.deepcopy(examples[0]); bad[key] = value
@@ -124,9 +124,17 @@ def validate():
     except ValueError: pass
     else: raise AssertionError("Duplicate nested key accepted")
     check_examples(examples)
+    lifecycle_cases = check_lifecycle(examples, shapes, validator)
+    assert PQ_EVENTS == set(schema["properties"]["event_name"]["enum"])
+    for family, events in (("cl", CL_EVENTS), ("bandwidth", BANDWIDTH_EVENTS)):
+        assert events == set(read(f"schemas/{family}.schema.json")["properties"]["event_name"]["enum"])
+    for shared in ("observed_point", "closed", "admission", "publication_result", "receipt_ref"):
+        assert schema["$defs"][shared] == read("schemas/cl.schema.json")["$defs"][shared]
+
     subprocess.run([sys.executable, str(ROOT / "tools/build_registry.py"), "--check"], check=True)
     subprocess.run([sys.executable, str(ROOT / "tools/build_spec_excerpts.py"), "--check"], check=True)
     return {
+            "pq_lifecycle": lifecycle_cases,
             "duty_timing": validate_duties(),
             "bandwidth": validate_bandwidth(),
             "selector_contract": validate_selection(),
@@ -152,15 +160,15 @@ def check_examples(examples):
     def delta(end, start):
         assert end["process_id"] == start["process_id"], "Mixed monotonic clock domains"
         return int(end["mono_ns"]) - int(start["mono_ns"])
-    pub = by("aggregate_published", "publication", "pub-1")
+    pub = by("aggregate_publication", "publication", "pub-1")
     rec = by("aggregate_received", "attempt", "recv-1")
     proc = by("aggregate_processed", "attempt", "recv-1")
-    assert int(rec["received"]["unix_ns"]) - int(pub["requested"]["unix_ns"]) == 300_000_000
+    assert int(rec["received"]["unix_ns"]) - int(pub["invoked"]["unix_ns"]) == 300_000_000
     assert delta(proc["usable"], rec["received"]) == 45_000_000
-    assert delta(proc["started"], proc["queued"]) == 15_000_000
+    assert delta(proc["started"], proc["submitted"]) == 15_000_000
     assert delta(proc["finished"], proc["started"]) == 20_000_000
     rejected = by("aggregate_processed", "attempt", "recv-2")
-    assert rejected["validation_outcome"] == "rejected" and rejected["usable"] == {"missing": "not_reached"}
+    assert rejected["outcome"] == "rejected" and rejected["usable"] == {"missing": "not_reached"}
     for ident, duration in [("committee-proof", 500_000_000), ("merge-1", 2_000_000_000), ("merge-2", 2_000_000_000)]:
         completed = by("operation_completed", "operation", ident)
         admitted = by("operation_admitted", "operation", ident)
@@ -179,6 +187,72 @@ def check_examples(examples):
             data = record["data"]
             assert len(data["buckets"]) == 10 and data["bucket_ns"] == "100000000"
             assert int(record["timestamp_unix_ns"]) - int(data["window_start"]["unix_ns"]) == 1_000_000_000
+
+
+def check_lifecycle(examples, shapes, validator):
+    """Exercise 0.5's additional scoped evidence and old/new dispatch."""
+    unknown, unreached = {"missing": "not_exposed"}, {"missing": "not_reached"}
+    proc = next(r for r in examples if r["event_name"] == "pq.aggregate_processed")
+    pub = next(r for r in examples if r["event_name"] == "pq.aggregate_publication")
+
+    def verify(record, expected_error=None):
+        validator.validate(record)
+        check_metadata(record)
+        assert error_type(record) == expected_error
+        assert decode(ExportLogsServiceRequest.FromString(encode([record]).SerializeToString())) == [record]
+
+    for outcome, usable in (("unknown", unknown), ("pending", unreached), ("inserted", unknown)):
+        row = copy.deepcopy(proc)
+        row["data"].update(pool_outcome=outcome, usable=usable, receipt_attempt=unknown)
+        if outcome != "inserted":
+            row["data"]["closed"]["cause"] = "interrupted"
+        verify(row)
+        assert check_metadata_sequence([row])["missing_receipt_ids"] == 1
+        assert check_metadata_sequence([row])["unresolved_receipts"] == 0
+    assert check_metadata_sequence([proc])["unresolved_receipts"] == 1
+    assert check_metadata_sequence([proc])["missing_receipt_ids"] == 0
+
+    for name, error in (("queue_drop", "queue_full"), ("deferred_pool_failure", "pool_error")):
+        row = next(c["record"] for c in shapes["valid"] if c["name"] == name)
+        verify(row, error)
+    refused = copy.deepcopy(next(c["record"] for c in shapes["valid"] if c["name"] == "queue_drop"))
+    refused["data"]["started"] = refused["data"]["closed"]["at"]
+    assert not validator.is_valid(refused)
+
+    row = copy.deepcopy(pub)
+    row["data"]["invoked"] = row["data"]["result"]["at"] = unknown
+    verify(row)
+    row["data"]["result"]["at"] = unreached
+    assert not validator.is_valid(row)
+    row = copy.deepcopy(pub)
+    row["data"].update(invoked=unreached, handoff=pub["data"]["invoked"],
+                       result={"stage":"local", "outcome":"failed", "at":unknown, "reason":"encode_error"})
+    verify(row, "encode_error")
+    row = copy.deepcopy(pub)
+    row["data"]["closed"]["cause"] = "interrupted"
+    row["data"]["result"] = {"outcome":"unknown"}
+    verify(row)
+    row["data"]["result"]["at"] = unknown
+    assert not validator.is_valid(row)
+    wire = encode([pub])
+    log = wire.resource_logs[0].scope_logs[0].log_records[0]
+    log.event_name = "pq.aggregate_published"
+    try:
+        decode(wire)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Old event accepted under wire 0.5")
+    log.event_name = pub["event_name"]
+    version = next(a for a in log.attributes if a.key == "eth.telemetry.schema_version")
+    version.value.string_value = "eth.telemetry/0.4"
+    try:
+        decode(wire)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Old wire version accepted under current dispatch")
+    return "scoped outcomes, receipt gaps, publication states and version dispatch passed"
 
 
 if __name__ == "__main__":

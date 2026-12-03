@@ -1,6 +1,6 @@
 [
   {
-    "schema_version": "eth.telemetry/0.4",
+    "schema_version": "eth.telemetry/0.5",
     "event_name": "eth.cl.traffic_context",
     "node_id": "fixture-node",
     "service_name": "fixture-bn",

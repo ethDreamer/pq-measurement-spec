@@ -13,25 +13,21 @@ class Point(NamedTuple):
 
 MissingPoint = Literal["not_reached", "not_exposed", "not_applicable"]
 Boundary = Point | MissingPoint
-PublicationFailure = Literal["no_peers", "queue_full", "encode_error", "invalid", "cancelled", "timeout", "other"]
-MessageKey = tuple[str, str, str]
+MessageKey = tuple[str, str]
 
 
 class PublicationResult(NamedTuple):
-    kind: Literal["success", "duplicate", "failure"]
-    returned: Point | None = None
-    failure_reason: PublicationFailure | None = None
+    stage: Literal["local", "network"]
+    outcome: Literal["accepted", "failed", "duplicate_suppressed", "cancelled"]
+    at: Point | None = None
+    reason: str | None = None
 
 
 class ClosedPublication(NamedTuple):
     invoked: Boundary
-    returned: Boundary
-    outcome: str
-    reason: str
-    terminal: Point
-
-
-PublicationDecision = ClosedPublication | Literal["unsupported"]
+    result: PublicationResult | Literal["pending", "unknown"]
+    at: Point
+    cause: Literal["resolved", "expired"]
 
 
 def publication_at_opportunity(
@@ -41,56 +37,26 @@ def publication_at_opportunity(
     invoked: Boundary,
     result: PublicationResult | None = None,
     *,
+    result_pending: bool = False,
     result_observation_timed_out: bool = False,
-    closed: PublicationDecision | None = None,
-) -> PublicationDecision | None:
-    """Close once from facts available at this actual source opportunity.
-
-    All points use the handoff process clock. A confirmed non-invocation by
-    this opportunity is 'not_reached'; absent knowledge is 'not_exposed'.
-    A result is a definitive protocol disposition, including a pre-call
-    failure or actual operation timeout. Absence alone is not a failure.
-    None leaves observation pending. 'unsupported' means known success
-    lacks required source points and its path must be declared incomplete.
-    """
+    closed: ClosedPublication | None = None,
+) -> ClosedPublication | None:
     if closed is not None:
         return closed
-
-    observed = [handoff]
-    if isinstance(invoked, Point):
-        observed.append(invoked)
-    if result is not None and result.returned is not None:
-        observed.append(result.returned)
-    observed.append(now)
-    mono_points = [int(point.mono_ns) for point in observed]
-    require(all(point.process_id == handoff.process_id for point in observed), "Mixed publication clock origins")
-    require(mono_points == sorted(mono_points), "Reversed monotonic publication points")
-
-    if result is None:
-        expired = mono_points[-1] - mono_points[0] >= 2 * slot_duration_ns
-        if expired or result_observation_timed_out:
-            return ClosedPublication(invoked, "not_exposed", "not_observed", "timeout", now)
-        return None
-
-    returned = result.returned
-    if invoked == "not_reached":
-        require(
-            result.kind == "failure" and returned is None,
-            "A definitive pre-invocation result requires a local failure without a library return",
-        )
-    if invoked == "not_applicable":
-        require(returned is None, "Library return cannot occur on an inapplicable path")
-    if result.kind == "success":
-        if not isinstance(invoked, Point) or returned is None:
-            return "unsupported"
-        outcome, reason = "accepted", "none"
-    elif result.kind == "duplicate":
-        outcome, reason = "duplicate_suppressed", "duplicate"
-    else:
-        outcome, reason = "failed", result.failure_reason or "other"
-    if returned is None:
-        returned = invoked if invoked in ("not_reached", "not_applicable") else "not_exposed"
-    return ClosedPublication(invoked, returned, outcome, reason, now)
+    if result is not None:
+        local = result.stage == "local"
+        require(local == (invoked == "not_reached"), "Result contradicts invocation")
+        require(invoked != "not_applicable", "Publication result requires an applicable call path")
+        require(not local or result.outcome != "accepted", "Acceptance requires a networking result")
+    points = [p for p in (handoff, invoked, result.at if result else None, now) if isinstance(p, Point)]
+    require(all(p.process_id == handoff.process_id for p in points), "Mixed publication clock origins")
+    times = [int(p.mono_ns) for p in points]
+    require(times == sorted(times), "Reversed monotonic publication points")
+    if result is not None:
+        return ClosedPublication(invoked, result, now, "resolved")
+    if times[-1] - times[0] >= 2 * slot_duration_ns or result_observation_timed_out:
+        return ClosedPublication(invoked, "pending" if result_pending else "unknown", now, "expired")
+    return None
 
 
 OBSERVATION_WINDOW_SLOTS = 64
@@ -211,16 +177,16 @@ def observe_delivery(
     return ObservationDecision(binding, True, incomplete_until_slot)
 
 
-def bind_attempt(observation: Observation | None, scope: ObservationScope, attempt_id: str, admitted: Point):
+def bind_attempt(observation: Observation | None, scope: ObservationScope, attempt_id: str, submitted: Point):
     """Bind a real attempt to a carried first observation under compatible hooks."""
     if observation is None or observation.scope != scope:
         return None
-    require(admitted.process_id == observation.process_id, "Admission uses a foreign source clock")
+    require(submitted.process_id == observation.process_id, "Submission uses a foreign source clock")
     return {
         "context_id": observation.context_id,
         "attempt": {"process_id": observation.process_id, "id": attempt_id},
         "receipt": observation.receipt(),
-        "admitted": admitted._asdict(),
+        "submitted": submitted._asdict(),
     }
 
 

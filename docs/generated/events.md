@@ -27,23 +27,24 @@ Immutable consensus-object clock, protocol and hook coverage.
 
 ## `eth.cl.object_processed`
 
-One processing attempt linked to its original receipt, with independent readiness.
+One processing attempt and its available first-observation reference.
 
 | Attribute | Type | Presence | Meaning |
 | --- | --- | --- | --- |
 | `error.type` | `string` | conditional; see contract | Bounded failure reason or outcome derived by the event contract; standard OpenTelemetry error classification. |
-| `eth.cl.admitted` | `any` | required | Admitted; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
+| `eth.cl.admission` | `any` | required | Admission; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.attempt` | `any` | required | Attempt; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
+| `eth.cl.closed` | `any` | required | Closed; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.decode_finished` | `any` | required | Decode finished; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.decode_started` | `any` | required | Decode started; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.message` | `any` | required | Message; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.object` | `any` | required | Object; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.object_kind` | `string` | required | Object kind; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.outcome` | `string` | required | Outcome; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
-| `eth.cl.readiness` | `any` | required | Readiness; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
+| `eth.cl.readiness_gaps` | `any` | opt_in | Readiness gaps; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.reason` | `string` | required | Reason; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.receipt` | `any` | required | Receipt; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
-| `eth.cl.terminal` | `any` | required | Terminal; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
+| `eth.cl.submitted` | `any` | required | Submitted; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.validation_finished` | `any` | required | Validation finished; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.validation_started` | `any` | required | Validation started; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
@@ -51,25 +52,23 @@ One processing attempt linked to its original receipt, with independent readines
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
 | `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
 
-## `eth.cl.object_published`
+## `eth.cl.object_publication`
 
 One local signed-object handoff and networking result, including failures.
 
 | Attribute | Type | Presence | Meaning |
 | --- | --- | --- | --- |
 | `error.type` | `string` | conditional; see contract | Bounded failure reason or outcome derived by the event contract; standard OpenTelemetry error classification. |
+| `eth.cl.closed` | `any` | required | Closed; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.handoff` | `any` | required | Handoff; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.invoked` | `any` | required | Invoked; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.message` | `any` | required | Message; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.object` | `any` | required | Object; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.object_kind` | `string` | required | Object kind; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.origin` | `any` | required | Origin; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
-| `eth.cl.outcome` | `string` | required | Outcome; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.publication` | `any` | required | Publication; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
-| `eth.cl.reason` | `string` | required | Reason; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
-| `eth.cl.returned` | `any` | required | Returned; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
+| `eth.cl.result` | `any` | required | Result; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.role` | `string` | required | Role; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
-| `eth.cl.terminal` | `any` | required | Terminal; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
 | `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
@@ -145,27 +144,30 @@ Terminal observation of a validation attempt and its proposal-pool outcome.
 | `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
 | `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
+| `pq.admission` | `any` | required | Observed queue disposition, or explicit gap. |
 | `pq.attempt` | `any` | required | Process-qualified validation attempt reference. |
 | `pq.batch` | `any` | opt_in | Process-qualified reference to an actual inseparable validation batch. |
+| `pq.closed` | `any` | required | Actual summary closure point and cause. |
+| `pq.decision_stage` | `string` | opt_in | Stage that supplies the application processing decision. |
 | `pq.finished` | `any` | required | Captured execution-finish boundary, or an explicit missing reason. |
 | `pq.message` | `any` | required | Full gossip topic and existing message ID, or pre-publication ID absence. |
 | `pq.metadata_status` | `string` | required | Whether a complete aggregate object was decoded/constructed; decoded claims are not verified votes. |
+| `pq.outcome` | `string` | required | Event-specific terminal or publication outcome; interpret using this event's schema. |
 | `pq.pool_outcome` | `string` | required | Actual proposal-pool insertion or coverage outcome; rejection is not availability. |
+| `pq.pool_reason` | `string` | opt_in | Bounded reason for the pool disposition. |
 | `pq.proof_verify_ns` | `string` | opt_in | Nested proof-verification elapsed nanoseconds as an exact decimal string; not additive to validation. |
 | `pq.proof_verify_scope` | `string` | opt_in | Proof verify scope; exact meaning is defined per event in the PQ contract. |
-| `pq.queued` | `any` | required | Captured eligibility/admission boundary, or an explicit missing reason. |
 | `pq.reason` | `string` | required | Bounded reason for the recorded outcome; normal success uses none. |
 | `pq.receipt_attempt` | `any` | required | Original first-receipt attempt reference across deferred retries. |
 | `pq.sizes` | `any` | opt_in | Exact whole-object SSZ, observed compressed payload and inner proof byte lengths, or explicit unavailable values. |
 | `pq.started` | `any` | required | Captured execution-start boundary, or an explicit missing reason. |
-| `pq.terminal_stage` | `string` | required | Processing stage at which this attempt ends. |
+| `pq.submitted` | `any` | required | Presentation to the validation queue, including refusals. |
 | `pq.usable` | `any` | required | Actual installation in the production proposal pool, or an explicit missing reason. |
-| `pq.validation_outcome` | `string` | required | Application validation verdict, independent of proposal-pool availability. |
 | `pq.vote` | `any` | opt_in | Required decoded vote fields, bounded SSZ signer bitlist and state-dependent committee context, with explicit field gaps. |
 
-## `pq.aggregate_published`
+## `pq.aggregate_publication`
 
-Actual libp2p publication API result, including failure and suppression.
+One actual application publication attempt, including local failure.
 
 | Attribute | Type | Presence | Meaning |
 | --- | --- | --- | --- |
@@ -174,18 +176,17 @@ Actual libp2p publication API result, including failure and suppression.
 | `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
 | `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
+| `pq.closed` | `any` | required | Actual summary closure point and cause. |
 | `pq.duty` | `any` | opt_in | Process-qualified owning/observed validator duty reference. |
 | `pq.duty_revision` | `int` | opt_in | Duty revision; exact meaning is defined per event in the PQ contract. |
 | `pq.handoff` | `any` | opt_in | Handoff; exact meaning is defined per event in the PQ contract. |
+| `pq.invoked` | `any` | required | Actual libp2p API invocation point or explicit gap. |
 | `pq.message` | `any` | required | Full gossip topic and existing message ID, or pre-publication ID absence. |
 | `pq.metadata_status` | `string` | required | Whether a complete aggregate object was decoded/constructed; decoded claims are not verified votes. |
 | `pq.operation` | `any` | opt_in | Process-qualified reference to one actual backend call. |
-| `pq.outcome` | `string` | required | Event-specific terminal or publication outcome; interpret using this event's schema. |
-| `pq.publication` | `any` | required | Process-qualified reference to one actual library publish invocation. |
-| `pq.reason` | `string` | required | Bounded reason for the recorded outcome; normal success uses none. |
+| `pq.publication` | `any` | required | Process-qualified reference to one actual application publication attempt. |
 | `pq.recipient_count` | `int` | opt_in | Recipient count; exact meaning is defined per event in the PQ contract. |
-| `pq.requested` | `any` | required | Timestamp immediately before the real libp2p publish call. |
-| `pq.returned` | `any` | required | Actual libp2p publish result timestamp, or an explicit missing reason. |
+| `pq.result` | `any` | required | Local or networking publication result, or unresolved observation. |
 | `pq.sizes` | `any` | opt_in | Exact whole-object SSZ, observed compressed payload and inner proof byte lengths, or explicit unavailable values. |
 | `pq.vote` | `any` | opt_in | Required decoded vote fields, bounded SSZ signer bitlist and state-dependent committee context, with explicit field gaps. |
 
@@ -266,7 +267,7 @@ Terminal observation of one scheduled duty revision.
 | `pq.kind` | `string` | required | Kind; exact meaning is defined per event in the PQ contract. |
 | `pq.outcome` | `string` | required | Event-specific terminal or publication outcome; interpret using this event's schema. |
 | `pq.parent_root` | `string` | opt_in | Parent root; exact meaning is defined per event in the PQ contract. |
-| `pq.publication` | `any` | opt_in | Process-qualified reference to one actual library publish invocation. |
+| `pq.publication` | `any` | opt_in | Process-qualified reference to one actual application publication attempt. |
 | `pq.published_at` | `any` | opt_in | Actual libp2p publish invocation time for a call with an accepted result. |
 | `pq.reason` | `string` | required | Bounded reason for the recorded outcome; normal success uses none. |
 | `pq.reused_messages` | `any` | opt_in | Reused messages; exact meaning is defined per event in the PQ contract. |

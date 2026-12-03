@@ -9,7 +9,7 @@ groups:
     brief: Wire contract version; selects the normalized record and OTLP mapping.
     stability: development
     examples:
-    - eth.telemetry/0.4
+    - eth.telemetry/0.5
   - id: eth.telemetry.event_seq
     type: int
     brief: Logical sequence assigned before export admission; unique within the process instance.
@@ -54,6 +54,12 @@ groups:
     examples:
     - backend_error
     - queue_full
+  - id: pq.admission
+    type: any
+    brief: Observed queue disposition, or explicit gap.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.aggregator_position
     type: int
     brief: Aggregator position; exact meaning is defined per event in the PQ contract.
@@ -136,6 +142,12 @@ groups:
       Weaver's type check alone is insufficient.
     examples:
     - example
+  - id: pq.closed
+    type: any
+    brief: Actual summary closure point and cause.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.collection_closed
     type: any
     brief: Collection closed; exact meaning is defined per event in the PQ contract.
@@ -188,6 +200,14 @@ groups:
       Weaver's type check alone is insufficient.
     examples:
     - example
+  - id: pq.decision_stage
+    type: string
+    brief: Stage that supplies the application processing decision.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - decode
   - id: pq.duty
     type: any
     brief: Process-qualified owning/observed validator duty reference.
@@ -264,6 +284,12 @@ groups:
       Weaver's type check alone is insufficient.
     examples:
     - example
+  - id: pq.invoked
+    type: any
+    brief: Actual libp2p API invocation point or explicit gap.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.kind
     type: string
     brief: Kind; exact meaning is defined per event in the PQ contract.
@@ -362,6 +388,14 @@ groups:
       Weaver's type check alone is insufficient.
     examples:
     - inserted
+  - id: pq.pool_reason
+    type: string
+    brief: Bounded reason for the pool disposition.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - none
   - id: pq.proof_parameters
     type: any
     brief: Proof parameters; exact meaning is defined per event in the PQ contract.
@@ -394,7 +428,7 @@ groups:
     - example
   - id: pq.publication
     type: any
-    brief: Process-qualified reference to one actual library publish invocation.
+    brief: Process-qualified reference to one actual application publication attempt.
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
@@ -450,15 +484,9 @@ groups:
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
-  - id: pq.requested
+  - id: pq.result
     type: any
-    brief: Timestamp immediately before the real libp2p publish call.
-    stability: development
-    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
-      Weaver's type check alone is insufficient.
-  - id: pq.returned
-    type: any
-    brief: Actual libp2p publish result timestamp, or an explicit missing reason.
+    brief: Local or networking publication result, or unresolved observation.
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
@@ -559,20 +587,18 @@ groups:
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
+  - id: pq.submitted
+    type: any
+    brief: Presentation to the validation queue, including refusals.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.terminal
     type: any
     brief: Actual terminal observation timestamp.
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
-  - id: pq.terminal_stage
-    type: string
-    brief: Processing stage at which this attempt ends.
-    stability: development
-    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
-      Weaver's type check alone is insufficient.
-    examples:
-    - decode
   - id: pq.timing_scope
     type: string
     brief: Timing scope; exact meaning is defined per event in the PQ contract.
@@ -609,14 +635,6 @@ groups:
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
-  - id: pq.validation_outcome
-    type: string
-    brief: Application validation verdict, independent of proposal-pool availability.
-    stability: development
-    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
-      Weaver's type check alone is insufficient.
-    examples:
-    - accepted
   - id: pq.vote
     type: any
     brief: Required decoded vote fields, bounded SSZ signer bitlist and state-dependent committee context, with
@@ -748,7 +766,7 @@ groups:
     requirement_level: opt_in
   - ref: pq.sizes
     requirement_level: opt_in
-  - ref: pq.queued
+  - ref: pq.submitted
     requirement_level: required
   - ref: pq.started
     requirement_level: required
@@ -756,7 +774,7 @@ groups:
     requirement_level: required
   - ref: pq.usable
     requirement_level: required
-  - ref: pq.validation_outcome
+  - ref: pq.outcome
     requirement_level: required
   - ref: pq.pool_outcome
     requirement_level: required
@@ -766,12 +784,18 @@ groups:
     requirement_level: opt_in
   - ref: pq.proof_verify_ns
     requirement_level: opt_in
-  - ref: pq.terminal_stage
-    requirement_level: required
+  - ref: pq.decision_stage
+    requirement_level: opt_in
   - ref: pq.proof_verify_scope
     requirement_level: opt_in
   - ref: pq.metadata_status
     requirement_level: required
+  - ref: pq.admission
+    requirement_level: required
+  - ref: pq.closed
+    requirement_level: required
+  - ref: pq.pool_reason
+    requirement_level: opt_in
   - ref: error.type
     requirement_level:
       conditionally_required: When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping;
@@ -779,10 +803,10 @@ groups:
   note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
     nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
     projection.
-- id: event.pq.aggregate_published
+- id: event.pq.aggregate_publication
   type: event
-  name: pq.aggregate_published
-  brief: Actual libp2p publication API result, including failure and suppression.
+  name: pq.aggregate_publication
+  brief: One actual application publication attempt, including local failure.
   stability: development
   attributes:
   - ref: eth.telemetry.schema_version
@@ -797,13 +821,7 @@ groups:
     requirement_level: required
   - ref: pq.publication
     requirement_level: required
-  - ref: pq.requested
-    requirement_level: required
-  - ref: pq.returned
-    requirement_level: required
-  - ref: pq.outcome
-    requirement_level: required
-  - ref: pq.reason
+  - ref: pq.invoked
     requirement_level: required
   - ref: pq.operation
     requirement_level: opt_in
@@ -820,6 +838,10 @@ groups:
   - ref: pq.recipient_count
     requirement_level: opt_in
   - ref: pq.metadata_status
+    requirement_level: required
+  - ref: pq.result
+    requirement_level: required
+  - ref: pq.closed
     requirement_level: required
   - ref: error.type
     requirement_level:

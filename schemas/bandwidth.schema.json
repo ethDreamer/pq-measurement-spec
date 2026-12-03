@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Ethereum telemetry 0.4 \u2014 optional bandwidth profile",
+  "title": "Ethereum telemetry 0.5 \u2014 optional bandwidth profile",
   "type": "object",
   "properties": {
     "schema_version": {
-      "const": "eth.telemetry/0.4"
+      "const": "eth.telemetry/0.5"
     },
     "event_name": {
       "enum": [

@@ -37,11 +37,11 @@ def validate_cl():
             else:
                 assert category=='valid_sequences',case['name']
                 for key,value in result.items():assert value==case['expected_'+key],case['name']
-    assert check_sequence(examples)=={'unresolved_contexts':0,'unresolved_receipts':0}
+    assert check_sequence(examples)=={'unresolved_contexts':0,'unresolved_receipts':0,'missing_receipt_ids':0}
     # Known matched source UTC difference; unrelated monotonic origins are never subtracted.
     pub,rec,proc=examples[2:5]
     assert int(rec['data']['received']['unix_ns'])-int(pub['data']['handoff']['unix_ns'])==300000000
-    assert int(proc['data']['decode_started']['mono_ns']) - int(proc['data']['admitted']['mono_ns']) == 500000
+    assert int(proc['data']['decode_started']['mono_ns']) - int(proc['data']['submitted']['mono_ns']) == 500000
     sentinel = next(c['record'] for c in cases['valid'] if c['name'] == 'self-built envelope uint64 max sentinel')
     assert decode(ExportLogsServiceRequest.FromString(encode([sentinel]).SerializeToString()))[0]['data']['object']['builder_index'] == '18446744073709551615'
     assert int(proc['data']['validation_finished']['mono_ns'])-int(proc['data']['validation_started']['mono_ns'])==20000000

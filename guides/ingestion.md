@@ -1,6 +1,6 @@
 # Ethereum telemetry ingestion
 
-This guide applies the [wire 0.4 contract](../spec/common.md) to collector/router and Xatu ingestion. Start with the [shared export configuration](../spec/common.md#standard-exporter-configuration). Publish the receiver address, TLS/authentication setup and batch/message-size limits with the deployment. Exporter and collector failures must leave validator duties unblocked.
+This guide applies the [wire 0.5 contract](../spec/common.md) to collector/router and Xatu ingestion. Start with the [shared export configuration](../spec/common.md#standard-exporter-configuration). Publish the receiver address, TLS/authentication setup and batch/message-size limits with the deployment. Exporter and collector failures must leave validator duties unblocked.
 
 ## Reconstruct the canonical event
 
@@ -10,15 +10,9 @@ For PQ, use the [registered events and shape](../schemas/pq.schema.json), [captu
 
 ## Validation, identity and delivery
 
-Use JSON Schema Draft 2020-12 with UUID format checks. Then check recorded lifecycle invariants, including admission/completion agreement, resolved references, counts and source timing. Keep validation status and reasons. Retain malformed records and unsupported versions in a bounded diagnostic or quarantine path and expose rejection counters.
+Apply Draft 2020-12 with UUID checks and [family reference validators](tooling.md#static-and-round-trip-checks). Keep bounded rejection diagnostics. Use the shared logical retry key and preserve conflicts. Resolve context by family, process and context ID, and resolve references by their embedded process and ID out of order. Keep unavailable receipt identity separate from a genuine unresolved ref, and use the latter for joins when the referenced row arrives.
 
-Deduplicate retries by `(process_id, event_seq)`. An identical record is a retry; different content under the same key is a conflict and must be flagged rather than overwritten. Transport delivery order is not event order. A restarted process gets a new UUID.
-
-Resolve context by `(process_id, context_id)` and operation/duty/plan references by their embedded `(process_id, id)`. Context can arrive after the event. Retain unresolved records and expose unresolved status; use bounded caches and durable storage rather than unbounded memory. An incomplete operation or duty remains unknown, not a success, failure or zero-duration sample inferred from absence.
-
-Use the [PQ message join](../spec/pq.md#pq-encoding-and-identity) and [publication exclusions](../spec/pq.md#aggregate-publication). Store failed publications even without a gossip ID.
-
-Retain `production`, `experiment` and `replay` separately. Default actual-duty reports to production. Do not pool different backend/caller/RPC timing scopes or incompatible traffic accounting scopes without labeling them.
+Match PQ messages using [chain/topic/ID compatibility](../spec/pq.md#pq-encoding-and-identity) and [publication eligibility](../spec/pq.md#aggregate-publication). Keep `production`, `experiment` and `replay` distinct, and label incompatible timing and traffic scopes.
 
 ## Storage and analysis requirements
 
@@ -57,21 +51,11 @@ The repository's [validation result](../tests/validation.json) records the check
 
 ## Wire compatibility
 
-Follow the [wire 0.4 migration guide](migrating-to-wire-0.4.md). Coordinate client images, selectors, receiver protocol/authentication and router mappings. Verify a real new-format record through storage before fleet rollout.
+Follow the [wire 0.5 migration guide](migrating-to-wire-0.5.md). Coordinate client images, selectors, receiver protocol/authentication and router mappings. Verify a real new-format record through storage before fleet rollout.
 
 ## Decoded metadata and unique usable participation
 
-Preserve `pq.metadata_status`, `pq.vote`, and `pq.sizes` on processing/publication summaries as typed attributes. Do not expect metadata on early receipt records. Join a processing summary to its own first receipt using `(receipt_attempt.process_id, receipt_attempt.id)` and check its full `message` identity; the summary's attempt is different on reprocessing. Do not depend on a second Xatu sentry having seen that message. Retain unresolved references and unavailable fields as coverage gaps. Out-of-order export and later reprocessing may fill gaps but cannot retroactively change the captured receipt time.
-
-After schema validation, run the arithmetic checks in [tools/metadata.py](../tools/metadata.py): bitlist byte length, delimiter and zero unused bits, signer popcount, applicable committee-length equality and proof-versus-object size. Use [conformance-metadata.json](../tests/fixtures/pq/conformance-metadata.json) for valid/invalid records and cross-event joins. Weaver alone cannot validate these nested relationships. The SSZ bytes are a bounded lowercase hex string including the delimiter (up to 257 bytes, 516 characters); configure attribute-value limits accordingly and reject truncation. Do not export/store full proofs to recover this information.
-
-Store complete AttestationData roots unchanged. They include the original payload-vote/index field; neither the committee index nor an observer's rewritten AttestationData is a replacement. For the same chain/topic/gossip ID, conflict-check exposed immutable decoded fields and uncompressed sizes across summaries. State-dependent committee contexts may differ between attempts; observed compressed lengths may differ between publication paths. Do not resolve conflicting immutable values with an arbitrary first/any row.
-
-For each node/assignment and cutoff, union bit positions for each full data root using only summaries with captured production-pool `usable` time by that cutoff. A repeated processing attempt or export retry adds no signers. Keep invalid claims, accepted-but-not-inserted messages and published-only observations outside that usable union. A deferred but inserted aggregate is historically pool available, not necessarily eligible in the current block. This minimum does not track later pool removals/reorg invalidations, so the result is cumulative availability, not guaranteed current packing eligibility.
-
-Resolved committee assignment is essential: slot/index alone can become ambiguous after a reorg. Map actual state identities to their ordered committees, or prove assignment equality; do not infer equality solely from slot/index or silently substitute the canonical state. Different state roots do not necessarily mean different committees. Missing committee/root/bitlist values must be reported in the analysis denominator. Without assignment resolution, retain per-message timing/counts and flag or partition signer unions as ambiguous. Absolute validator identities and eventual canonical inclusion require the corresponding state/committee and canonical-claim join; bitlists do not make that join automatic.
-
-Record missing-field/status counts, including `limit_exceeded`, by client/hook revision. Malformed and never-decoded messages are intentionally exempt from decoded metadata. Successfully decoded but invalid/deferred/dropped messages retain the metadata that exists; it is not evidence of verification. Compressed size is measured only; never recompress or estimate it in the router.
+Apply [decoded aggregate metadata and signer coverage](../spec/pq.md#decoded-aggregate-metadata-and-signer-coverage) and the [metadata validator](../tools/metadata.py). Keep full data roots, per-attempt committee context, path-dependent compressed lengths and typed sizes/bits. Check immutable claims across compatible observations. Set value limits to preserve the 516-character bitlist and reject truncation. Report metadata and assignment gaps by hook revision. Count cutoff-specific usable signers only from measured insertion times and compatible resolved assignments. Preserve original first-receipt joins without manufacturing identity.
 
 ## CL object ingestion
 
@@ -84,7 +68,7 @@ Minimum implementation requires new-family converters, decorated-event protobuf 
 Validate persisted data, not just fixture serialization:
 
 1. Independently select all five applicable CL event types from each source process; verify version, exact nanoseconds, unique `(process_id,event_seq)`, stable retry payload and resolvable immutable CL contexts after restart/reordering. Conflicting retries are errors, not replacements. Mixed PQ records still round-trip unchanged.
-2. Join processed attempts to original receipts by process-qualified receipt ID; preserve unresolved references and missing roots. A changed message ID/kind/context on that reference is a conflict. Match published and received Gossipsub objects by network genesis root/time, compatible message-ID algorithm, full topic and gossip ID, then verify decoded kind/root/slot and envelope fields agree.
+2. Join original receipts by genuine process-qualified references. Retain unavailable IDs, unresolved refs and missing roots separately. A changed message ID/kind/context on that reference is a conflict. Match published and received Gossipsub objects by network genesis root/time, compatible message-ID algorithm, full topic and gossip ID, then verify decoded kind/root/slot and envelope fields agree.
 3. Require verified origin evidence and distinguish API submission, self, RPC repair and republication. Retain all competing publication attempts; report ambiguity instead of choosing an arbitrary causal origin. Cross-protocol envelope tuple matches lacking a signed/content root remain candidates, not exact byte-identity matches.
 4. Report first-receipt coverage against healthy expected receivers and contemporaneous objects/slots. Show missing contexts/receipts, unsupported hooks, resets, dedup/summary-state losses, exporter drops, ingress filtering and clock sync/uncertainty. Do not interpret missing rows as zero latency or silently discard them from denominators.
 5. Check handoff-to-receipt source UTC intervals with combined clock uncertainty and same-process mono decode/validation intervals. Preserve negatives and asynchronous-return ordering. Keep independent DA/EL/import stages and missing markers; do not pool legacy SSE timestamps into those columns.

@@ -14,7 +14,7 @@ def validate_readiness():
     records = json.loads((ROOT / 'tests/fixtures/cl-readiness/examples.json').read_text())
     for r in records:
         check(r)
-    zero = {'unresolved_contexts': 0, 'unresolved_receipts': 0, 'unresolved_stage_receipts': 0, 'unresolved_stage_attempts': 0}
+    zero = {'unresolved_contexts': 0, 'unresolved_receipts': 0, 'missing_receipt_ids': 0, 'unresolved_stage_receipts': 0, 'unresolved_stage_attempts': 0}
     assert check_readiness_sequence(records) == zero
     assert check_readiness_sequence(list(reversed(records)) + [records[-1]]) == zero
     for body in (None, 'Native CL result'):
@@ -23,10 +23,10 @@ def validate_readiness():
     # Late EL result is >two slot durations beyond the terminated validation attempt.
     attempt = records[7]['data']
     late = records[-2]['data']
-    assert int(late['observed']['mono_ns']) - int(attempt['terminal']['mono_ns']) > 24000000000
-    assert attempt['readiness']['execution_validated'] == {'missing':'not_exposed'}
+    assert int(late['observed']['mono_ns']) - int(attempt['closed']['at']['mono_ns']) > 24000000000
+    assert attempt['readiness_gaps']['execution'] == 'not_exposed'
     # DA can finish before gossip validation terminal; don't impose a global stage order.
-    assert int(records[9]['data']['observed']['mono_ns']) < int(attempt['terminal']['mono_ns'])
+    assert int(records[9]['data']['observed']['mono_ns']) < int(attempt['closed']['at']['mono_ns'])
     only_stage = [records[-2]]
     assert check_readiness_sequence(only_stage) == {**zero, 'unresolved_contexts':1, 'unresolved_stage_receipts':1, 'unresolved_stage_attempts':1}
     cases = []
@@ -58,6 +58,13 @@ def validate_readiness():
         r=copy.deepcopy(records[-1]);r['data'].update(outcome=outcome,reason=reason)
         check(r)
         assert decode(ExportLogsServiceRequest.FromString(encode([r]).SerializeToString())) == [r]
+    # A later actual EL rejection remains separate from accepted application validation.
+    invalid_el = copy.deepcopy(records[-2])
+    invalid_el["data"].update(outcome="invalid", reason="invalid_object")
+    with_invalid_el = [*records[:-2], invalid_el, records[-1]]
+    assert invalid_el["data"]["related_attempt"] == attempt["attempt"]
+    assert attempt["outcome"] == "accepted"
+    assert check_readiness_sequence(decode(encode(with_invalid_el))) == zero
     # The actual self-build sentinel must remain a decimal string through OTLP.
     r=copy.deepcopy(records[-1]);r['data']['object']['builder_index']='18446744073709551615';check(r)
     assert decode(ExportLogsServiceRequest.FromString(encode([r]).SerializeToString())) == [r]
