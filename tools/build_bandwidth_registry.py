@@ -13,20 +13,26 @@ def model():
     fields, groups = {}, []
     for event in SCHEMA['properties']['event_name']['enum']:
         attrs = [dict(ref=k, requirement_level='required') for k in COMMON]
-        for key, shape in SCHEMA['$defs'][event.removeprefix('eth.cl.')]['properties'].items():
+        context = SCHEMA['$defs'][event.removeprefix('eth.cl.')]
+        for key, shape in context['properties'].items():
             while '$ref' in shape:
                 shape = SCHEMA['$defs'][shape['$ref'].split('/')[-1]]
             name = 'eth.cl.traffic.' + key
             typ = 'string' if shape.get('type') == 'string' or isinstance(shape.get('const'), str) else 'any'
-            fields[name] = dict(id=name, type=typ, brief=key.replace('_', ' ').capitalize() + '; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json.', stability='development')
+            brief = shape.get('description') or (
+                key.replace('_', ' ').capitalize()
+                + '; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json.'
+            )
+            fields[name] = dict(id=name, type=typ, brief=brief, stability='development')
             if typ == 'string':
                 fields[name]['examples'] = [shape.get('const', 'example')]
-            attrs.append(dict(ref=name, requirement_level='required'))
+            requirement = 'required' if key in context['required'] else 'opt_in'
+            attrs.append(dict(ref=name, requirement_level=requirement))
         groups.append(dict(id='event.' + event, type='event', name=event,
-                           brief='Immutable traffic coverage, hook and encoding context for the eth.cl.gossip.* metrics.',
+                           brief='Immutable traffic coverage, hook and encoding context for the bandwidth profile metrics.',
                            stability='development', attributes=attrs,
-                           note='Optional bandwidth selector. Payload-copy accounting, not wire bandwidth. JSON Schema and semantic validation remain required.'))
-    return {'groups': [dict(id='registry.eth_cl_traffic', type='attribute_group', brief='Bounded gossip traffic payload attributes.', stability='development', attributes=list(fields.values()))] + groups}
+                           note='Optional bandwidth selector. JSON Schema and semantic validation remain required.'))
+    return {'groups': [dict(id='registry.eth_cl_traffic', type='attribute_group', brief='Bounded bandwidth traffic-context attributes.', stability='development', attributes=list(fields.values()))] + groups}
 
 
 def main():

@@ -108,3 +108,105 @@ groups:
   - ref: eth.cl.gossip.representation
     requirement_level: recommended
   note: Emitted only by clients whose capture path can lose increments. Export failures are not capture loss.
+- id: registry.eth_cl_p2p_rpc
+  type: attribute_group
+  brief: Bounded consensus peer Req/Resp attributes.
+  stability: development
+  attributes:
+  - id: eth.cl.p2p.rpc.method
+    type:
+      members:
+      - id: status
+        value: status
+        brief: Peer status exchange.
+        stability: development
+      - id: goodbye
+        value: goodbye
+        brief: Peer goodbye notification.
+        stability: development
+      - id: ping
+        value: ping
+        brief: Peer ping and pong exchange.
+        stability: development
+      - id: metadata
+        value: metadata
+        brief: Peer metadata request.
+        stability: development
+      - id: beacon_blocks_by_range
+        value: beacon_blocks_by_range
+        brief: Beacon blocks requested by slot range.
+        stability: development
+      - id: beacon_blocks_by_root
+        value: beacon_blocks_by_root
+        brief: Beacon blocks requested by root.
+        stability: development
+      - id: beacon_blocks_by_head
+        value: beacon_blocks_by_head
+        brief: Beacon blocks requested relative to head.
+        stability: development
+      - id: blob_sidecars_by_range
+        value: blob_sidecars_by_range
+        brief: Blob sidecars requested by slot range.
+        stability: development
+      - id: blob_sidecars_by_root
+        value: blob_sidecars_by_root
+        brief: Blob sidecars requested by block root and blob index.
+        stability: development
+      - id: data_column_sidecars_by_range
+        value: data_column_sidecars_by_range
+        brief: Data column sidecars requested by slot range.
+        stability: development
+      - id: data_column_sidecars_by_root
+        value: data_column_sidecars_by_root
+        brief: Data column sidecars requested by block root and column index.
+        stability: development
+      - id: execution_payload_envelopes_by_range
+        value: execution_payload_envelopes_by_range
+        brief: Execution payload envelopes requested by slot range.
+        stability: development
+      - id: execution_payload_envelopes_by_root
+        value: execution_payload_envelopes_by_root
+        brief: Execution payload envelopes requested by beacon block root.
+        stability: development
+      - id: light_client_bootstrap
+        value: light_client_bootstrap
+        brief: Light client bootstrap request.
+        stability: development
+      - id: light_client_optimistic_update
+        value: light_client_optimistic_update
+        brief: Light client optimistic update request.
+        stability: development
+      - id: light_client_finality_update
+        value: light_client_finality_update
+        brief: Light client finality update request.
+        stability: development
+      - id: light_client_updates_by_range
+        value: light_client_updates_by_range
+        brief: Light client updates requested by sync committee period range.
+        stability: development
+    brief: Selected consensus peer Req/Resp method across protocol versions and encodings.
+    stability: development
+- id: metric.eth.cl.p2p.stream.io
+  type: metric
+  metric_name: eth.cl.p2p.stream.io
+  brief: Bytes read or written at the decrypted, demultiplexed P2P stream boundary.
+  instrument: counter
+  unit: By
+  stability: development
+  attributes:
+  - ref: network.io.direction
+    requirement_level: required
+  note: Optional bandwidth capability. Cumulative temporality. Includes per-stream protocol selection.
+- id: metric.eth.cl.p2p.rpc.io
+  type: metric
+  metric_name: eth.cl.p2p.rpc.io
+  brief: Framed consensus peer Req/Resp bytes read or written by method after separating protocol selection.
+  instrument: counter
+  unit: By
+  stability: development
+  attributes:
+  - ref: eth.cl.p2p.rpc.method
+    requirement_level: required
+  - ref: network.io.direction
+    requirement_level: required
+  note: Optional bandwidth capability. Cumulative temporality. Includes requests and response chunks, including errors.

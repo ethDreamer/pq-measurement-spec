@@ -1,10 +1,18 @@
-# Implementing gossip bandwidth measurements
+# Implementing bandwidth measurements
 
-Use the [bandwidth profile](../spec/bandwidth.md) to classify complete and partial gossip payload copies. Verify the actual client and networking library revisions before choosing hooks.
+Verify the actual client and networking library revisions when choosing [bandwidth hooks](../spec/bandwidth.md).
+
+## Gossip payloads
 
 - Inspect RX from decoded RPC entries through filtering, routing and duplicate handling. Include ordinary and library-specific partial-message paths. Check for an RPC inspector, peer gate or queue ahead of the candidate hook. Document any decoder-to-hook buffering or dispatch and keep delay-sensitive comparisons scoped to equivalent boundaries.
 - Inspect each TX path for successful peer-buffer acceptance. Exercise closed and unwritable/buffered channels, full queues, exceptions, partial batch admission and delayed write failures. Verify actual buffer acceptance before using a callback timestamp. Send completion can occur later. Keep accepted copies counted when later delivery fails.
 - Keep callbacks lightweight and read-only. Confirm they preserve existing allocation, encode-once and queue fast paths. Measure encoded payload bytes at the declared boundary and keep protobuf framing counters separate.
 - Declare unsupported directions or paths as `not_exposed` and preserve supported descriptor coverage. Validate applicability of any partial-unit descriptor against the active protocol. Announcements, request/repair and control frames require separate protocol-specific accounting.
+
+## Optional P2P stream and Req/Resp bytes
+
+- For total stream bytes, prefer sampling the existing stream I/O counters on the bandwidth meter if the counters match the boundary and cover all configured transports. Verify reads after decryption and demultiplexing, and writes accepted into the local stream transport. For TCP with Noise and a multiplexer, this is the mux substream. For QUIC, it is the QUIC stream. Preserve ordinary Prometheus collection.
+- For method attribution, bind the registered method once on the selected Req/Resp stream and observe the actual I/O under its framer. Test both initiator roles, partial operations with later failures, and buffered sends. With lazy negotiation, a successful call into an upper buffer may precede acceptance of its first RPC bytes at the stream boundary. Keep negotiation bytes out of method counts and declare directions with unverifiable prefixes unavailable.
+- Share process resource identity with the existing gossip counters. Start each instrument's accounting epoch at its zero baseline. At 100 ms, the two total-stream directions add up to 72,000 points per node-hour. The 34 method-direction series add up to 1,224,000.
 
 Run the [client conformance and pilot tests](../spec/bandwidth.md#required-conformance-and-pilot-tests) and verify the actual metric and context data in [ingestion](ingestion.md#optional-bandwidth-profile).

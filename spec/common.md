@@ -71,7 +71,7 @@ Use a case-sensitive, comma-separated list of registered selectors with no white
 | --- | --- |
 | `pq` | All applicable [PQ events](pq.md). |
 | `cl` | All five [CL object events](cl.md), including [native stage results](cl-stages.md). |
-| `bandwidth` | The [traffic-context event and gossip metrics](bandwidth.md). |
+| `bandwidth` | The [traffic-context event and bandwidth metrics](bandwidth.md). |
 
 Use `pq,cl,bandwidth` for all three. Omission disables the measurement hooks and export. Specify the option at most once. Duplicate option occurrences, empty values/items, unknown selectors and wildcards are startup configuration errors. Repeated selectors in one list are idempotent. Each supported family requires explicit enablement. Future registered families can reuse the envelope.
 
@@ -191,6 +191,6 @@ The router reconstructs the normalized record before JSON Schema and lifecycle v
 
 ## Registry and family validation
 
-The [Weaver registry](../registry/) defines shared metadata/resources, PQ and CL events, the bandwidth context event and gossip metrics. It is an experimental community registry. Its version is separate from the event wire version.
+The [Weaver registry](../registry/) defines shared metadata/resources, PQ and CL events, the bandwidth context event and metrics. It is an experimental community registry. Its version is separate from the event wire version.
 
 Scalar types and event-attribute requirements are registered. Maps and arrays use `any` in Weaver 0.28. The matching JSON Schema and family rules remain required for nested structure, conditional fields, ranges and lifecycle checks. See [tooling](../guides/tooling.md) for registry checks, generation and live OTLP fixture checks. See the [wire 0.5 migration guide](../guides/migrating-to-wire-0.5.md) for versioned intake.

@@ -114,7 +114,7 @@ Actual native import, data-availability or EL result. Import and data-availabili
 
 ## `eth.cl.traffic_context`
 
-Immutable traffic coverage, hook and encoding context for the eth.cl.gossip.* metrics.
+Immutable traffic coverage, hook and encoding context for the bandwidth profile metrics.
 
 | Attribute | Type | Presence | Meaning |
 | --- | --- | --- | --- |
@@ -126,7 +126,9 @@ Immutable traffic coverage, hook and encoding context for the eth.cl.gossip.* me
 | `eth.cl.traffic.instrumentation_revision` | `string` | required | Instrumentation revision; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
 | `eth.cl.traffic.network` | `string` | required | Network; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
 | `eth.cl.traffic.network_library_revision` | `string` | required | Network library revision; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
+| `eth.cl.traffic.rpc_io` | `any` | opt_in | Hook placement and per-method coverage for consensus peer Req/Resp bytes. |
 | `eth.cl.traffic.slot_duration_ns` | `string` | required | Slot duration ns; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
+| `eth.cl.traffic.stream_io` | `any` | opt_in | Per-direction capability and hook placement for total P2P stream bytes. |
 | `eth.cl.traffic.subscription_config_ref` | `string` | required | Subscription config ref; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
 | `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
 | `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |

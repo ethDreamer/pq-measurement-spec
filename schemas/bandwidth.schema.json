@@ -96,12 +96,7 @@
       "type": "object",
       "properties": {
         "status": {
-          "type": "string",
-          "enum": [
-            "observed",
-            "not_exposed",
-            "not_applicable"
-          ]
+          "$ref": "#/$defs/io_status"
         },
         "hook": {
           "$ref": "#/$defs/text"
@@ -163,6 +158,115 @@
       ],
       "additionalProperties": false
     },
+    "io_status": {
+      "type": "string",
+      "enum": [
+        "observed",
+        "not_exposed",
+        "not_applicable"
+      ]
+    },
+    "io_hook": {
+      "type": "object",
+      "properties": {
+        "hook": {
+          "$ref": "#/$defs/text"
+        },
+        "dispatch_before_hook": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": [
+        "hook",
+        "dispatch_before_hook"
+      ],
+      "additionalProperties": false
+    },
+    "stream_io": {
+      "type": "object",
+      "properties": {
+        "rx": {
+          "$ref": "#/$defs/capability"
+        },
+        "tx": {
+          "$ref": "#/$defs/capability"
+        }
+      },
+      "required": [
+        "rx",
+        "tx"
+      ],
+      "additionalProperties": false,
+      "description": "Per-direction capability and hook placement for total P2P stream bytes."
+    },
+    "rpc_method": {
+      "type": "string",
+      "enum": [
+        "status",
+        "goodbye",
+        "ping",
+        "metadata",
+        "beacon_blocks_by_range",
+        "beacon_blocks_by_root",
+        "beacon_blocks_by_head",
+        "blob_sidecars_by_range",
+        "blob_sidecars_by_root",
+        "data_column_sidecars_by_range",
+        "data_column_sidecars_by_root",
+        "execution_payload_envelopes_by_range",
+        "execution_payload_envelopes_by_root",
+        "light_client_bootstrap",
+        "light_client_optimistic_update",
+        "light_client_finality_update",
+        "light_client_updates_by_range"
+      ]
+    },
+    "rpc_method_coverage": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "$ref": "#/$defs/rpc_method"
+        },
+        "rx": {
+          "$ref": "#/$defs/io_status"
+        },
+        "tx": {
+          "$ref": "#/$defs/io_status"
+        }
+      },
+      "required": [
+        "method",
+        "rx",
+        "tx"
+      ],
+      "additionalProperties": false
+    },
+    "rpc_io": {
+      "type": "object",
+      "properties": {
+        "rx": {
+          "$ref": "#/$defs/io_hook"
+        },
+        "tx": {
+          "$ref": "#/$defs/io_hook"
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rpc_method_coverage"
+          },
+          "minItems": 1,
+          "maxItems": 17
+        }
+      },
+      "required": [
+        "rx",
+        "tx",
+        "methods"
+      ],
+      "additionalProperties": false,
+      "description": "Hook placement and per-method coverage for consensus peer Req/Resp bytes."
+    },
     "traffic_context": {
       "type": "object",
       "properties": {
@@ -200,6 +304,12 @@
           },
           "minItems": 6,
           "maxItems": 16
+        },
+        "stream_io": {
+          "$ref": "#/$defs/stream_io"
+        },
+        "rpc_io": {
+          "$ref": "#/$defs/rpc_io"
         }
       },
       "required": [

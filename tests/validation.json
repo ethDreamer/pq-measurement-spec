@@ -9,14 +9,16 @@
     "note": "Synthetic contract cases, not proof of real abandonment hooks or clock accuracy."
   },
   "bandwidth": {
-    "examples": 1,
+    "examples": 2,
     "valid_shapes": 3,
     "invalid_shapes_rejected": 7,
     "valid_sequences": 2,
     "invalid_sequences_rejected": 2,
-    "protobuf_roundtrip_records": 4,
+    "protobuf_roundtrip_records": 5,
     "mixed_transport": "passed",
-    "registered_metrics": 3,
+    "registered_metrics": 5,
+    "invalid_p2p_contexts_rejected": 11,
+    "invalid_p2p_points_rejected": 19,
     "note": "Fixture checks do not certify client hook placement or measured overhead."
   },
   "selector_contract": {

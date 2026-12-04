@@ -1,7 +1,7 @@
 groups:
 - id: registry.eth_cl_traffic
   type: attribute_group
-  brief: Bounded gossip traffic payload attributes.
+  brief: Bounded bandwidth traffic-context attributes.
   stability: development
   attributes:
   - id: eth.cl.traffic.network
@@ -70,10 +70,18 @@ groups:
     type: any
     brief: Descriptors; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json.
     stability: development
+  - id: eth.cl.traffic.stream_io
+    type: any
+    brief: Per-direction capability and hook placement for total P2P stream bytes.
+    stability: development
+  - id: eth.cl.traffic.rpc_io
+    type: any
+    brief: Hook placement and per-method coverage for consensus peer Req/Resp bytes.
+    stability: development
 - id: event.eth.cl.traffic_context
   type: event
   name: eth.cl.traffic_context
-  brief: Immutable traffic coverage, hook and encoding context for the eth.cl.gossip.* metrics.
+  brief: Immutable traffic coverage, hook and encoding context for the bandwidth profile metrics.
   stability: development
   attributes:
   - ref: eth.telemetry.schema_version
@@ -104,5 +112,8 @@ groups:
     requirement_level: required
   - ref: eth.cl.traffic.descriptors
     requirement_level: required
-  note: Optional bandwidth selector. Payload-copy accounting, not wire bandwidth. JSON Schema and semantic validation
-    remain required.
+  - ref: eth.cl.traffic.stream_io
+    requirement_level: opt_in
+  - ref: eth.cl.traffic.rpc_io
+    requirement_level: opt_in
+  note: Optional bandwidth selector. JSON Schema and semantic validation remain required.

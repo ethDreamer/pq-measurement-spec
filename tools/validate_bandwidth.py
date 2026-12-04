@@ -1,4 +1,5 @@
 """Saved bandwidth context shapes, sequence semantics, OTLP round trips and metric registry checks."""
+from copy import deepcopy
 import json
 import subprocess
 import sys
@@ -6,11 +7,30 @@ from pathlib import Path
 import yaml
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
-from bandwidth import SCHEMA, CATEGORIES, check, check_sequence
-from otlp import encode, decode, any_value
+from opentelemetry.proto.metrics.v1.metrics_pb2 import (
+    AGGREGATION_TEMPORALITY_DELTA,
+    DATA_POINT_FLAGS_NO_RECORDED_VALUE_MASK,
+    ScopeMetrics,
+)
+from bandwidth import (
+    SCHEMA, CATEGORIES, RPC_METHODS, DIRECTIONS, DIRECTION_ATTRIBUTE, METHOD_ATTRIBUTE,
+    STREAM_METRIC, RPC_METRIC, add_p2p_fixture_metrics, check, check_p2p_metric, check_sequence,
+)
+from otlp import encode, decode, any_value, attributes
 
 ROOT = Path(__file__).resolve().parents[1]
-METRICS = {'eth.cl.gossip.io': 'By', 'eth.cl.gossip.messages': '{message}', 'eth.cl.gossip.capture.dropped': '{message}'}
+METRICS = {
+    'eth.cl.gossip.io': 'By', 'eth.cl.gossip.messages': '{message}',
+    'eth.cl.gossip.capture.dropped': '{message}', STREAM_METRIC: 'By', RPC_METRIC: 'By',
+}
+GOSSIP_ATTRIBUTES = {'eth.cl.gossip.category', 'eth.cl.gossip.representation', DIRECTION_ATTRIBUTE}
+REQUIRED_ATTRIBUTES = {
+    'eth.cl.gossip.io': GOSSIP_ATTRIBUTES,
+    'eth.cl.gossip.messages': GOSSIP_ATTRIBUTES,
+    'eth.cl.gossip.capture.dropped': {DIRECTION_ATTRIBUTE},
+    STREAM_METRIC: {DIRECTION_ATTRIBUTE},
+    RPC_METRIC: {METHOD_ATTRIBUTE, DIRECTION_ATTRIBUTE},
+}
 
 
 def check_metric_registry():
@@ -19,15 +39,134 @@ def check_metric_registry():
     members = lambda name: {m['value'] for m in attributes[name]['type']['members']}
     assert members('eth.cl.gossip.category') == CATEGORIES
     assert members('eth.cl.gossip.representation') == {'complete_payload', 'partial_body', 'partial_metadata'}
-    assert members('network.io.direction') == {'receive', 'transmit'}
+    assert members(DIRECTION_ATTRIBUTE) == set(DIRECTIONS.values())
+    assert members(METHOD_ATTRIBUTE) == RPC_METHODS
     metrics = {g['metric_name']: g for g in groups if g['type'] == 'metric'}
     assert {name: g['unit'] for name, g in metrics.items()} == METRICS
     for name, g in metrics.items():
         assert g['instrument'] == 'counter', name
         required = {a['ref'] for a in g['attributes'] if a['requirement_level'] == 'required'}
-        expected = {'network.io.direction'} if name.endswith('.dropped') else {'eth.cl.gossip.category', 'eth.cl.gossip.representation', 'network.io.direction'}
-        assert required == expected, name
+        assert required == REQUIRED_ATTRIBUTES[name], name
+        if name in {STREAM_METRIC, RPC_METRIC}:
+            assert {a['ref'] for a in g['attributes']} == required, name
     return len(metrics)
+
+
+def reject(test, args, name):
+    try:
+        test(*args)
+    except (ValidationError, ValueError):
+        return
+    raise AssertionError(name)
+
+
+def check_p2p_contexts(record):
+    for field in ('stream_io', 'rpc_io'):
+        variant = deepcopy(record)
+        del variant['data'][field]
+        check(variant)
+        assert decode(ExportLogsServiceRequest.FromString(encode([variant]).SerializeToString())) == [variant]
+
+    method = record['data']['rpc_io']['methods'][0]
+    invalid = [
+        (('stream_io', 'rx', 'status'), 'unsupported'),
+        (('stream_io', 'tx'), None),
+        (('stream_io', 'rx', 'transport'), 'quic'),
+        (('rpc_io', 'rx', 'dispatch_before_hook'), ''),
+        (('rpc_io', 'methods', 0, 'method'), 'unknown_rpc'),
+        (('rpc_io', 'methods', 0, 'method'), 'data_column_sidecars_by_root/1'),
+        (('rpc_io', 'methods', 0, 'rx'), 'unknown'),
+        (('rpc_io', 'methods'), []),
+        (('rpc_io', 'methods'), [method, {**method, 'rx': 'not_exposed'}]),
+        (('rpc_io', 'methods'), [method] * 18),
+    ]
+    for path, value in invalid:
+        variant = deepcopy(record)
+        target = variant['data']
+        for key in path[:-1]:
+            target = target[key]
+        target[path[-1]] = value
+        reject(check, (variant,), (path, value))
+
+    mutated = deepcopy(record)
+    mutated['event_seq'] += 1
+    mutated['data']['stream_io']['rx']['status'] = 'not_exposed'
+    reject(check_sequence, ([record, mutated],), 'P2P context mutation')
+    return len(invalid) + 1
+
+
+def check_p2p_points(record, legacy):
+    scope = ScopeMetrics()
+    add_p2p_fixture_metrics(scope, record, int(record['timestamp_unix_ns']))
+    scope = ScopeMetrics.FromString(scope.SerializeToString())
+    stream, rpc = scope.metrics
+    assert stream.name == STREAM_METRIC and len(stream.sum.data_points) == 1
+    assert rpc.name == RPC_METRIC and len(rpc.sum.data_points) == 2
+    for metric in scope.metrics:
+        check_p2p_metric(metric, record)
+        reject(check_p2p_metric, (metric, legacy), 'No capability declaration')
+
+    sample = rpc.sum.data_points[0]
+    sample.as_int = 0
+    check_p2p_metric(rpc, record)
+    sample.ClearField('as_int')
+    sample.flags = DATA_POINT_FLAGS_NO_RECORDED_VALUE_MASK
+    check_p2p_metric(rpc, record)
+    sample.flags = 0
+    reject(check_p2p_metric, (rpc, record), 'No recorded value or flag')
+    sample.as_int = 2**53 + 1
+    assert ScopeMetrics.FromString(scope.SerializeToString()).metrics[1].sum.data_points[0].as_int == 2**53 + 1
+    check_p2p_metric(rpc, record)
+
+    method = {METHOD_ATTRIBUTE: 'data_column_sidecars_by_root'}
+    receive = {DIRECTION_ATTRIBUTE: 'receive'}
+    malformed_labels = [
+        (stream, attributes({DIRECTION_ATTRIBUTE: 'transmit'}), 'unsupported stream direction'),
+        (rpc, attributes({**receive, METHOD_ATTRIBUTE: 'light_client_bootstrap'}), 'unsupported RPC direction'),
+        (rpc, attributes({METHOD_ATTRIBUTE: 'light_client_bootstrap', DIRECTION_ATTRIBUTE: 'transmit'}), 'inapplicable RPC direction'),
+        (rpc, attributes({**receive, METHOD_ATTRIBUTE: 'ping'}), 'undeclared RPC method'),
+        (rpc, attributes({**receive, METHOD_ATTRIBUTE: 'custom'}), 'unregistered RPC method'),
+        (rpc, attributes({**method, DIRECTION_ATTRIBUTE: 'inbound'}), 'invalid direction'),
+        (rpc, attributes({**receive, **method, 'network.transport': 'quic'}), 'extra transport attribute'),
+        (rpc, attributes(receive), 'missing method attribute'),
+        (rpc, attributes({**receive, **method}) + attributes(method), 'duplicate method attribute'),
+    ]
+    for base, labels, name in malformed_labels:
+        metric = deepcopy(base)
+        point = metric.sum.data_points[0]
+        point.as_int = 0
+        del point.attributes[:]
+        point.attributes.extend(labels)
+        reject(check_p2p_metric, (metric, record), name)
+
+    malformed_fields = [
+        ('unit', '{byte}'),
+        ('aggregation_temporality', AGGREGATION_TEMPORALITY_DELTA),
+        ('is_monotonic', False),
+        ('as_int', -1),
+        ('as_double', 1),
+        ('start_time_unix_nano', 0),
+        ('time_unix_nano', sample.start_time_unix_nano - 1),
+    ]
+    for field, value in malformed_fields:
+        metric = deepcopy(rpc)
+        point = metric.sum.data_points[0]
+        target = next(message for message in (metric, metric.sum, point) if hasattr(message, field))
+        setattr(target, field, value)
+        reject(check_p2p_metric, (metric, record), (field, value))
+
+    full = deepcopy(record)
+    full['data']['stream_io']['tx']['status'] = 'observed'
+    full['data']['rpc_io']['methods'] = [
+        {'method': method, 'rx': 'observed', 'tx': 'observed'} for method in sorted(RPC_METHODS)
+    ]
+    check(full)
+    scope = ScopeMetrics()
+    add_p2p_fixture_metrics(scope, full, int(full['timestamp_unix_ns']))
+    assert [len(metric.sum.data_points) for metric in scope.metrics] == [2, 34]
+    for metric in scope.metrics:
+        check_p2p_metric(metric, full)
+    return len(malformed_labels) + len(malformed_fields) + 3
 
 
 def validate_bandwidth():
@@ -91,6 +230,9 @@ def validate_bandwidth():
     lifecycle = json.loads((ROOT / 'tests/fixtures/cl/examples.json').read_text())
     mixed = [old[0], lifecycle[0], *examples]
     assert decode(ExportLogsServiceRequest.FromString(encode(mixed).SerializeToString())) == mixed
+    p2p_example = next(r for r in examples if 'stream_io' in r['data'] and 'rpc_io' in r['data'])
+    p2p_contexts_rejected = check_p2p_contexts(p2p_example)
+    p2p_points_rejected = check_p2p_points(p2p_example, examples[0])
     metrics = check_metric_registry()
     subprocess.run([sys.executable, str(ROOT / 'tools/build_bandwidth_registry.py'), '--check'], check=True)
     return {'examples': len(examples), 'valid_shapes': len(cases['valid']),
@@ -98,7 +240,8 @@ def validate_bandwidth():
             'valid_sequences': len(cases['valid_sequences']),
             'invalid_sequences_rejected': len(cases['invalid_sequences']),
             'protobuf_roundtrip_records': len(records), 'mixed_transport': 'passed',
-            'registered_metrics': metrics,
+            'registered_metrics': metrics, 'invalid_p2p_contexts_rejected': p2p_contexts_rejected,
+            'invalid_p2p_points_rejected': p2p_points_rejected,
             'note': 'Fixture checks do not certify client hook placement or measured overhead.'}
 
 
