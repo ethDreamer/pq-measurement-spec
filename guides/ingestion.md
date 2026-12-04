@@ -1,6 +1,6 @@
 # Ethereum telemetry ingestion
 
-This guide applies the [wire 0.5 contract](../spec/common.md) to collector/router and Xatu ingestion. Start with the [shared export configuration](../spec/common.md#standard-exporter-configuration). Publish the receiver address, TLS/authentication setup and batch/message-size limits with the deployment. Exporter and collector failures must leave validator duties unblocked.
+This guide applies the [wire 0.6 contract](../spec/common.md) to collector/router and Xatu ingestion. Start with the [shared export configuration](../spec/common.md#standard-exporter-configuration). Publish the receiver address, TLS/authentication setup and batch/message-size limits with the deployment. Exporter and collector failures must leave validator duties unblocked.
 
 ## Reconstruct the canonical event
 
@@ -12,7 +12,7 @@ For PQ, use the [registered events and shape](../schemas/pq.schema.json), [captu
 
 Apply Draft 2020-12 with UUID checks and [family reference validators](tooling.md#static-and-round-trip-checks). Keep bounded rejection diagnostics. Use the shared logical retry key and preserve conflicts. Resolve context by family, process and context ID, and resolve references by their embedded process and ID out of order. Keep unavailable receipt identity separate from a genuine unresolved ref, and use the latter for joins when the referenced row arrives.
 
-Match PQ messages using [chain/topic/ID compatibility](../spec/pq.md#pq-encoding-and-identity) and [publication eligibility](../spec/pq.md#aggregate-publication). Keep `production`, `experiment` and `replay` distinct, and label incompatible timing and traffic scopes.
+Match PQ messages using [chain/topic/transport/identity-rule compatibility](../spec/pq.md#pq-encoding-and-identity) and [publication eligibility](../spec/pq.md#aggregate-publication). For incomplete receives, preserve the terminal native tracking reference and keep it outside receipt-to-processing joins. Report complete, usable, terminal-incomplete and unknown receiver coverage using a documented cutoff. Keep `production`, `experiment` and `replay` distinct, and label incompatible timing and traffic scopes.
 
 ## Storage and analysis requirements
 
@@ -41,7 +41,7 @@ Before accepting production measurements:
 1. Encode the canonical examples into OTLP and round-trip them through the router/Xatu path without changing types, timestamps, IDs, missing values or arrays.
 2. Check valid/invalid records in [conformance-shapes.json](../tests/fixtures/pq/conformance-shapes.json), then the lifecycle and arithmetic cases in [conformance-cases.json](../tests/fixtures/pq/conformance-cases.json).
 3. Test duplicate delivery, conflicting keys, out-of-order context, restart, unsupported versions, unavailable collector and partial/lost traffic windows.
-4. Confirm queries can join one admitted/completed operation, one duty and its selected result, and a publication/receipt pair across two clients using a real signed-message fixture. The illustrative example gossip IDs do not establish real client interoperability.
+4. Confirm queries can join one admitted/completed operation, one duty and its selected result, and a publication/receipt pair across two clients using real fixtures for each deployed identity rule. Confirm the GossipSub native ID and WOOF header root independently. Exercise a failed reconstruction followed by a real later delivery, plus an eligible receiver with no receive-side evidence.
 5. Exercise the exporter-health conformance cases in a controlled environment on each supported sender transport. Verify structured partial-success visibility, no partial-success retry, counter units and deltas, and scrape coverage and resets for all emitting BN/VC/worker processes. Record opaque SDK paths as conformance gaps. Confirm receiver and processor losses remain visible alongside sender health.
 6. Pilot collection on a few nodes and compare enabled/disabled overhead, exported volume, losses and ingestion lag before expanding coverage.
 
@@ -51,7 +51,7 @@ The repository's [validation result](../tests/validation.json) records the check
 
 ## Wire compatibility
 
-Follow the [wire 0.5 migration guide](migrating-to-wire-0.5.md). Coordinate client images, selectors, receiver protocol/authentication and router mappings. Verify a real new-format record through storage before fleet rollout.
+Follow the [wire 0.6 migration guide](migrating-to-wire-0.6.md). Coordinate client images, selectors, receiver protocol/authentication and router mappings. Verify a real new-format record through storage before fleet rollout.
 
 ## Decoded metadata and unique usable participation
 

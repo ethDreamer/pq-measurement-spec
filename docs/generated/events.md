@@ -152,7 +152,7 @@ Terminal observation of a validation attempt and its proposal-pool outcome.
 | `pq.closed` | `any` | required | Actual summary closure point and cause. |
 | `pq.decision_stage` | `string` | opt_in | Stage that supplies the application processing decision. |
 | `pq.finished` | `any` | required | Captured execution-finish boundary, or an explicit missing reason. |
-| `pq.message` | `any` | required | Full gossip topic and existing message ID, or pre-publication ID absence. |
+| `pq.message` | `any` | required | Full topic and typed native aggregate identity, or pre-publication identity absence. |
 | `pq.metadata_status` | `string` | required | Whether a complete aggregate object was decoded/constructed; decoded claims are not verified votes. |
 | `pq.outcome` | `string` | required | Event-specific terminal or publication outcome; interpret using this event's schema. |
 | `pq.pool_outcome` | `string` | required | Actual proposal-pool insertion or coverage outcome; rejection is not availability. |
@@ -182,19 +182,37 @@ One actual application publication attempt, including local failure.
 | `pq.duty` | `any` | opt_in | Process-qualified owning/observed validator duty reference. |
 | `pq.duty_revision` | `int` | opt_in | Duty revision; exact meaning is defined per event in the PQ contract. |
 | `pq.handoff` | `any` | opt_in | Handoff; exact meaning is defined per event in the PQ contract. |
-| `pq.invoked` | `any` | required | Actual libp2p API invocation point or explicit gap. |
-| `pq.message` | `any` | required | Full gossip topic and existing message ID, or pre-publication ID absence. |
+| `pq.invoked` | `any` | required | Actual whole-aggregate origin dissemination invocation or explicit gap. |
+| `pq.message` | `any` | required | Full topic and typed native aggregate identity, or pre-publication identity absence. |
 | `pq.metadata_status` | `string` | required | Whether a complete aggregate object was decoded/constructed; decoded claims are not verified votes. |
 | `pq.operation` | `any` | opt_in | Process-qualified reference to one actual backend call. |
+| `pq.origin_dispatch` | `any` | required | First accepted origin peer-queue handoff, or explicit gap. |
 | `pq.publication` | `any` | required | Process-qualified reference to one actual application publication attempt. |
 | `pq.recipient_count` | `int` | opt_in | Recipient count; exact meaning is defined per event in the PQ contract. |
 | `pq.result` | `any` | required | Local or networking publication result, or unresolved observation. |
 | `pq.sizes` | `any` | opt_in | Exact whole-object SSZ, observed compressed payload and inner proof byte lengths, or explicit unavailable values. |
 | `pq.vote` | `any` | opt_in | Required decoded vote fields, bounded SSZ signer bitlist and state-dependent committee context, with explicit field gaps. |
 
+## `pq.aggregate_receive_incomplete`
+
+Terminal native receive tracking without a complete application delivery.
+
+| Attribute | Type | Presence | Meaning |
+| --- | --- | --- | --- |
+| `error.type` | `string` | conditional; see contract | Bounded failure reason or outcome derived by the event contract; standard OpenTelemetry error classification. |
+| `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
+| `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
+| `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
+| `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
+| `pq.message` | `any` | required | Full topic and typed native aggregate identity, or pre-publication identity absence. |
+| `pq.outcome` | `string` | required | Event-specific terminal or publication outcome; interpret using this event's schema. |
+| `pq.reason` | `string` | required | Bounded reason for the recorded outcome; normal success uses none. |
+| `pq.terminal` | `any` | required | Actual terminal observation timestamp. |
+| `pq.tracking` | `any` | required | Process-qualified native pre-delivery observation reference. |
+
 ## `pq.aggregate_received`
 
-First application receipt of an aggregate, before validation is queued.
+First complete aggregate delivery to full-object application processing.
 
 | Attribute | Type | Presence | Meaning |
 | --- | --- | --- | --- |
@@ -203,8 +221,8 @@ First application receipt of an aggregate, before validation is queued.
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
 | `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
 | `pq.attempt` | `any` | required | Process-qualified validation attempt reference. |
-| `pq.message` | `any` | required | Full gossip topic and existing message ID, or pre-publication ID absence. |
-| `pq.received` | `any` | required | First application delivery timestamp; not socket arrival. |
+| `pq.message` | `any` | required | Full topic and typed native aggregate identity, or pre-publication identity absence. |
+| `pq.received` | `any` | required | First complete aggregate application delivery timestamp. |
 
 ## `pq.aggregate_traffic`
 
@@ -233,11 +251,11 @@ Immutable chain, implementation, clock/hook and deployment context.
 | `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
 | `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
+| `pq.aggregate_transports` | `any` | required | Effective aggregate identity rules and capture hooks by transport. |
 | `pq.client_commit` | `string` | required | Client commit; exact meaning is defined per event in the PQ contract. |
 | `pq.effective_prover_threads` | `int` | opt_in | Effective prover threads; exact meaning is defined per event in the PQ contract. |
 | `pq.genesis_root` | `string` | required | Genesis root; exact meaning is defined per event in the PQ contract. |
 | `pq.genesis_unix_ns` | `string` | required | Genesis unix ns; exact meaning is defined per event in the PQ contract. |
-| `pq.gossip_id_algorithm` | `string` | required | Gossip id algorithm; exact meaning is defined per event in the PQ contract. |
 | `pq.hardware_ref` | `string` | required | Hardware ref; exact meaning is defined per event in the PQ contract. |
 | `pq.hooks` | `any` | required | Actual code boundaries and timing scopes; unavailable hooks are explicit. |
 | `pq.instrumentation_revision` | `string` | required | Instrumentation revision; exact meaning is defined per event in the PQ contract. |
@@ -270,7 +288,7 @@ Terminal observation of one scheduled duty revision.
 | `pq.outcome` | `string` | required | Event-specific terminal or publication outcome; interpret using this event's schema. |
 | `pq.parent_root` | `string` | opt_in | Parent root; exact meaning is defined per event in the PQ contract. |
 | `pq.publication` | `any` | opt_in | Process-qualified reference to one actual application publication attempt. |
-| `pq.published_at` | `any` | opt_in | Actual libp2p publish invocation time for a call with an accepted result. |
+| `pq.published_at` | `any` | opt_in | Actual accepted publication invocation, or explicit timing gap. |
 | `pq.reason` | `string` | required | Bounded reason for the recorded outcome; normal success uses none. |
 | `pq.reused_messages` | `any` | opt_in | Reused messages; exact meaning is defined per event in the PQ contract. |
 | `pq.revision` | `int` | required | Revision; exact meaning is defined per event in the PQ contract. |

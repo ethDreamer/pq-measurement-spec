@@ -17,6 +17,15 @@ from otlp import encode, attributes
 from validate import read, validate
 
 ROOT = Path(__file__).resolve().parents[1]
+NEGATIVE_LOG_TARGETS = {
+    "pq": ("pq.context", "eth.telemetry.event_seq"),
+    "pq-incomplete-receive": ("pq.aggregate_receive_incomplete", "pq.tracking"),
+    "duty-schedule": ("pq.duty_scheduled", "pq.scheduled_publish_unix_ns"),
+    "cl-receipt": ("eth.cl.object_received", "eth.cl.received"),
+    "cl-stage": ("eth.cl.object_stage", "eth.cl.observed"),
+    "bandwidth": ("eth.cl.traffic_context", "eth.cl.traffic.descriptors"),
+}
+NEGATIVE_METRIC_TARGETS = {"gossip-metric": "eth.cl.gossip.io", "rpc-metric": RPC_METRIC}
 
 
 def free_port():
@@ -60,7 +69,8 @@ def main():
     parser.add_argument("--weaver", default="weaver")
     parser.add_argument("--output", type=Path, default=ROOT / "out/live-check.json")
     parser.add_argument("--negative", action="store_true", help="Remove one required event attribute; expect a finding")
-    parser.add_argument("--negative-target", choices=("pq", "duty-schedule", "cl-receipt", "cl-stage", "bandwidth", "gossip-metric", "rpc-metric"), default="pq", help="Fixture whose required attribute is removed with --negative (not event selectors)")
+    parser.add_argument("--negative-target", choices=(*NEGATIVE_LOG_TARGETS, *NEGATIVE_METRIC_TARGETS),
+                        default="pq", help="Fixture whose required attribute is removed with --negative")
     args = parser.parse_args()
     validate()
     version = subprocess.check_output([args.weaver, "--version"], text=True).strip()
@@ -95,17 +105,18 @@ def main():
             else:
                 raise RuntimeError("Weaver listener did not start")
             wire = encode(records)
-            if args.negative and args.negative_target not in {"gossip-metric", "rpc-metric"}:
-                record = next(log for resource in wire.resource_logs for scope in resource.scope_logs for log in scope.log_records if log.event_name == ({"pq":"pq.context", "duty-schedule":"pq.duty_scheduled", "cl-receipt":"eth.cl.object_received", "cl-stage":"eth.cl.object_stage", "bandwidth":"eth.cl.traffic_context"}[args.negative_target]))
-                # Missing required envelope metadata should be caught by Weaver,
-                # independently of the full JSON-schema reference mapper.
-                required_key = {"pq":"eth.telemetry.event_seq", "duty-schedule":"pq.scheduled_publish_unix_ns", "cl-receipt":"eth.cl.received", "cl-stage":"eth.cl.observed", "bandwidth":"eth.cl.traffic.descriptors"}[args.negative_target]
+            if args.negative and args.negative_target in NEGATIVE_LOG_TARGETS:
+                event, required_key = NEGATIVE_LOG_TARGETS[args.negative_target]
+                record = next(
+                    log for resource in wire.resource_logs for scope in resource.scope_logs
+                    for log in scope.log_records if log.event_name == event
+                )
                 index = next(i for i, a in enumerate(record.attributes) if a.key == required_key)
                 del record.attributes[index]
             bandwidth_record = next(r for r in records if r["event_name"] == "eth.cl.traffic_context" and "rpc_io" in r["data"])
             metrics = bandwidth_metrics(bandwidth_record)
-            if args.negative and args.negative_target in {"gossip-metric", "rpc-metric"}:
-                metric_name = RPC_METRIC if args.negative_target == "rpc-metric" else "eth.cl.gossip.io"
+            if args.negative and args.negative_target in NEGATIVE_METRIC_TARGETS:
+                metric_name = NEGATIVE_METRIC_TARGETS[args.negative_target]
                 scope = metrics.resource_metrics[0].scope_metrics[0]
                 metric = next(m for m in scope.metrics if m.name == metric_name)
                 point = metric.sum.data_points[0]

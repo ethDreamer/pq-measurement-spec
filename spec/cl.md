@@ -2,7 +2,7 @@
 
 The `cl` family measures signed beacon blocks and signed execution-payload envelopes. Its events are `eth.cl.context`, `eth.cl.object_publication`, `eth.cl.object_received`, `eth.cl.object_processed` and [`eth.cl.object_stage`](cl-stages.md).
 
-[cl.schema.json](../schemas/cl.schema.json) defines exact record shape under `eth.telemetry/0.5`. The capture tables, linked reference functions and [native stage rules](cl-stages.md) specify source behavior using observations of existing client work. Clients choose their own data structures and scheduling. See the [implementation checklist](../guides/implementing-cl.md) and [wire migration guide](../guides/migrating-to-wire-0.5.md).
+[cl.schema.json](../schemas/cl.schema.json) defines exact record shape under `eth.telemetry/0.6`. The capture tables, linked reference functions and [native stage rules](cl-stages.md) specify source behavior using observations of existing client work. Clients choose their own data structures and scheduling. See the [implementation checklist](../guides/implementing-cl.md) and [wire migration guide](../guides/migrating-to-wire-0.6.md).
 
 ## Enablement and export
 

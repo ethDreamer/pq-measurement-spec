@@ -1,6 +1,6 @@
 {
   "context": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.context",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -125,7 +125,7 @@
     }
   },
   "deferred_receipt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_received",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -143,7 +143,7 @@
     }
   },
   "deferred_attempt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_processed",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -193,7 +193,7 @@
     }
   },
   "retry_attempt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_processed",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -241,7 +241,7 @@
     }
   },
   "invalid_receipt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_received",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -259,7 +259,7 @@
     }
   },
   "invalid_attempt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_processed",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -309,7 +309,7 @@
     }
   },
   "decode_error_receipt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_received",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -327,7 +327,7 @@
     }
   },
   "decode_error_attempt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_processed",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -366,7 +366,7 @@
     }
   },
   "queue_full_receipt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_received",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -384,7 +384,7 @@
     }
   },
   "queue_full_attempt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_processed",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -435,7 +435,7 @@
     }
   },
   "cancelled_receipt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_received",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -453,7 +453,7 @@
     }
   },
   "cancelled_attempt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_processed",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -501,7 +501,7 @@
     }
   },
   "expired_receipt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_received",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -519,7 +519,7 @@
     }
   },
   "partial_receipt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_received",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -537,7 +537,7 @@
     }
   },
   "partial_attempt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_processed",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -585,7 +585,7 @@
     }
   },
   "expired_attempt": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_processed",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -633,7 +633,7 @@
     }
   },
   "late_syncing": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_stage",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -656,7 +656,7 @@
     }
   },
   "native_timeout": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_stage",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -679,7 +679,7 @@
     }
   },
   "native_cancelled": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_stage",
     "node_id": "fixture-observer",
     "service_name": "example-bn",
@@ -702,7 +702,7 @@
     }
   },
   "late_valid": {
-    "schema_version": "eth.telemetry/0.5",
+    "schema_version": "eth.telemetry/0.6",
     "event_name": "eth.cl.object_stage",
     "node_id": "fixture-observer",
     "service_name": "example-bn",

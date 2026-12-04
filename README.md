@@ -1,6 +1,6 @@
 # Ethereum telemetry measurements
 
-The specification defines OpenTelemetry measurements for PQ Gasper, consensus-object timing and optional gossip and P2P bandwidth accounting. Event records use wire version `eth.telemetry/0.5`. The [community registry](registry/) is version 0.11.0.
+The specification defines OpenTelemetry measurements for PQ Gasper, consensus-object timing and optional gossip and P2P bandwidth accounting. Event records use wire version `eth.telemetry/0.6`. The [community registry](registry/) is version 0.12.0.
 
 | Specification | Schemas and checks |
 | --- | --- |
@@ -11,5 +11,5 @@ The specification defines OpenTelemetry measurements for PQ Gasper, consensus-ob
 | [Exporter health](spec/exporter-health.md) | [Acceptance scenarios](spec/exporter-health.md#compatibility-and-conformance) |
 
 - [Implementation checklists](guides/implementing-cl.md) cover CL object timing, [native readiness](guides/implementing-cl.md#native-readiness-hooks) and [bandwidth hooks](guides/implementing-bandwidth.md).
-- [Collector ingestion](guides/ingestion.md) and [wire 0.5 migration](guides/migrating-to-wire-0.5.md) cover receiver routing, storage and rollout.
+- [Collector ingestion](guides/ingestion.md) and [wire 0.6 migration](guides/migrating-to-wire-0.6.md) cover receiver routing, storage and rollout.
 - [Tooling and conformance](guides/tooling.md) documents validation, [fixture data](tests/fixtures/), the [CL executable reference](tools/reference/cl_lifecycle.py) and the [generated event attribute reference](docs/generated/events.md).

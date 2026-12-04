@@ -1,12 +1,12 @@
-"""Reference lossless mapping for eth.telemetry/0.5, not a production exporter."""
+"""Reference lossless mapping for eth.telemetry/0.6, not a production exporter."""
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from opentelemetry.proto.common.v1.common_pb2 import AnyValue, KeyValue
 
-VERSION = "eth.telemetry/0.5"
+VERSION = "eth.telemetry/0.6"
 CL_EVENTS = {"eth.cl." + n for n in ("context", "object_publication", "object_received", "object_processed", "object_stage")}
 
 PQ_EVENTS = {"pq." + n for n in (
-    "context", "aggregate_received", "aggregate_processed", "aggregate_publication",
+    "context", "aggregate_received", "aggregate_receive_incomplete", "aggregate_processed", "aggregate_publication",
     "validation_batch", "operation_admitted", "operation_completed", "duty_scheduled",
     "duty_completed", "aggregate_traffic",
 )}
@@ -29,6 +29,7 @@ PROCESSING_FAILURES = {"rejected", "error", "dropped", "decode_error"}
 FAILURES = {
     "eth.cl.object_stage": ((None, "outcome", {"invalid", "error"}, "reason"),),
     "eth.cl.object_publication": (("result", "outcome", {"failed"}, "reason"),),
+    "pq.aggregate_receive_incomplete": ((None, "outcome", {"failed", "expired"}, "reason"),),
     "pq.aggregate_publication": (("result", "outcome", {"failed"}, "reason"),),
     "eth.cl.object_processed": (
         (None, "outcome", PROCESSING_FAILURES, "reason"),
@@ -108,7 +109,7 @@ def encode(records, display_body=None):
         resource.resource.attributes.extend(attributes({wire: record[key] for key, wire in RESOURCE.items()}))
         scope = resource.scope_logs.add()
         scope.scope.name = "eth.telemetry.spec.fixtures"
-        scope.scope.version = "0.10.0"
+        scope.scope.version = "0.12.0"
         log = scope.log_records.add()
         log.event_name = record["event_name"]
         log.time_unix_nano = int(record["timestamp_unix_ns"])
@@ -134,7 +135,7 @@ def decode(request):
         for scope in resource.scope_logs:
             for log in scope.log_records:
                 if log.HasField("body") and log.body.WhichOneof("value") != "string_value":
-                    raise ValueError("Structured Body is not valid for 0.5 events")
+                    raise ValueError("Structured Body is not valid for 0.6 events")
                 attrs = attribute_map(log.attributes)
                 if attrs.get(META["schema_version"]) != VERSION:
                     raise ValueError("Unsupported wire version")

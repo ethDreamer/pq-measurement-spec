@@ -8,7 +8,7 @@ Every event record has these required fields.
 
 | Field | Type and meaning |
 | --- | --- |
-| `schema_version` | Literal `eth.telemetry/0.5`. |
+| `schema_version` | Literal `eth.telemetry/0.6`. |
 | `event_name` | Registered event name. |
 | `node_id` | Stable, operator-assigned logical node/group identity. For PQ, an associated BN and VC/prover share this value. |
 | `service_name` | Nonempty service identity, mapped to standard `service.name`. Identify the client and role, for example `lighthouse-bn`. |
@@ -55,7 +55,7 @@ For processing and publication, `closed.at` is actual summary closure and suppli
 
 Capture application `handoff` before caller encoding/queues, and `invoked` immediately before the networking API. A local pre-call disposition uses `result.stage=local`. Capture the observed network API return or actual async callback. A successful API return is `accepted` at `stage=network`, even if the API can silently suppress a send. Use `accepted_zero_recipients` when that return reports zero recipients and supplies no more specific disposition. Use `failed/no_peers` or `duplicate_suppressed/duplicate` only with direct evidence of the corresponding refusal or suppression. If the API reports a definite failure with no exposed cause, use `failed/other`. Use `unknown` when the disposition itself is unavailable at observation closure, with no completion point. An unavailable invocation or result timestamp can coexist with a known result. Record one reference per actual measured attempt.
 
-Declare ambiguous API returns in the network-result hook description and retain reported counts where the family has a count field. Exclude known suppression and accepted zero recipients from sender attribution. If an accepted return can hide suppression and lacks evidence distinguishing it from dispatch, qualify it as a candidate only where independent origin evidence supports that role. Exclude unresolved ambiguity from precise attribution. API acceptance alone gives no evidence of transmission or peer receipt.
+For aggregate-specific native dispatch evidence and closure, see [PQ publication capture](pq.md#aggregate-publication). Declare ambiguous API returns in the network-result hook description and retain reported counts where the family has a count field. Exclude known suppression and accepted zero recipients from sender attribution. If an accepted return can hide suppression and lacks evidence distinguishing it from dispatch, qualify it as a candidate only where independent origin evidence supports that role. Exclude unresolved ambiguity from precise attribution. API acceptance alone gives no evidence of transmission or peer receipt.
 
 ## Common enable switch
 
@@ -112,7 +112,7 @@ Generate `service.instance.id` once at process startup and use it as `process_id
 
 ## Wire representation
 
-Export through OTLP LogsService using **LogRecord EventName**, without requiring TraceId or SpanId. No legacy event-name attribute fallback is defined in version 0.5. Use default SeverityNumber `INFO` (9); producers may use `ERROR` (17) for a recorded local operation failure. Do not define a contract-specific SeverityText. Body may be absent or an optional human-readable display string; it must contain no structured event payload and is not used for calculations or retry identity.
+Export through OTLP LogsService using **LogRecord EventName**, without requiring TraceId or SpanId. No legacy event-name attribute fallback is defined in version 0.6. Use default SeverityNumber `INFO` (9); producers may use `ERROR` (17) for a recorded local operation failure. Do not define a contract-specific SeverityText. Body may be absent or an optional human-readable display string; it must contain no structured event payload and is not used for calculations or retry identity.
 
 | Normalized field | OTLP location |
 | --- | --- |
@@ -121,7 +121,7 @@ Export through OTLP LogsService using **LogRecord EventName**, without requiring
 | `node_id` | Resource attribute `eth.node.id`. |
 | `service_name` | Standard resource attribute `service.name`. |
 | `process_id` | Standard resource attribute `service.instance.id`. |
-| `schema_version` | String log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.5`. |
+| `schema_version` | String log attribute `eth.telemetry.schema_version`, exactly `eth.telemetry/0.6`. |
 | `event_seq` | Integer log attribute `eth.telemetry.event_seq`. |
 | `context_id` | String log attribute `eth.telemetry.context_id`. |
 | `mode` | String log attribute `eth.telemetry.mode`. |
@@ -143,7 +143,7 @@ Export the first matching actual failure as `error.type` outside normalized data
 
 <!-- BEGIN GENERATED OTLP ERROR TYPE -->
 
-Tested reference decision [`PROCESSING_FAILURES`](../tools/otlp.py#L28) and [`FAILURES`](../tools/otlp.py#L29) and [`error_type`](../tools/otlp.py#L48).
+Tested reference decision [`PROCESSING_FAILURES`](../tools/otlp.py#L28) and [`FAILURES`](../tools/otlp.py#L29) and [`error_type`](../tools/otlp.py#L49).
 
 ```python
 PROCESSING_FAILURES = {"rejected", "error", "dropped", "decode_error"}
@@ -152,6 +152,7 @@ PROCESSING_FAILURES = {"rejected", "error", "dropped", "decode_error"}
 FAILURES = {
     "eth.cl.object_stage": ((None, "outcome", {"invalid", "error"}, "reason"),),
     "eth.cl.object_publication": (("result", "outcome", {"failed"}, "reason"),),
+    "pq.aggregate_receive_incomplete": ((None, "outcome", {"failed", "expired"}, "reason"),),
     "pq.aggregate_publication": (("result", "outcome", {"failed"}, "reason"),),
     "eth.cl.object_processed": (
         (None, "outcome", PROCESSING_FAILURES, "reason"),
@@ -193,4 +194,4 @@ The router reconstructs the normalized record before JSON Schema and lifecycle v
 
 The [Weaver registry](../registry/) defines shared metadata/resources, PQ and CL events, the bandwidth context event and metrics. It is an experimental community registry. Its version is separate from the event wire version.
 
-Scalar types and event-attribute requirements are registered. Maps and arrays use `any` in Weaver 0.28. The matching JSON Schema and family rules remain required for nested structure, conditional fields, ranges and lifecycle checks. See [tooling](../guides/tooling.md) for registry checks, generation and live OTLP fixture checks. See the [wire 0.5 migration guide](../guides/migrating-to-wire-0.5.md) for versioned intake.
+Scalar types and event-attribute requirements are registered. Maps and arrays use `any` in Weaver 0.28. The matching JSON Schema and family rules remain required for nested structure, conditional fields, ranges and lifecycle checks. See [tooling](../guides/tooling.md) for registry checks, generation and live OTLP fixture checks. See the [wire 0.6 migration guide](../guides/migrating-to-wire-0.6.md) for versioned intake.

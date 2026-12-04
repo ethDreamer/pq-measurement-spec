@@ -1,5 +1,5 @@
 file_format: definition_manifest/2.0
 name: eth_telemetry
 description: Experimental Ethereum client telemetry envelope, PQ measurement, CL object and bandwidth events.
-semconv_version: 0.11.0
+semconv_version: 0.12.0
 schema_url: https://github.com/ethDreamer/pq-measurement-spec/tree/main/registry

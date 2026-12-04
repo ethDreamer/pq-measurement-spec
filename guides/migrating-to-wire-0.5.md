@@ -1,6 +1,6 @@
 # Migrating to wire 0.5
 
-Use exact event name and schema version for dispatch. The [0.4 contract and earlier history](https://github.com/ethDreamer/pq-measurement-spec/blob/2e1e2be6d7f1afe32c5259a969d5e5c791d57f9f/guides/migrating-to-wire-0.4.md) remain pinned. Keep original version, source occurrence and raw evidence. The current reference mapper accepts 0.5.
+Use exact event name and schema version for dispatch. The [0.4 contract and earlier history](https://github.com/ethDreamer/pq-measurement-spec/blob/2e1e2be6d7f1afe32c5259a969d5e5c791d57f9f/guides/migrating-to-wire-0.4.md) remain pinned. Keep original version, source occurrence and raw evidence. The [pinned 0.5 reference mapper](https://github.com/ethDreamer/pq-measurement-spec/blob/d1dad191fcf5c50bc1eddf3e9942eafc94163f1f/tools/otlp.py) accepts 0.5.
 
 | 0.4 evidence | 0.5 binding and mixed-version analysis |
 | --- | --- |

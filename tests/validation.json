@@ -1,5 +1,6 @@
 {
   "pq_lifecycle": "scoped outcomes, receipt gaps, publication states and version dispatch passed",
+  "waggle": "typed identity, independent dispatch, complete receipt and real retry joins passed",
   "failure_excerpt_execution": "passed",
   "duty_timing": {
     "valid_cases": 14,
@@ -24,7 +25,7 @@
   "selector_contract": {
     "valid_cases": 11,
     "invalid_cases_rejected": 17,
-    "pq_events": 10,
+    "pq_events": 11,
     "cl_events": 5,
     "bandwidth_events": 1,
     "native_stages_selected_by_cl": true
@@ -54,12 +55,12 @@
     "publication_order_and_stage_context_change": "passed",
     "closure_delivery_and_partial_identity_decisions": "passed"
   },
-  "schema_version": "eth.telemetry/0.5",
+  "schema_version": "eth.telemetry/0.6",
   "schema_valid": true,
-  "example_records_validated": 18,
+  "example_records_validated": 25,
   "saved_valid_shapes": 21,
   "saved_invalid_shapes_rejected": 11,
-  "otlp_protobuf_roundtrip_records": 53,
+  "otlp_protobuf_roundtrip_records": 60,
   "roundtrip_body_variants": 2,
   "wire_and_envelope_negative_checks": "passed",
   "registry_projection_drift_check": "passed",
@@ -69,5 +70,5 @@
   "metadata_valid_sequences": 9,
   "metadata_invalid_sequences_rejected": 5,
   "bitlist_encoding_popcount_and_join_checks": "passed",
-  "note": "Fixture/helper checks only. Does not certify live client hooks, Xatu ingestion, cross-client gossip IDs, SDK performance or every prose conformance case."
+  "note": "Fixture/helper checks only. Does not certify live client hooks, Xatu ingestion, cross-client aggregate identities, SDK performance or every prose conformance case."
 }

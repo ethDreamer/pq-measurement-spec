@@ -8,7 +8,7 @@ import sys
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from otlp import BANDWIDTH_EVENTS, CL_EVENTS, PQ_EVENTS, VERSION, any_value, decode, encode, error_type
-from metadata import bit_positions, check_metadata, check_metadata_sequence
+from metadata import aggregate_key, bit_positions, check_metadata, check_metadata_sequence
 from validate_cl import validate_cl
 from validate_cl_lifecycle import validate_cl_lifecycle
 from validate_readiness import validate_readiness
@@ -82,7 +82,7 @@ def validate():
     conformance = read("tests/fixtures/pq/conformance-cases.json")
     assert metadata_cases["schema_version"] == shapes["schema_version"] == conformance["schema_version"] == VERSION
     # New wire/identity invariants are negative tests, not inferred from valid examples.
-    for key, value in [("schema_version", "pq.measurement/0.1"), ("schema_version", "eth.telemetry/0.2"), ("schema_version", "eth.telemetry/0.3"), ("schema_version", "eth.telemetry/0.4"), ("service_name", ""),
+    for key, value in [("schema_version", "pq.measurement/0.1"), ("schema_version", "eth.telemetry/0.2"), ("schema_version", "eth.telemetry/0.3"), ("schema_version", "eth.telemetry/0.4"), ("schema_version", "eth.telemetry/0.5"), ("service_name", ""),
                        ("process_id", "1234"), ("event_seq", 9007199254740992),
                        ("timestamp_unix_ns", 1800000000000000000)]:
         bad = copy.deepcopy(examples[0]); bad[key] = value
@@ -140,6 +140,7 @@ def validate():
     subprocess.run([sys.executable, str(ROOT / "tools/build_spec_excerpts.py"), "--check"], check=True)
     return {
             "pq_lifecycle": lifecycle_cases,
+            "waggle": check_waggle(examples, validator, conformance),
             "failure_excerpt_execution": "passed",
             "duty_timing": validate_duties(),
             "bandwidth": validate_bandwidth(),
@@ -157,7 +158,7 @@ def validate():
             "metadata_valid_sequences": len(metadata_cases["valid_sequences"]),
             "metadata_invalid_sequences_rejected": len(metadata_cases["invalid_sequences"]),
             "bitlist_encoding_popcount_and_join_checks": "passed",
-            "note": "Fixture/helper checks only. Does not certify live client hooks, Xatu ingestion, cross-client gossip IDs, SDK performance or every prose conformance case."}
+            "note": "Fixture/helper checks only. Does not certify live client hooks, Xatu ingestion, cross-client aggregate identities, SDK performance or every prose conformance case."}
 
 
 def check_examples(examples):
@@ -196,7 +197,7 @@ def check_examples(examples):
 
 
 def check_lifecycle(examples, shapes, validator):
-    """Exercise 0.5's additional scoped evidence and old/new dispatch."""
+    """Exercise scoped evidence and old/new dispatch."""
     unknown, unreached = {"missing": "not_exposed"}, {"missing": "not_reached"}
     proc = next(r for r in examples if r["event_name"] == "pq.aggregate_processed")
     pub = next(r for r in examples if r["event_name"] == "pq.aggregate_publication")
@@ -263,7 +264,7 @@ def check_lifecycle(examples, shapes, validator):
     row["data"]["result"]["reason"] = "no_peers"
     assert not validator.is_valid(row)
     row["data"]["result"]["reason"] = "accepted_zero_recipients"
-    row["data"]["message"] = {"topic": pub["data"]["message"]["topic"], "missing": "not_created"}
+    row["data"]["message"] = {"topic": pub["data"]["message"]["topic"], "transport": "gossipsub", "missing": "not_created"}
     assert not validator.is_valid(row)
 
     row = copy.deepcopy(pub)
@@ -272,7 +273,7 @@ def check_lifecycle(examples, shapes, validator):
     row["data"]["result"]["at"] = unreached
     assert not validator.is_valid(row)
     row = copy.deepcopy(pub)
-    row["data"].update(invoked=unreached, handoff=pub["data"]["invoked"],
+    row["data"].update(invoked=unreached, origin_dispatch=unreached, handoff=pub["data"]["invoked"],
                        result={"stage":"local", "outcome":"failed", "at":unknown, "reason":"encode_error"})
     verify(row, "encode_error")
     row = copy.deepcopy(pub)
@@ -289,10 +290,10 @@ def check_lifecycle(examples, shapes, validator):
     except ValueError:
         pass
     else:
-        raise AssertionError("Old event accepted under wire 0.5")
+        raise AssertionError("Old event accepted under wire 0.6")
     log.event_name = pub["event_name"]
     version = next(a for a in log.attributes if a.key == "eth.telemetry.schema_version")
-    version.value.string_value = "eth.telemetry/0.4"
+    version.value.string_value = "eth.telemetry/0.5"
     try:
         decode(wire)
     except ValueError:
@@ -300,6 +301,108 @@ def check_lifecycle(examples, shapes, validator):
     else:
         raise AssertionError("Old wire version accepted under current dispatch")
     return "scoped outcomes, receipt gaps, publication states and version dispatch passed"
+
+
+def check_waggle(examples, validator, conformance):
+    """Exercise native identity, boundary ordering and real receipt references."""
+    records = [row for row in examples if row["context_id"].startswith("woof-")]
+    origin, receiver, published, incomplete, received, processed, retry = records
+    message = received["data"]["message"]
+    identity = aggregate_key(receiver["data"], message)
+    assert identity == aggregate_key(origin["data"], published["data"]["message"])
+    assert check_metadata_sequence([*reversed(records), received]) == {
+        "message_keys": 1, "unresolved_receipts": 0,
+        "unresolved_contexts": 0, "missing_receipt_ids": 0,
+    }
+    alternate_rule = copy.deepcopy(receiver["data"])
+    alternate_rule["aggregate_transports"]["waggle"]["identity_rule"] = "alternate-rule"
+    assert aggregate_key(alternate_rule, message) != identity
+    gossip_context = copy.deepcopy(receiver["data"])
+    gossip_context["aggregate_transports"]["gossipsub"] = gossip_context["aggregate_transports"]["waggle"]
+    gossip_message = {"topic": message["topic"], "transport": "gossipsub",
+                      "gossip_message_id": message["woof_header_root"]}
+    assert aggregate_key(gossip_context, gossip_message) != identity
+
+    expected = next(case for case in conformance["positive"] if case["name"] == "waggle_complete_delivery")
+    for event, count in (
+        ("aggregate_receive_incomplete", expected["expected_terminal_incomplete_trackers"]),
+        ("aggregate_received", expected["expected_complete_deliveries"]),
+        ("aggregate_processed", expected["expected_processing_attempts"]),
+    ):
+        assert sum(row["event_name"] == f"pq.{event}" for row in records) == count
+    pub = published["data"]
+    assert int(pub["result"]["at"]["mono_ns"]) < int(pub["origin_dispatch"]["mono_ns"])
+    handoff_to_complete = int(received["timestamp_unix_ns"]) - int(pub["handoff"]["unix_ns"])
+    complete_to_usable = int(processed["data"]["usable"]["mono_ns"]) - int(received["data"]["received"]["mono_ns"])
+    assert str(handoff_to_complete) == expected["expected_handoff_to_complete_receipt_ns"]
+    assert str(complete_to_usable) == expected["expected_complete_receipt_to_usable_ns"]
+    assert int(processed["data"]["admission"]["at"]["mono_ns"]) < int(received["data"]["received"]["mono_ns"])
+    assert retry["data"]["attempt"] != received["data"]["attempt"] == retry["data"]["receipt_attempt"]
+    assert error_type(incomplete) == "assembly_error"
+    assert check_metadata_sequence([origin, receiver, published, incomplete, retry])["unresolved_receipts"] == 1
+
+    accepted_only = copy.deepcopy(published)
+    accepted_only["data"]["origin_dispatch"] = {"missing": "not_reached"}
+    validator.validate(accepted_only)
+    check_metadata(accepted_only)
+    accepted_only["data"]["closed"]["cause"] = "expired"
+    validator.validate(accepted_only)
+    check_metadata(accepted_only)
+    dispatch_first = copy.deepcopy(published)
+    dispatch_first["data"]["result"]["at"], dispatch_first["data"]["origin_dispatch"] = (
+        pub["origin_dispatch"], pub["result"]["at"],
+    )
+    validator.validate(dispatch_first)
+    check_metadata(dispatch_first)
+    expired = copy.deepcopy(incomplete)
+    expired["data"].update(outcome="expired", reason="timeout")
+    validator.validate(expired)
+    assert error_type(expired) == "timeout"
+
+    invalid_messages = [
+        {**message, "gossip_message_id": message["woof_header_root"]},
+        {**message, "woof_header_root": "0xaabb"},
+        {**message, "woof_header_root": message["woof_header_root"] + "\n"},
+        {**message, "transport": "gossipsub"},
+        {"topic": message["topic"], "gossip_id": "0xaabb"},
+    ]
+    for bad_message in invalid_messages:
+        bad = copy.deepcopy(received)
+        bad["data"]["message"] = bad_message
+        assert not validator.is_valid(bad), bad_message
+
+    def reject(row, replacement, diagnosis):
+        validator.validate(replacement)
+        changed = [replacement if item is row else item for item in records]
+        try:
+            check_metadata_sequence(changed)
+        except ValueError as error:
+            assert diagnosis in str(error), str(error)
+        else:
+            raise AssertionError(f"Expected {diagnosis}")
+
+    wrong_scope = copy.deepcopy(receiver)
+    wrong_scope["data"]["aggregate_transports"] = {}
+    reject(receiver, wrong_scope, "missing from its context")
+    false_coverage = copy.deepcopy(receiver)
+    false_coverage["data"]["aggregate_transports"]["waggle"]["incomplete_receive"]["coverage"] = "not_exposed"
+    reject(receiver, false_coverage, "conflicts with declared coverage")
+    early_send = copy.deepcopy(published)
+    early_send["data"]["origin_dispatch"] = pub["handoff"]
+    reject(published, early_send, "Reversed monotonic boundaries")
+    early_verify = copy.deepcopy(processed)
+    early_verify["data"]["started"] = processed["data"]["admission"]["at"]
+    reject(processed, early_verify, "Reversed monotonic boundaries")
+    fabricated_receipt = copy.deepcopy(retry)
+    fabricated_receipt["data"]["receipt_attempt"] = incomplete["data"]["tracking"]
+    reject(retry, fabricated_receipt, "references an incomplete receive tracker")
+    conflicting_retry = copy.deepcopy(retry)
+    conflicting_retry["data"]["message"]["woof_header_root"] = "0x" + "cd" * 32
+    reject(retry, conflicting_retry, "receipt/message mismatch")
+    guessed_size = copy.deepcopy(processed)
+    guessed_size["data"]["sizes"]["compressed_payload_bytes"] = 100
+    reject(processed, guessed_size, "no whole GossipSub compressed_payload_bytes")
+    return "typed identity, independent dispatch, complete receipt and real retry joins passed"
 
 
 if __name__ == "__main__":

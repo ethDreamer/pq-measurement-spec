@@ -1,5 +1,5 @@
 {
-  "schema_version": "eth.telemetry/0.5",
+  "schema_version": "eth.telemetry/0.6",
   "positive": [
     {
       "name": "publication_and_receipt",
@@ -8,6 +8,14 @@
       "expected_receive_to_usable_ns": "45000000",
       "expected_validation_queue_ns": "15000000",
       "expected_validation_execution_ns": "20000000"
+    },
+    {
+      "name": "waggle_complete_delivery",
+      "expected_handoff_to_complete_receipt_ns": "200000000",
+      "expected_complete_receipt_to_usable_ns": "33000000",
+      "expected_terminal_incomplete_trackers": 1,
+      "expected_complete_deliveries": 1,
+      "expected_processing_attempts": 2
     },
     {
       "name": "rejected_aggregate",
@@ -40,13 +48,23 @@
   ],
   "additional_cases": [
     {
+      "name": "waggle_no_complete_delivery",
+      "action": "Observe a native tracking expiry on one eligible receiver and no receive observation on a second eligible receiver.",
+      "expected": "One terminal-incomplete observation and one unresolved/censored receiver. Neither contributes a complete receipt or a latency sample."
+    },
+    {
+      "name": "waggle_origin_acceptance",
+      "action": "Compare native admission only, accepted peer dispatch, known local refusal, and confirmed suppression. Exercise callbacks on either side of first peer acceptance.",
+      "expected": "Retain native result and captured dispatch independently. Ignore per-piece submissions for whole-object duty counts. Qualify origin attribution by native evidence."
+    },
+    {
       "name": "duplicate_export",
       "action": "Replay an identical (process_id,event_seq) record.",
       "expected": "Exactly one logical record; differing payload under the same key is a conflict."
     },
     {
       "name": "different_context",
-      "action": "Change client version or context ID on a receiver without changing its chain/topic/gossip ID.",
+      "action": "Change client version or context ID on a receiver without changing its chain/topic/transport/identity rule/native ID.",
       "expected": "Message join still succeeds."
     },
     {

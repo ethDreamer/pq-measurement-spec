@@ -9,7 +9,7 @@ groups:
     brief: Wire contract version; selects the normalized record and OTLP mapping.
     stability: development
     examples:
-    - eth.telemetry/0.5
+    - eth.telemetry/0.6
   - id: eth.telemetry.event_seq
     type: int
     brief: Logical sequence assigned before export admission; unique within the process instance.
@@ -57,6 +57,12 @@ groups:
   - id: pq.admission
     type: any
     brief: Observed queue disposition, or explicit gap.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.aggregate_transports
+    type: any
+    brief: Effective aggregate identity rules and capture hooks by transport.
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
@@ -248,14 +254,6 @@ groups:
       Weaver's type check alone is insufficient.
     examples:
     - example
-  - id: pq.gossip_id_algorithm
-    type: string
-    brief: Gossip id algorithm; exact meaning is defined per event in the PQ contract.
-    stability: development
-    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
-      Weaver's type check alone is insufficient.
-    examples:
-    - example
   - id: pq.handoff
     type: any
     brief: Handoff; exact meaning is defined per event in the PQ contract.
@@ -286,7 +284,7 @@ groups:
     - example
   - id: pq.invoked
     type: any
-    brief: Actual libp2p API invocation point or explicit gap.
+    brief: Actual whole-aggregate origin dissemination invocation or explicit gap.
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
@@ -318,7 +316,7 @@ groups:
       Weaver's type check alone is insufficient.
   - id: pq.message
     type: any
-    brief: Full gossip topic and existing message ID, or pre-publication ID absence.
+    brief: Full topic and typed native aggregate identity, or pre-publication identity absence.
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
@@ -352,6 +350,12 @@ groups:
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
+  - id: pq.origin_dispatch
+    type: any
+    brief: First accepted origin peer-queue handoff, or explicit gap.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.outcome
     type: string
     brief: Event-specific terminal or publication outcome; interpret using this event's schema.
@@ -359,7 +363,7 @@ groups:
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
     examples:
-    - accepted
+    - failed
   - id: pq.output_proof_bytes
     type: int
     brief: Output proof bytes; exact meaning is defined per event in the PQ contract.
@@ -434,7 +438,7 @@ groups:
       Weaver's type check alone is insufficient.
   - id: pq.published_at
     type: any
-    brief: Actual libp2p publish invocation time for a call with an accepted result.
+    brief: Actual accepted publication invocation, or explicit timing gap.
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
@@ -465,7 +469,7 @@ groups:
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
     examples:
-    - none
+    - assembly_error
   - id: pq.receipt_attempt
     type: any
     brief: Original first-receipt attempt reference across deferred retries.
@@ -474,7 +478,7 @@ groups:
       Weaver's type check alone is insufficient.
   - id: pq.received
     type: any
-    brief: First application delivery timestamp; not socket arrival.
+    brief: First complete aggregate application delivery timestamp.
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
@@ -615,6 +619,12 @@ groups:
       Weaver's type check alone is insufficient.
     examples:
     - example
+  - id: pq.tracking
+    type: any
+    brief: Process-qualified native pre-delivery observation reference.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.tx_scope
     type: any
     brief: Actual TX queue-handoff accounting hook, payload encoding and copy basis.
@@ -708,7 +718,7 @@ groups:
     requirement_level: opt_in
   - ref: pq.schedule_ref
     requirement_level: required
-  - ref: pq.gossip_id_algorithm
+  - ref: pq.aggregate_transports
     requirement_level: required
   - ref: pq.instrumentation_revision
     requirement_level: required
@@ -722,7 +732,7 @@ groups:
 - id: event.pq.aggregate_received
   type: event
   name: pq.aggregate_received
-  brief: First application receipt of an aggregate, before validation is queued.
+  brief: First complete aggregate delivery to full-object application processing.
   stability: development
   attributes:
   - ref: eth.telemetry.schema_version
@@ -739,6 +749,37 @@ groups:
     requirement_level: required
   - ref: pq.received
     requirement_level: required
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.
+- id: event.pq.aggregate_receive_incomplete
+  type: event
+  name: pq.aggregate_receive_incomplete
+  brief: Terminal native receive tracking without a complete application delivery.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.message
+    requirement_level: required
+  - ref: pq.tracking
+    requirement_level: required
+  - ref: pq.terminal
+    requirement_level: required
+  - ref: pq.outcome
+    requirement_level: required
+  - ref: pq.reason
+    requirement_level: required
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping;
+        derived from reason or outcome.
   note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
     nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
     projection.
@@ -842,6 +883,8 @@ groups:
   - ref: pq.result
     requirement_level: required
   - ref: pq.closed
+    requirement_level: required
+  - ref: pq.origin_dispatch
     requirement_level: required
   - ref: error.type
     requirement_level:

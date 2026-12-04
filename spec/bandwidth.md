@@ -23,7 +23,7 @@ The context uses [shared OTLP Logs configuration](common.md#standard-exporter-co
 
 Apply the [shared envelope and identity](common.md#encoding-and-identity) and the [traffic-context schema](../schemas/bandwidth.schema.json). Traffic contexts describe the process's bandwidth metrics. Share the instance UUID and event-sequence allocator across selected profiles and use distinct context IDs for separate context kinds.
 
-The traffic-context event uses wire `eth.telemetry/0.5`. Its optional `stream_io` and `rpc_io` fields are additive. Older producer records remain valid. Update strict context receivers and storage before a producer emits either field. The counters use OTLP Metrics resource identities without event sequence, context ID or event schema version. Clients may implement the existing gossip accounting without implementing either stream capability.
+The traffic-context event uses wire `eth.telemetry/0.6`. The optional `stream_io` and `rpc_io` fields keep their wire 0.5 shapes. Receive older producer records under their original version. Update strict context receivers and storage before a producer emits either field. The counters use OTLP Metrics resource identities without event sequence, context ID or event schema version. Clients may implement the existing gossip accounting without implementing either stream capability.
 
 ## Gossip scope and descriptors
 

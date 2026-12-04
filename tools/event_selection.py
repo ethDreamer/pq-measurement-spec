@@ -29,7 +29,7 @@ def validate_selection():
     cl = registered_events("schemas/cl.schema.json")
     bandwidth = registered_events("schemas/bandwidth.schema.json")
     assert len(bandwidth) == 1 and bandwidth.isdisjoint(pq | cl)
-    assert len(pq) == 10 and len(cl) == 5
+    assert len(pq) == 11 and len(cl) == 5
     assert "eth.cl.object_stage" in cl and pq.isdisjoint(cl)
     valid = [([], set()), (["pq"], pq), (["cl"], cl), (["pq,cl"], pq | cl),
              (["cl,pq"], pq | cl), (["cl,cl"], cl), (["pq,pq,cl"], pq | cl)]

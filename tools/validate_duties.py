@@ -1,4 +1,4 @@
-"""Exercise wire-0.5 duty shapes and target-relative signed delay calculations."""
+"""Exercise wire-0.6 duty shapes and target-relative signed delay calculations."""
 import json
 from pathlib import Path
 

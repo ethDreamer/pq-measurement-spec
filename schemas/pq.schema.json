@@ -1,16 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Ethereum telemetry 0.5 \u2014 PQ event family",
+  "title": "Ethereum telemetry 0.6 \u2014 PQ event family",
   "type": "object",
   "properties": {
     "schema_version": {
-      "const": "eth.telemetry/0.5"
+      "const": "eth.telemetry/0.6"
     },
     "event_name": {
       "type": "string",
       "enum": [
         "pq.context",
         "pq.aggregate_received",
+        "pq.aggregate_receive_incomplete",
         "pq.aggregate_processed",
         "pq.aggregate_publication",
         "pq.validation_batch",
@@ -91,22 +92,54 @@
       "additionalProperties": false
     },
     "message": {
-      "type": "object",
-      "properties": {
-        "topic": {
-          "type": "string",
-          "minLength": 1
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "topic": {
+              "type": "string",
+              "minLength": 1
+            },
+            "transport": {
+              "const": "gossipsub"
+            },
+            "gossip_message_id": {
+              "type": "string",
+              "pattern": "^0x(?:[0-9a-f]{2})+(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "topic",
+            "transport",
+            "gossip_message_id"
+          ],
+          "additionalProperties": false
         },
-        "gossip_id": {
-          "type": "string",
-          "pattern": "^0x(?:[0-9a-f]{2})+$"
+        {
+          "type": "object",
+          "properties": {
+            "topic": {
+              "type": "string",
+              "minLength": 1
+            },
+            "transport": {
+              "const": "waggle"
+            },
+            "woof_header_root": {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{64}$",
+              "minLength": 66,
+              "maxLength": 66
+            }
+          },
+          "required": [
+            "topic",
+            "transport",
+            "woof_header_root"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "topic",
-        "gossip_id"
-      ],
-      "additionalProperties": false
+      ]
     },
     "time": {
       "type": "object",
@@ -496,9 +529,17 @@
           "type": "string",
           "minLength": 1
         },
-        "gossip_id_algorithm": {
-          "type": "string",
-          "minLength": 1
+        "aggregate_transports": {
+          "type": "object",
+          "properties": {
+            "gossipsub": {
+              "$ref": "#/$defs/aggregate_transport"
+            },
+            "waggle": {
+              "$ref": "#/$defs/aggregate_transport"
+            }
+          },
+          "additionalProperties": false
         },
         "instrumentation_revision": {
           "type": "string",
@@ -507,37 +548,6 @@
         "hooks": {
           "type": "object",
           "properties": {
-            "receipt": {
-              "type": "object",
-              "properties": {
-                "code_location": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "decompression": {
-                  "type": "string",
-                  "enum": [
-                    "before",
-                    "after",
-                    "unknown"
-                  ]
-                },
-                "deduplication": {
-                  "type": "string",
-                  "enum": [
-                    "before",
-                    "after",
-                    "unknown"
-                  ]
-                }
-              },
-              "required": [
-                "code_location",
-                "decompression",
-                "deduplication"
-              ],
-              "additionalProperties": false
-            },
             "validation_start": {
               "type": "string",
               "minLength": 1
@@ -547,10 +557,6 @@
               "minLength": 1
             },
             "usable": {
-              "type": "string",
-              "minLength": 1
-            },
-            "publish": {
               "type": "string",
               "minLength": 1
             },
@@ -590,11 +596,9 @@
             }
           },
           "required": [
-            "receipt",
             "validation_start",
             "validation_finish",
             "usable",
-            "publish",
             "backend_start",
             "backend_finish",
             "backend_scope",
@@ -626,10 +630,107 @@
         "hardware_ref",
         "metrics_node_ref",
         "schedule_ref",
-        "gossip_id_algorithm",
+        "aggregate_transports",
         "instrumentation_revision",
         "hooks",
         "unavailable"
+      ],
+      "additionalProperties": false
+    },
+    "aggregate_transport": {
+      "type": "object",
+      "properties": {
+        "identity_rule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receipt": {
+          "type": "object",
+          "properties": {
+            "code_location": {
+              "type": "string",
+              "minLength": 1
+            },
+            "decompression": {
+              "type": "string",
+              "enum": [
+                "before",
+                "after",
+                "unknown"
+              ]
+            },
+            "deduplication": {
+              "type": "string",
+              "enum": [
+                "before",
+                "after",
+                "unknown"
+              ]
+            }
+          },
+          "required": [
+            "code_location",
+            "decompression",
+            "deduplication"
+          ],
+          "additionalProperties": false
+        },
+        "incomplete_receive": {
+          "type": "object",
+          "properties": {
+            "coverage": {
+              "type": "string",
+              "enum": [
+                "observed",
+                "not_exposed",
+                "not_applicable"
+              ]
+            },
+            "code_location": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "coverage",
+            "code_location"
+          ],
+          "additionalProperties": false
+        },
+        "publish": {
+          "type": "object",
+          "properties": {
+            "code_location": {
+              "type": "string",
+              "minLength": 1
+            },
+            "acceptance": {
+              "type": "string",
+              "enum": [
+                "origin_admission",
+                "peer_queue",
+                "unknown",
+                "not_applicable"
+              ]
+            },
+            "origin_dispatch": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "code_location",
+            "acceptance",
+            "origin_dispatch"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "identity_rule",
+        "receipt",
+        "incomplete_receive",
+        "publish"
       ],
       "additionalProperties": false
     },
@@ -652,6 +753,107 @@
         "received"
       ],
       "additionalProperties": false
+    },
+    "aggregate_receive_incomplete": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "$ref": "#/$defs/message"
+        },
+        "tracking": {
+          "$ref": "#/$defs/ref"
+        },
+        "terminal": {
+          "$ref": "#/$defs/time"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "failed",
+            "expired",
+            "cancelled"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "assembly_error",
+            "invalid",
+            "evicted",
+            "timeout",
+            "cancelled",
+            "other"
+          ]
+        }
+      },
+      "required": [
+        "message",
+        "tracking",
+        "terminal",
+        "outcome",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "failed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "assembly_error",
+                  "invalid",
+                  "other"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "expired"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "evicted",
+                  "timeout",
+                  "other"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "cancelled"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      ]
     },
     "aggregate_processed": {
       "type": "object",
@@ -1366,12 +1568,20 @@
                   "type": "string",
                   "minLength": 1
                 },
+                "transport": {
+                  "type": "string",
+                  "enum": [
+                    "gossipsub",
+                    "waggle"
+                  ]
+                },
                 "missing": {
                   "const": "not_created"
                 }
               },
               "required": [
                 "topic",
+                "transport",
                 "missing"
               ],
               "additionalProperties": false
@@ -1422,12 +1632,16 @@
         },
         "closed": {
           "$ref": "#/$defs/closed"
+        },
+        "origin_dispatch": {
+          "$ref": "#/$defs/point"
         }
       },
       "required": [
         "message",
         "publication",
         "invoked",
+        "origin_dispatch",
         "metadata_status",
         "result",
         "closed"
@@ -1458,6 +1672,11 @@
             ],
             "properties": {
               "invoked": {
+                "const": {
+                  "missing": "not_reached"
+                }
+              },
+              "origin_dispatch": {
                 "const": {
                   "missing": "not_reached"
                 }
@@ -1507,7 +1726,14 @@
           "then": {
             "required": [
               "handoff"
-            ]
+            ],
+            "properties": {
+              "origin_dispatch": {
+                "const": {
+                  "missing": "not_reached"
+                }
+              }
+            }
           }
         },
         {
@@ -1568,7 +1794,31 @@
             },
             "required": [
               "result"
-            ]
+            ],
+            "not": {
+              "properties": {
+                "result": {
+                  "properties": {
+                    "outcome": {
+                      "const": "accepted"
+                    }
+                  }
+                },
+                "origin_dispatch": {
+                  "properties": {
+                    "missing": {
+                      "enum": [
+                        "not_reached",
+                        "not_exposed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "missing"
+                  ]
+                }
+              }
+            }
           },
           "then": {
             "properties": {
@@ -3177,6 +3427,22 @@
         "properties": {
           "data": {
             "$ref": "#/$defs/aggregate_received"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_name": {
+            "const": "pq.aggregate_receive_incomplete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/aggregate_receive_incomplete"
           }
         }
       }

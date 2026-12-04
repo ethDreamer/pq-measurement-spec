@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "schemas/pq.schema.json").read_text())
 EVENTS = SCHEMA["properties"]["event_name"]["enum"]
 COMMON = {
-    "eth.telemetry.schema_version": ("string", "Wire contract version; selects the normalized record and OTLP mapping.", "eth.telemetry/0.5"),
+    "eth.telemetry.schema_version": ("string", "Wire contract version; selects the normalized record and OTLP mapping.", "eth.telemetry/0.6"),
     "eth.telemetry.event_seq": ("int", "Logical sequence assigned before export admission; unique within the process instance.", 42),
     "eth.telemetry.context_id": ("string", "Immutable context identifier scoped to the emitting process instance.", "context-1"),
     "eth.telemetry.mode": ("string", "Production observations, separate experiments, or replayed workloads.", "production"),
@@ -20,7 +20,8 @@ RESOURCES = {
 }
 BRIEFS = {
     "context": "Immutable chain, implementation, clock/hook and deployment context.",
-    "aggregate_received": "First application receipt of an aggregate, before validation is queued.",
+    "aggregate_received": "First complete aggregate delivery to full-object application processing.",
+    "aggregate_receive_incomplete": "Terminal native receive tracking without a complete application delivery.",
     "aggregate_processed": "Terminal observation of a validation attempt and its proposal-pool outcome.",
     "aggregate_publication": "One actual application publication attempt, including local failure.",
     "validation_batch": "Terminal observation of an actual inseparable validation batch; not an export batch.",
@@ -33,7 +34,7 @@ BRIEFS = {
 FIELD_BRIEFS = {
     "scheduled_publish_unix_ns": "Nominal publication target for this duty revision; not an abandonment cutoff.",
     "deadline_unix_ns": "Actual cutoff causing abandonment; required only for missed_deadline.",
-    "published_at": "Actual libp2p publish invocation time for a call with an accepted result.",
+    "published_at": "Actual accepted publication invocation, or explicit timing gap.",
     "metadata_status": "Whether a complete aggregate object was decoded/constructed; decoded claims are not verified votes.",
     "vote": "Required decoded vote fields, bounded SSZ signer bitlist and state-dependent committee context, with explicit field gaps.",
     "sizes": "Exact whole-object SSZ, observed compressed payload and inner proof byte lengths, or explicit unavailable values.",
@@ -41,8 +42,8 @@ FIELD_BRIEFS = {
     "started": "Captured execution-start boundary, or an explicit missing reason.",
     "finished": "Captured execution-finish boundary, or an explicit missing reason.",
     "usable": "Actual installation in the production proposal pool, or an explicit missing reason.",
-    "received": "First application delivery timestamp; not socket arrival.",
-    "invoked": "Actual libp2p API invocation point or explicit gap.",
+    "received": "First complete aggregate application delivery timestamp.",
+    "invoked": "Actual whole-aggregate origin dissemination invocation or explicit gap.",
     "submitted": "Presentation to the validation queue, including refusals.",
     "admission": "Observed queue disposition, or explicit gap.",
     "closed": "Actual summary closure point and cause.",
@@ -51,7 +52,10 @@ FIELD_BRIEFS = {
     "backend_finished": "Actual backend API return timestamp, including failures.",
     "ready": "Result installation for its consumer, or an explicit missing reason.",
     "terminal": "Actual terminal observation timestamp.",
-    "message": "Full gossip topic and existing message ID, or pre-publication ID absence.",
+    "message": "Full topic and typed native aggregate identity, or pre-publication identity absence.",
+    "aggregate_transports": "Effective aggregate identity rules and capture hooks by transport.",
+    "origin_dispatch": "First accepted origin peer-queue handoff, or explicit gap.",
+    "tracking": "Process-qualified native pre-delivery observation reference.",
     "attempt": "Process-qualified validation attempt reference.",
     "receipt_attempt": "Original first-receipt attempt reference across deferred retries.",
     "publication": "Process-qualified reference to one actual application publication attempt.",
@@ -129,7 +133,7 @@ def model():
         attrs = [dict(ref=key, requirement_level="required") for key in COMMON]
         for key in payload["properties"]:
             attrs.append(dict(ref="pq."+key, requirement_level="required" if key in payload.get("required", []) else "opt_in"))
-        if event in {"pq.aggregate_processed", "pq.aggregate_publication", "pq.validation_batch", "pq.operation_completed", "pq.duty_completed"}:
+        if event in {"pq.aggregate_processed", "pq.aggregate_receive_incomplete", "pq.aggregate_publication", "pq.validation_batch", "pq.operation_completed", "pq.duty_completed"}:
             attrs.append(dict(ref="error.type", requirement_level={"conditionally_required": "When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping; derived from reason or outcome."}))
         groups.append(dict(id="event."+event, type="event", name=event, brief=BRIEFS[event[3:]], stability="development", attributes=attrs,
                            note="See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry projection."))
