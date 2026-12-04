@@ -78,6 +78,10 @@ groups:
     type: any
     brief: Hook placement and per-method coverage for consensus peer Req/Resp bytes.
     stability: development
+  - id: eth.cl.traffic.waggle_io
+    type: any
+    brief: Per-direction capability and hooks for encoded Waggle aggregate fields and entries.
+    stability: development
 - id: event.eth.cl.traffic_context
   type: event
   name: eth.cl.traffic_context
@@ -115,5 +119,7 @@ groups:
   - ref: eth.cl.traffic.stream_io
     requirement_level: opt_in
   - ref: eth.cl.traffic.rpc_io
+    requirement_level: opt_in
+  - ref: eth.cl.traffic.waggle_io
     requirement_level: opt_in
   note: Optional bandwidth selector. JSON Schema and semantic validation remain required.

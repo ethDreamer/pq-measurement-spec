@@ -130,6 +130,7 @@ Immutable traffic coverage, hook and encoding context for the bandwidth profile 
 | `eth.cl.traffic.slot_duration_ns` | `string` | required | Slot duration ns; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
 | `eth.cl.traffic.stream_io` | `any` | opt_in | Per-direction capability and hook placement for total P2P stream bytes. |
 | `eth.cl.traffic.subscription_config_ref` | `string` | required | Subscription config ref; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
+| `eth.cl.traffic.waggle_io` | `any` | opt_in | Per-direction capability and hooks for encoded Waggle aggregate fields and entries. |
 | `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
 | `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
@@ -182,6 +183,7 @@ One actual application publication attempt, including local failure.
 | `pq.duty` | `any` | opt_in | Process-qualified owning/observed validator duty reference. |
 | `pq.duty_revision` | `int` | opt_in | Duty revision; exact meaning is defined per event in the PQ contract. |
 | `pq.handoff` | `any` | opt_in | Handoff; exact meaning is defined per event in the PQ contract. |
+| `pq.handoff_admission` | `any` | opt_in | Observed disposition of the complete-object networking handoff queue. |
 | `pq.invoked` | `any` | required | Actual whole-aggregate origin dissemination invocation or explicit gap. |
 | `pq.message` | `any` | required | Full topic and typed native aggregate identity, or pre-publication identity absence. |
 | `pq.metadata_status` | `string` | required | Whether a complete aggregate object was decoded/constructed; decoded claims are not verified votes. |
@@ -207,8 +209,10 @@ Terminal native receive tracking without a complete application delivery.
 | `pq.message` | `any` | required | Full topic and typed native aggregate identity, or pre-publication identity absence. |
 | `pq.outcome` | `string` | required | Event-specific terminal or publication outcome; interpret using this event's schema. |
 | `pq.reason` | `string` | required | Bounded reason for the recorded outcome; normal success uses none. |
+| `pq.reconstruction_ready` | `any` | opt_in | First availability of the retained validated signed header and reconstruction inputs, or explicit gap. |
 | `pq.terminal` | `any` | required | Actual terminal observation timestamp. |
-| `pq.tracking` | `any` | required | Process-qualified native pre-delivery observation reference. |
+| `pq.tracking` | `any` | required | Process-qualified native receive tracker lifetime reference. |
+| `pq.waggle_progress` | `any` | opt_in | Optional sampled per-index validated retention offsets and header readiness. |
 
 ## `pq.aggregate_received`
 
@@ -223,6 +227,9 @@ First complete aggregate delivery to full-object application processing.
 | `pq.attempt` | `any` | required | Process-qualified validation attempt reference. |
 | `pq.message` | `any` | required | Full topic and typed native aggregate identity, or pre-publication identity absence. |
 | `pq.received` | `any` | required | First complete aggregate application delivery timestamp. |
+| `pq.reconstruction_ready` | `any` | opt_in | First availability of the retained validated signed header and reconstruction inputs, or explicit gap. |
+| `pq.tracking` | `any` | opt_in | Process-qualified native receive tracker lifetime reference. |
+| `pq.waggle_progress` | `any` | opt_in | Optional sampled per-index validated retention offsets and header readiness. |
 
 ## `pq.aggregate_traffic`
 

@@ -19,6 +19,11 @@ DIRECTION_ATTRIBUTE = 'network.io.direction'
 METHOD_ATTRIBUTE = 'eth.cl.p2p.rpc.method'
 STREAM_METRIC = 'eth.cl.p2p.stream.io'
 RPC_METRIC = 'eth.cl.p2p.rpc.io'
+WAGGLE_IO = 'eth.cl.waggle.io'
+WAGGLE_MESSAGES = 'eth.cl.waggle.messages'
+WAGGLE_CATEGORY = 'eth.cl.waggle.category'
+WAGGLE_COMPONENT = 'eth.cl.waggle.component'
+WAGGLE_COMPONENTS = ('pieces', 'pieces_metadata', 'object_id')
 
 
 def require(condition, message):
@@ -67,14 +72,58 @@ def check_p2p_metric(metric, record):
     """Check recorded byte points against their resolved traffic context."""
     series = p2p_series(record)
     require(metric.name in series, 'Unknown P2P metric')
-    require(metric.unit == 'By' and metric.WhichOneof('data') == 'sum', 'Expected byte Sum')
+    check_counter(metric, series[metric.name], 'By')
+
+
+def check_counter(metric, series, unit):
+    require(metric.unit == unit and metric.WhichOneof('data') == 'sum', 'Invalid cumulative Sum or unit')
     require(metric.sum.is_monotonic and metric.sum.aggregation_temporality == AGGREGATION_TEMPORALITY_CUMULATIVE,
             'Expected monotonic cumulative Sum')
     for point in metric.sum.data_points:
-        require(attribute_map(point.attributes) in series[metric.name], 'Undeclared or invalid P2P series')
-        require(0 < point.start_time_unix_nano <= point.time_unix_nano, 'Invalid P2P counter timestamps')
+        require(attribute_map(point.attributes) in series, 'Undeclared or invalid metric series')
+        require(0 < point.start_time_unix_nano <= point.time_unix_nano, 'Invalid counter timestamps')
         if not point.flags & DATA_POINT_FLAGS_NO_RECORDED_VALUE_MASK:
-            require(point.WhichOneof('value') == 'as_int' and point.as_int >= 0, 'Expected nonnegative integer bytes')
+            require(point.WhichOneof('value') == 'as_int' and point.as_int >= 0, 'Expected nonnegative integer value')
+
+
+def waggle_series(record):
+    capability = record['data'].get('waggle_io', {})
+    entries = [
+        {WAGGLE_CATEGORY: capability['category'], DIRECTION_ATTRIBUTE: direction}
+        for key, direction in DIRECTIONS.items() if capability.get(key, {}).get('status') == 'observed'
+    ]
+    return {
+        WAGGLE_IO: [{**labels, WAGGLE_COMPONENT: component} for labels in entries for component in WAGGLE_COMPONENTS],
+        WAGGLE_MESSAGES: entries,
+    }
+
+
+def waggle_entry_increments(fields):
+    """Reference for one already decoded RX or accepted per-peer TX ObjectPieces."""
+    return ({name: len(fields.get(name) or b'') for name in WAGGLE_COMPONENTS}, 1)
+
+
+def check_waggle_metric(metric, record):
+    series = waggle_series(record)
+    require(metric.name in series, 'Unknown Waggle metric')
+    check_counter(metric, series[metric.name], 'By' if metric.name == WAGGLE_IO else '{message}')
+
+
+def add_waggle_fixture_metrics(scope, record, start):
+    field_sizes, entry_count = waggle_entry_increments({
+        'pieces': b'piece', 'pieces_metadata': b'metadata', 'object_id': bytes(48),
+    })
+    for name, series in waggle_series(record).items():
+        if not series:
+            continue
+        metric = scope.metrics.add(name=name, unit='By' if name == WAGGLE_IO else '{message}')
+        metric.sum.is_monotonic = True
+        metric.sum.aggregation_temporality = AGGREGATION_TEMPORALITY_CUMULATIVE
+        for labels in series:
+            value = field_sizes[labels[WAGGLE_COMPONENT]] if name == WAGGLE_IO else entry_count
+            point = metric.sum.data_points.add(start_time_unix_nano=start, time_unix_nano=start + 100_000_000,
+                                               as_int=value)
+            point.attributes.extend(attributes(labels))
 
 
 def add_p2p_fixture_metrics(scope, record, start):

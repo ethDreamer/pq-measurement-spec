@@ -341,6 +341,11 @@
       },
       "origin_dispatch": {
         "missing": "not_exposed"
+      },
+      "handoff": {
+        "process_id": "11111111-1111-4111-8111-111111111111",
+        "unix_ns": "1800000007195000000",
+        "mono_ns": "7195000000"
       }
     },
     "service_name": "example-client-bn"
@@ -1187,6 +1192,17 @@
             "code_location": "fixture:adapter_handoff, origin_begin, origin_result",
             "acceptance": "origin_admission",
             "origin_dispatch": "fixture:first_peer_queue_accept"
+          },
+          "reconstruction": {
+            "coverage": "observed",
+            "code_location": "fixture:final_valid_chunk_retained",
+            "condition": "All 64 validated proof indices and validated signed header retained."
+          },
+          "piece_progress": {
+            "coverage": "observed",
+            "code_location": "fixture:header_and_chunk_retained",
+            "sampling_policy": "Fixture cohort, all receive trackers selected at creation.",
+            "format": "woof_all_64_v1"
           }
         }
       }
@@ -1246,6 +1262,17 @@
             "code_location": "fixture:adapter_handoff, origin_begin, origin_result",
             "acceptance": "origin_admission",
             "origin_dispatch": "fixture:first_peer_queue_accept"
+          },
+          "reconstruction": {
+            "coverage": "observed",
+            "code_location": "fixture:final_valid_chunk_retained",
+            "condition": "All 64 validated proof indices and validated signed header retained."
+          },
+          "piece_progress": {
+            "coverage": "observed",
+            "code_location": "fixture:header_and_chunk_retained",
+            "sampling_policy": "Fixture cohort, all receive trackers selected at creation.",
+            "format": "woof_all_64_v1"
           }
         }
       }
@@ -1265,7 +1292,9 @@
       "message": {
         "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
         "transport": "waggle",
-        "woof_header_root": "0xabababababababababababababababababababababababababababababababab"
+        "woof_header_root": "0xabababababababababababababababababababababababababababababababab",
+        "slot": 1000,
+        "aggregator_index": 42
       },
       "publication": {
         "process_id": "33333333-3333-4333-8333-333333333333",
@@ -1326,6 +1355,14 @@
         "process_id": "33333333-3333-4333-8333-333333333333",
         "unix_ns": "1800000010100000000",
         "mono_ns": "100000000"
+      },
+      "handoff_admission": {
+        "outcome": "accepted",
+        "at": {
+          "process_id": "33333333-3333-4333-8333-333333333333",
+          "unix_ns": "1800000010101000000",
+          "mono_ns": "101000000"
+        }
       }
     },
     "service_name": "example-client-bn"
@@ -1343,7 +1380,9 @@
       "message": {
         "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
         "transport": "waggle",
-        "woof_header_root": "0xabababababababababababababababababababababababababababababababab"
+        "woof_header_root": "0xabababababababababababababababababababababababababababababababab",
+        "slot": 1000,
+        "aggregator_index": 42
       },
       "tracking": {
         "process_id": "44444444-4444-4444-8444-444444444444",
@@ -1355,7 +1394,91 @@
         "mono_ns": "270000000"
       },
       "outcome": "failed",
-      "reason": "assembly_error"
+      "reason": "assembly_error",
+      "reconstruction_ready": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "unix_ns": "1800000010250000000",
+        "mono_ns": "250000000"
+      },
+      "waggle_progress": {
+        "format": "woof_all_64_v1",
+        "header_ready": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "unix_ns": "1800000010189000000",
+          "mono_ns": "189000000"
+        },
+        "first_valid_piece": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "unix_ns": "1800000010190000000",
+          "mono_ns": "190000000"
+        },
+        "piece_offsets_us": [
+          0,
+          10400,
+          0,
+          31200,
+          41600,
+          800,
+          11200,
+          21600,
+          32000,
+          42400,
+          1600,
+          12000,
+          22400,
+          32800,
+          43200,
+          2400,
+          12800,
+          60000,
+          33600,
+          44000,
+          3200,
+          13600,
+          24000,
+          34400,
+          44800,
+          4000,
+          14400,
+          24800,
+          35200,
+          45600,
+          4800,
+          15200,
+          25600,
+          36000,
+          46400,
+          5600,
+          16000,
+          26400,
+          36800,
+          47200,
+          6400,
+          16800,
+          27200,
+          37600,
+          48000,
+          7200,
+          17600,
+          28000,
+          38400,
+          48800,
+          8000,
+          18400,
+          28800,
+          39200,
+          49600,
+          8800,
+          19200,
+          29600,
+          40000,
+          50400,
+          9600,
+          20000,
+          30400,
+          40800
+        ]
+      }
     },
     "service_name": "example-client-bn"
   },
@@ -1372,7 +1495,9 @@
       "message": {
         "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
         "transport": "waggle",
-        "woof_header_root": "0xabababababababababababababababababababababababababababababababab"
+        "woof_header_root": "0xabababababababababababababababababababababababababababababababab",
+        "slot": 1000,
+        "aggregator_index": 42
       },
       "attempt": {
         "process_id": "44444444-4444-4444-8444-444444444444",
@@ -1382,6 +1507,94 @@
         "process_id": "44444444-4444-4444-8444-444444444444",
         "unix_ns": "1800000010300000000",
         "mono_ns": "300000000"
+      },
+      "tracking": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "id": "woof-track-2"
+      },
+      "reconstruction_ready": {
+        "process_id": "44444444-4444-4444-8444-444444444444",
+        "unix_ns": "1800000010295000000",
+        "mono_ns": "295000000"
+      },
+      "waggle_progress": {
+        "format": "woof_all_64_v1",
+        "header_ready": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "unix_ns": "1800000010234000000",
+          "mono_ns": "234000000"
+        },
+        "first_valid_piece": {
+          "process_id": "44444444-4444-4444-8444-444444444444",
+          "unix_ns": "1800000010235000000",
+          "mono_ns": "235000000"
+        },
+        "piece_offsets_us": [
+          0,
+          10400,
+          0,
+          31200,
+          41600,
+          800,
+          11200,
+          21600,
+          32000,
+          42400,
+          1600,
+          12000,
+          22400,
+          32800,
+          43200,
+          2400,
+          12800,
+          60000,
+          33600,
+          44000,
+          3200,
+          13600,
+          24000,
+          34400,
+          44800,
+          4000,
+          14400,
+          24800,
+          35200,
+          45600,
+          4800,
+          15200,
+          25600,
+          36000,
+          46400,
+          5600,
+          16000,
+          26400,
+          36800,
+          47200,
+          6400,
+          16800,
+          27200,
+          37600,
+          48000,
+          7200,
+          17600,
+          28000,
+          38400,
+          48800,
+          8000,
+          18400,
+          28800,
+          39200,
+          49600,
+          8800,
+          19200,
+          29600,
+          40000,
+          50400,
+          9600,
+          20000,
+          30400,
+          40800
+        ]
       }
     },
     "service_name": "example-client-bn"
@@ -1399,7 +1612,9 @@
       "message": {
         "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
         "transport": "waggle",
-        "woof_header_root": "0xabababababababababababababababababababababababababababababababab"
+        "woof_header_root": "0xabababababababababababababababababababababababababababababababab",
+        "slot": 1000,
+        "aggregator_index": 42
       },
       "attempt": {
         "process_id": "44444444-4444-4444-8444-444444444444",
@@ -1491,7 +1706,9 @@
       "message": {
         "topic": "/example/fork-12345678/beacon_aggregate_and_proof",
         "transport": "waggle",
-        "woof_header_root": "0xabababababababababababababababababababababababababababababababab"
+        "woof_header_root": "0xabababababababababababababababababababababababababababababababab",
+        "slot": 1000,
+        "aggregator_index": 42
       },
       "attempt": {
         "process_id": "44444444-4444-4444-8444-444444444444",

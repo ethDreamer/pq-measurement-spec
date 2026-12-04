@@ -12,7 +12,10 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2_grpc import LogsServ
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2_grpc import MetricsServiceStub
 from opentelemetry.proto.metrics.v1.metrics_pb2 import AGGREGATION_TEMPORALITY_CUMULATIVE
-from bandwidth import RPC_METRIC, add_p2p_fixture_metrics
+from bandwidth import (
+    DIRECTION_ATTRIBUTE, RPC_METRIC, WAGGLE_COMPONENT, WAGGLE_IO,
+    add_p2p_fixture_metrics, add_waggle_fixture_metrics,
+)
 from otlp import encode, attributes
 from validate import read, validate
 
@@ -25,7 +28,11 @@ NEGATIVE_LOG_TARGETS = {
     "cl-stage": ("eth.cl.object_stage", "eth.cl.observed"),
     "bandwidth": ("eth.cl.traffic_context", "eth.cl.traffic.descriptors"),
 }
-NEGATIVE_METRIC_TARGETS = {"gossip-metric": "eth.cl.gossip.io", "rpc-metric": RPC_METRIC}
+NEGATIVE_METRIC_TARGETS = {
+    "gossip-metric": ("eth.cl.gossip.io", DIRECTION_ATTRIBUTE),
+    "rpc-metric": (RPC_METRIC, DIRECTION_ATTRIBUTE),
+    "waggle-metric": (WAGGLE_IO, WAGGLE_COMPONENT),
+}
 
 
 def free_port():
@@ -61,6 +68,7 @@ def bandwidth_metrics(record):
     point = metric.sum.data_points.add(start_time_unix_nano=start, time_unix_nano=start + 100_000_000, as_int=1)
     point.attributes.extend(attributes({"network.io.direction": "receive"}))
     add_p2p_fixture_metrics(scope, record, start)
+    add_waggle_fixture_metrics(scope, record, start)
     return wire
 
 
@@ -113,14 +121,14 @@ def main():
                 )
                 index = next(i for i, a in enumerate(record.attributes) if a.key == required_key)
                 del record.attributes[index]
-            bandwidth_record = next(r for r in records if r["event_name"] == "eth.cl.traffic_context" and "rpc_io" in r["data"])
+            bandwidth_record = next(r for r in records if r["event_name"] == "eth.cl.traffic_context" and {"rpc_io", "waggle_io"} <= r["data"].keys())
             metrics = bandwidth_metrics(bandwidth_record)
             if args.negative and args.negative_target in NEGATIVE_METRIC_TARGETS:
-                metric_name = NEGATIVE_METRIC_TARGETS[args.negative_target]
+                metric_name, required_key = NEGATIVE_METRIC_TARGETS[args.negative_target]
                 scope = metrics.resource_metrics[0].scope_metrics[0]
                 metric = next(m for m in scope.metrics if m.name == metric_name)
                 point = metric.sum.data_points[0]
-                index = next(i for i, a in enumerate(point.attributes) if a.key == "network.io.direction")
+                index = next(i for i, a in enumerate(point.attributes) if a.key == required_key)
                 del point.attributes[index]
             with grpc.insecure_channel(f"127.0.0.1:{grpc_port}") as channel:
                 response = LogsServiceStub(channel).Export(wire, timeout=10)

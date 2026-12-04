@@ -210,3 +210,62 @@ groups:
   - ref: network.io.direction
     requirement_level: required
   note: Optional bandwidth capability. Cumulative temporality. Includes requests and response chunks, including errors.
+- id: registry.eth_cl_waggle
+  type: attribute_group
+  brief: Bounded encoded Waggle application-entry accounting attributes.
+  stability: development
+  attributes:
+  - id: eth.cl.waggle.category
+    type:
+      members:
+      - id: aggregate
+        value: aggregate
+        brief: PQ aggregate dissemination.
+        stability: development
+    brief: Waggle application category.
+    stability: development
+  - id: eth.cl.waggle.component
+    type:
+      members:
+      - id: pieces
+        value: pieces
+        brief: Encoded piece field including any signed header and inclusion branch it carries.
+        stability: development
+      - id: pieces_metadata
+        value: pieces_metadata
+        brief: Encoded combined pieces metadata field.
+        stability: development
+      - id: object_id
+        value: object_id
+        brief: Encoded native object identifier field.
+        stability: development
+    brief: Encoded field value counted once per enclosing ObjectPieces entry.
+    stability: development
+- id: metric.eth.cl.waggle.io
+  type: metric
+  metric_name: eth.cl.waggle.io
+  brief: Encoded Waggle ObjectPieces field value bytes at decoded RX or accepted per-peer TX.
+  instrument: counter
+  unit: By
+  stability: development
+  attributes:
+  - ref: eth.cl.waggle.category
+    requirement_level: required
+  - ref: eth.cl.waggle.component
+    requirement_level: required
+  - ref: network.io.direction
+    requirement_level: required
+  note: Optional bandwidth capability. Cumulative temporality. Excludes enclosing field and stream framing.
+- id: metric.eth.cl.waggle.messages
+  type: metric
+  metric_name: eth.cl.waggle.messages
+  brief: Enclosing Waggle ObjectPieces entries at decoded RX or accepted per-peer TX.
+  instrument: counter
+  unit: '{message}'
+  stability: development
+  attributes:
+  - ref: eth.cl.waggle.category
+    requirement_level: required
+  - ref: network.io.direction
+    requirement_level: required
+  note: Optional bandwidth capability. Cumulative temporality. One increment per entry, including a combined entry.

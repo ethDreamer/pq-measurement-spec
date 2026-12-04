@@ -310,6 +310,9 @@
         },
         "rpc_io": {
           "$ref": "#/$defs/rpc_io"
+        },
+        "waggle_io": {
+          "$ref": "#/$defs/waggle_io"
         }
       },
       "required": [
@@ -325,6 +328,35 @@
         "descriptors"
       ],
       "additionalProperties": false
+    },
+    "waggle_io": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "const": "aggregate"
+        },
+        "protocol": {
+          "$ref": "#/$defs/text"
+        },
+        "network_library_revision": {
+          "$ref": "#/$defs/text"
+        },
+        "rx": {
+          "$ref": "#/$defs/capability"
+        },
+        "tx": {
+          "$ref": "#/$defs/capability"
+        }
+      },
+      "required": [
+        "category",
+        "protocol",
+        "network_library_revision",
+        "rx",
+        "tx"
+      ],
+      "additionalProperties": false,
+      "description": "Per-direction capability and hooks for encoded Waggle aggregate fields and entries."
     }
   },
   "allOf": [

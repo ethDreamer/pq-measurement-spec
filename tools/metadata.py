@@ -3,6 +3,7 @@
 from lifecycle import check_summary
 
 MAX_RECORDED_BITS = 2048
+PIECE_NOT_RETAINED = 2**32 - 1
 SUMMARY_EVENTS = {"pq.aggregate_processed", "pq.aggregate_publication"}
 IDENTITY_FIELDS = {"gossipsub": "gossip_message_id", "waggle": "woof_header_root"}
 
@@ -26,12 +27,50 @@ def bit_positions(bits):
     return {i for i in range(length) if raw[i // 8] & (1 << (i % 8))}
 
 
+def check_receive_progress(data, occurrence):
+    tracker = data["tracking"]["process_id"]
+    ready = data["reconstruction_ready"]
+    if "mono_ns" in ready:
+        require(ready["process_id"] == tracker, "Readiness clock is not the tracker")
+        if occurrence["process_id"] == tracker:
+            require(int(ready["mono_ns"]) <= int(occurrence["mono_ns"]), "Readiness follows receive closure")
+    if data.get("reason") == "assembly_error":
+        require(ready.get("missing") != "not_reached", "Assembly failure requires reachable readiness")
+    progress = data.get("waggle_progress")
+    if progress is None:
+        return
+    header = progress["header_ready"]
+    first = progress["first_valid_piece"]
+    offsets = [offset for offset in progress["piece_offsets_us"] if offset != PIECE_NOT_RETAINED]
+    require(("mono_ns" in first) == bool(offsets), "First retained piece and vector disagree")
+    require(not offsets or min(offsets) == 0, "First retained piece offset must be zero")
+    require(not offsets or header.get("missing") != "not_reached", "Retained pieces require a validated header")
+    all_retained = len(offsets) == len(progress["piece_offsets_us"])
+    if "received" in data or "mono_ns" in ready or data.get("reason") == "assembly_error":
+        require(all_retained, "Readiness or reconstruction requires all indexed pieces")
+    elif ready.get("missing") == "not_reached":
+        require(not all_retained, "All indexed pieces imply readiness")
+    points = [value for value in (header, first, ready) if "mono_ns" in value]
+    require(all(value["process_id"] == tracker for value in points), "Piece progress clock is not the tracker")
+    times = [int(value["mono_ns"]) for value in points]
+    require(times == sorted(times), "Reversed piece progress boundaries")
+    end = ready if "mono_ns" in ready else occurrence
+    if end["process_id"] == tracker:
+        end_ns = int(end["mono_ns"])
+        require(not times or times[-1] <= end_ns, "Piece progress follows receive closure")
+        if offsets:
+            last_piece_lower_ns = int(first["mono_ns"]) + max(offsets) * 1000
+            require(last_piece_lower_ns <= end_ns, "Piece offset follows readiness or receive closure")
+
+
 def check_metadata(record):
     """Call after schema validation. Invalid cryptography is not a telemetry error."""
     event, data = record["event_name"], record["data"]
     if event in {"pq.aggregate_received", "pq.aggregate_receive_incomplete"}:
         occurrence = data["received"] if event == "pq.aggregate_received" else data["terminal"]
         require(record["timestamp_unix_ns"] == occurrence["unix_ns"], "Source event time differs from occurrence")
+        if data["message"]["transport"] == "waggle":
+            check_receive_progress(data, occurrence)
     if event == "pq.aggregate_receive_incomplete":
         require(data["terminal"]["process_id"] == data["tracking"]["process_id"] == record["process_id"],
                 "Incomplete receive observation is not local to the tracker")
@@ -41,7 +80,10 @@ def check_metadata(record):
     result = data["result"] if publication else data
     if publication:
         start = [data.get("handoff", {}), data["invoked"]]
-        check_summary(record, [*start, result.get("at", {})], [*start, data["origin_dispatch"]])
+        check_summary(record, [*start, result.get("at", {})], [*start, data["origin_dispatch"]],
+                      [data.get("handoff", {}), data.get("handoff_admission", {}).get("at", {})])
+        if result["outcome"] in {"suppressed", "duplicate_suppressed"}:
+            require("mono_ns" not in data["origin_dispatch"], "Suppressed publication cannot have origin dispatch")
     else:
         check_summary(record, [data["submitted"], data["admission"].get("at", {}),
                                data["started"], data["finished"]])
@@ -51,6 +93,8 @@ def check_metadata(record):
         return
     vote, sizes = data["vote"], data["sizes"]
     if data["message"]["transport"] == "waggle":
+        if "slot" in data["message"] and isinstance(vote["slot"], int):
+            require(vote["slot"] == data["message"]["slot"], "WOOF object slot conflicts with decoded vote")
         for field in ("ssz_bytes", "compressed_payload_bytes"):
             require(sizes[field] == {"missing": "not_exposed"}, f"WOOF has no whole GossipSub {field}")
     bits = vote["aggregation_bits"]
@@ -99,8 +143,11 @@ def aggregate_key(context, message):
     require(rule is not None, "Aggregate transport is missing from its context")
     if "missing" in message:
         return None
+    native_id = message[IDENTITY_FIELDS[transport]]
+    if transport == "waggle":
+        native_id = (message["slot"], message["aggregator_index"], native_id)
     return (context["network"], context["genesis_root"], context["genesis_unix_ns"],
-            message["topic"], transport, rule["identity_rule"], message[IDENTITY_FIELDS[transport]])
+            message["topic"], transport, rule["identity_rule"], native_id)
 
 
 def check_metadata_sequence(records):
@@ -125,33 +172,42 @@ def check_metadata_sequence(records):
     def resolve(record):
         return contexts.get((record["process_id"], record["context_id"]))
 
-    received_keys, incomplete_tracks = set(), set()
+    received_keys, tracker_closures = set(), set()
     for record in logical_records.values():
         event, data = record["event_name"], record["data"]
-        if event == "pq.aggregate_receive_incomplete":
-            check_metadata(record)
-            context = resolve(record)
-            aggregate_key(context, data["message"])
-            if context is not None:
-                hook = context["aggregate_transports"][data["message"]["transport"]]["incomplete_receive"]
-                require(hook["coverage"] == "observed", "Incomplete receive conflicts with declared coverage")
-            track = (data["tracking"]["process_id"], data["tracking"]["id"])
-            require(track not in incomplete_tracks, "repeated terminal receive tracking")
-            incomplete_tracks.add(track)
-        if event != "pq.aggregate_received":
+        if event not in {"pq.aggregate_received", "pq.aggregate_receive_incomplete"}:
             continue
         check_metadata(record)
+        context = resolve(record)
+        identity = aggregate_key(context, data["message"])
+        if "tracking" in data:
+            track = (data["tracking"]["process_id"], data["tracking"]["id"])
+            require(track not in tracker_closures, "Repeated receive tracker closure")
+            tracker_closures.add(track)
+        if context is not None:
+            transport = context["aggregate_transports"][data["message"]["transport"]]
+            if event == "pq.aggregate_receive_incomplete":
+                require(transport["incomplete_receive"]["coverage"] == "observed",
+                        "Incomplete receive conflicts with declared coverage")
+            if "reconstruction_ready" in data and transport["reconstruction"]["coverage"] == "not_exposed":
+                require(data["reconstruction_ready"].get("missing") == "not_exposed",
+                        "Reconstruction readiness conflicts with declared coverage")
+            if "waggle_progress" in data:
+                hook = transport["piece_progress"]
+                require(hook["coverage"] == "observed" and hook["format"] == data["waggle_progress"]["format"],
+                        "Piece progress conflicts with declared coverage or format")
+        if event == "pq.aggregate_receive_incomplete":
+            continue
         ref = data["attempt"]
         rkey = (ref["process_id"], ref["id"])
         require(rkey not in receipts, "repeated first-receipt attempt")
-        identity = aggregate_key(resolve(record), data["message"])
         if identity is not None:
             first = (record["process_id"], identity)
             require(first not in received_keys, "repeated first complete receipt")
             received_keys.add(first)
         receipts[rkey] = (data["message"], identity, data["received"])
 
-    require(not incomplete_tracks.intersection(receipts), "Tracker used as a complete receipt ID")
+    require(not tracker_closures.intersection(receipts), "Tracker used as a complete receipt ID")
     for record in logical_records.values():
         event, data = record["event_name"], record["data"]
         context = resolve(record)
@@ -168,7 +224,7 @@ def check_metadata_sequence(records):
                 missing_receipt_ids += 1
             else:
                 rkey = (ref["process_id"], ref["id"])
-                require(rkey not in incomplete_tracks, "Retry references an incomplete receive tracker")
+                require(rkey not in tracker_closures, "Retry references a receive tracker")
                 if rkey in receipts:
                     message, received_identity, received = receipts[rkey]
                     require(message == data["message"], "reprocessing receipt/message mismatch")

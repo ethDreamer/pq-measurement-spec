@@ -7,7 +7,8 @@
       "expected_dissemination_ns": "300000000",
       "expected_receive_to_usable_ns": "45000000",
       "expected_validation_queue_ns": "15000000",
-      "expected_validation_execution_ns": "20000000"
+      "expected_validation_execution_ns": "20000000",
+      "expected_handoff_to_first_ready_ns": "305000000"
     },
     {
       "name": "waggle_complete_delivery",
@@ -15,7 +16,8 @@
       "expected_complete_receipt_to_usable_ns": "33000000",
       "expected_terminal_incomplete_trackers": 1,
       "expected_complete_deliveries": 1,
-      "expected_processing_attempts": 2
+      "expected_processing_attempts": 2,
+      "expected_handoff_to_first_ready_ns": "150000000"
     },
     {
       "name": "rejected_aggregate",

@@ -282,6 +282,21 @@
             "tx": "not_applicable"
           }
         ]
+      },
+      "waggle_io": {
+        "category": "aggregate",
+        "protocol": "/waggle/1.0",
+        "network_library_revision": "b9181c6ae67b6c4d2fc843892feb4d3a1b36b6fd",
+        "rx": {
+          "status": "observed",
+          "hook": "fixture:outbound_subscription_envelope_decode",
+          "dispatch_before_hook": "Protobuf envelope decoded. Inner field decode and topic delivery are later."
+        },
+        "tx": {
+          "status": "observed",
+          "hook": "fixture:accepted_per_peer_try_send",
+          "dispatch_before_hook": "Encoded field values handed to the peer outbound queue. Framing and writes are later."
+        }
       }
     }
   }

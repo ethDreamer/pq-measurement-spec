@@ -260,6 +260,12 @@ groups:
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
+  - id: pq.handoff_admission
+    type: any
+    brief: Observed disposition of the complete-object networking handoff queue.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.hardware_ref
     type: string
     brief: Hardware ref; exact meaning is defined per event in the PQ contract.
@@ -488,6 +494,12 @@ groups:
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
+  - id: pq.reconstruction_ready
+    type: any
+    brief: First availability of the retained validated signed header and reconstruction inputs, or explicit gap.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.result
     type: any
     brief: Local or networking publication result, or unresolved observation.
@@ -621,7 +633,7 @@ groups:
     - example
   - id: pq.tracking
     type: any
-    brief: Process-qualified native pre-delivery observation reference.
+    brief: Process-qualified native receive tracker lifetime reference.
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
@@ -649,6 +661,12 @@ groups:
     type: any
     brief: Required decoded vote fields, bounded SSZ signer bitlist and state-dependent committee context, with
       explicit field gaps.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.waggle_progress
+    type: any
+    brief: Optional sampled per-index validated retention offsets and header readiness.
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
@@ -749,6 +767,12 @@ groups:
     requirement_level: required
   - ref: pq.received
     requirement_level: required
+  - ref: pq.reconstruction_ready
+    requirement_level: opt_in
+  - ref: pq.waggle_progress
+    requirement_level: opt_in
+  - ref: pq.tracking
+    requirement_level: opt_in
   note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
     nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
     projection.
@@ -776,6 +800,10 @@ groups:
     requirement_level: required
   - ref: pq.reason
     requirement_level: required
+  - ref: pq.reconstruction_ready
+    requirement_level: opt_in
+  - ref: pq.waggle_progress
+    requirement_level: opt_in
   - ref: error.type
     requirement_level:
       conditionally_required: When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping;
@@ -886,6 +914,8 @@ groups:
     requirement_level: required
   - ref: pq.origin_dispatch
     requirement_level: required
+  - ref: pq.handoff_admission
+    requirement_level: opt_in
   - ref: error.type
     requirement_level:
       conditionally_required: When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping;

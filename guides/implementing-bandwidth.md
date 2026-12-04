@@ -9,6 +9,12 @@ Verify the actual client and networking library revisions when choosing [bandwid
 - Keep callbacks lightweight and read-only. Confirm they preserve existing allocation, encode-once and queue fast paths. Measure encoded payload bytes at the declared boundary and keep protobuf framing counters separate.
 - Declare unsupported directions or paths as `not_exposed` and preserve supported descriptor coverage. Validate applicability of any partial-unit descriptor against the active protocol. Announcements, request/repair and control frames require separate protocol-specific accounting.
 
+## Optional Waggle aggregate entries
+
+- Bind direction and category from the selected subscription. Capture raw field lengths on decoded RX before application field decode and dispatch. Count TX in the actual successful peer queue branch. Include piggybacks, repeated entries and ID-only sends once each.
+- In PQ-from-genesis Waggle runs, report a removed GossipSub aggregate path as inactive. Check pre-PQ/fallback traffic separately where configured. Test that actual mux counters include selected Waggle streams on TCP and QUIC.
+- The eight optional series add up to 288,000 points per node-hour at 100 ms for both directions. Use a stable cohort and keep sampled PQ per-object progress independent of cumulative byte/entry counters.
+
 ## Optional P2P stream and Req/Resp bytes
 
 - For total stream bytes, prefer sampling the existing stream I/O counters on the bandwidth meter if the counters match the boundary and cover all configured transports. Verify reads after decryption and demultiplexing, and writes accepted into the local stream transport. For TCP with Noise and a multiplexer, this is the mux substream. For QUIC, it is the QUIC stream. Preserve ordinary Prometheus collection.

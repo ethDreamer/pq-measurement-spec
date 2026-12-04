@@ -14,7 +14,9 @@ from opentelemetry.proto.metrics.v1.metrics_pb2 import (
 )
 from bandwidth import (
     SCHEMA, CATEGORIES, RPC_METHODS, DIRECTIONS, DIRECTION_ATTRIBUTE, METHOD_ATTRIBUTE,
-    STREAM_METRIC, RPC_METRIC, add_p2p_fixture_metrics, check, check_p2p_metric, check_sequence,
+    STREAM_METRIC, RPC_METRIC, WAGGLE_CATEGORY, WAGGLE_COMPONENT, WAGGLE_COMPONENTS, WAGGLE_IO,
+    WAGGLE_MESSAGES, add_p2p_fixture_metrics, add_waggle_fixture_metrics, check, check_p2p_metric,
+    check_sequence, check_waggle_metric, waggle_entry_increments, waggle_series,
 )
 from otlp import encode, decode, any_value, attributes
 
@@ -22,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 METRICS = {
     'eth.cl.gossip.io': 'By', 'eth.cl.gossip.messages': '{message}',
     'eth.cl.gossip.capture.dropped': '{message}', STREAM_METRIC: 'By', RPC_METRIC: 'By',
+    WAGGLE_IO: 'By', WAGGLE_MESSAGES: '{message}',
 }
 GOSSIP_ATTRIBUTES = {'eth.cl.gossip.category', 'eth.cl.gossip.representation', DIRECTION_ATTRIBUTE}
 REQUIRED_ATTRIBUTES = {
@@ -30,6 +33,8 @@ REQUIRED_ATTRIBUTES = {
     'eth.cl.gossip.capture.dropped': {DIRECTION_ATTRIBUTE},
     STREAM_METRIC: {DIRECTION_ATTRIBUTE},
     RPC_METRIC: {METHOD_ATTRIBUTE, DIRECTION_ATTRIBUTE},
+    WAGGLE_IO: {WAGGLE_CATEGORY, WAGGLE_COMPONENT, DIRECTION_ATTRIBUTE},
+    WAGGLE_MESSAGES: {WAGGLE_CATEGORY, DIRECTION_ATTRIBUTE},
 }
 
 
@@ -41,13 +46,15 @@ def check_metric_registry():
     assert members('eth.cl.gossip.representation') == {'complete_payload', 'partial_body', 'partial_metadata'}
     assert members(DIRECTION_ATTRIBUTE) == set(DIRECTIONS.values())
     assert members(METHOD_ATTRIBUTE) == RPC_METHODS
+    assert members(WAGGLE_CATEGORY) == {'aggregate'}
+    assert members(WAGGLE_COMPONENT) == set(WAGGLE_COMPONENTS)
     metrics = {g['metric_name']: g for g in groups if g['type'] == 'metric'}
     assert {name: g['unit'] for name, g in metrics.items()} == METRICS
     for name, g in metrics.items():
         assert g['instrument'] == 'counter', name
         required = {a['ref'] for a in g['attributes'] if a['requirement_level'] == 'required'}
         assert required == REQUIRED_ATTRIBUTES[name], name
-        if name in {STREAM_METRIC, RPC_METRIC}:
+        if name in {STREAM_METRIC, RPC_METRIC, WAGGLE_IO, WAGGLE_MESSAGES}:
             assert {a['ref'] for a in g['attributes']} == required, name
     return len(metrics)
 
@@ -169,6 +176,73 @@ def check_p2p_points(record, legacy):
     return len(malformed_labels) + len(malformed_fields) + 3
 
 
+def check_waggle_points(record, legacy):
+    # The inputs are decoder-exposed values, including a malformed inner field.
+    identity = {"object_id": b"id"}
+    cases = [
+        ({**identity, "pieces": b"abc"}, (3, 0, 2)),
+        ({**identity, "pieces_metadata": b"de"}, (0, 2, 2)),
+        ({**identity, "pieces_metadata": b"de", "pieces": b"abc"}, (3, 2, 2)),
+        ({**identity, "pieces_metadata": b"", "pieces": b""}, (0, 0, 2)),
+        (identity, (0, 0, 2)),
+        ({**identity, "pieces": b"\xff"}, (1, 0, 2)),
+        ({}, (0, 0, 0)),
+    ]
+    counts = [0, 0, 0]
+    entries = 0
+    for fields, expected in [*cases, cases[2]]:
+        lengths, entry_count = waggle_entry_increments(fields)
+        assert tuple(lengths.values()) == expected
+        counts = [total + value for total, value in zip(counts, lengths.values())]
+        entries += entry_count
+    assert counts == [10, 6, 14] and entries == 8
+    scope = ScopeMetrics()
+    add_waggle_fixture_metrics(scope, record, int(record["timestamp_unix_ns"]))
+    received = ScopeMetrics.FromString(scope.SerializeToString())
+    byte_metric, entry_metric = received.metrics
+    assert [len(metric.sum.data_points) for metric in received.metrics] == [6, 2]
+    for index, metric in enumerate(received.metrics):
+        check_waggle_metric(metric, record)
+        reject(check_waggle_metric, (metric, legacy), "Absent capability")
+        point = metric.sum.data_points[0]
+        point.as_int = 0
+        check_waggle_metric(metric, record)
+        point.as_int = 2**53 + 1
+        roundtrip = ScopeMetrics.FromString(received.SerializeToString()).metrics[index]
+        assert roundtrip.sum.data_points[0].as_int == 2**53 + 1
+        check_waggle_metric(metric, record)
+
+    inactive = deepcopy(record)
+    inactive["data"]["waggle_io"]["rx"]["status"] = "not_applicable"
+    inactive["data"]["waggle_io"]["tx"]["status"] = "not_exposed"
+    check(inactive)
+    assert waggle_series(inactive) == {WAGGLE_IO: [], WAGGLE_MESSAGES: []}
+    reject(check_waggle_metric, (byte_metric, inactive), "Unobserved capability")
+
+    for metric, extra in [(byte_metric, {WAGGLE_COMPONENT: "unknown"}),
+                          (entry_metric, {WAGGLE_COMPONENT: "pieces"}),
+                          (entry_metric, {WAGGLE_CATEGORY: "data_availability"}),
+                          (entry_metric, {DIRECTION_ATTRIBUTE: "inbound"})]:
+        mutated = deepcopy(metric)
+        point = mutated.sum.data_points[0]
+        labels = {field.key: field.value.string_value for field in point.attributes}
+        del point.attributes[:]
+        point.attributes.extend(attributes({**labels, **extra}))
+        reject(check_waggle_metric, (mutated, record), extra)
+    for field, value in (("as_double", 1), ("as_int", -1), ("start_time_unix_nano", 0)):
+        mutated = deepcopy(byte_metric)
+        setattr(mutated.sum.data_points[0], field, value)
+        reject(check_waggle_metric, (mutated, record), (field, value))
+
+    invalid = deepcopy(record)
+    invalid["data"]["waggle_io"]["category"] = "unknown"
+    reject(check, (invalid,), "Unknown Waggle category")
+    invalid = deepcopy(record)
+    del invalid["data"]["waggle_io"]["rx"]
+    reject(check, (invalid,), "Undeclared RX capability")
+    return "field and entry counts, exact sums, declared coverage and strict labels passed"
+
+
 def validate_bandwidth():
     Draft202012Validator.check_schema(SCHEMA)
     envelope = json.loads((ROOT / 'schemas/envelope.schema.json').read_text())
@@ -233,6 +307,7 @@ def validate_bandwidth():
     p2p_example = next(r for r in examples if 'stream_io' in r['data'] and 'rpc_io' in r['data'])
     p2p_contexts_rejected = check_p2p_contexts(p2p_example)
     p2p_points_rejected = check_p2p_points(p2p_example, examples[0])
+    waggle = check_waggle_points(p2p_example, examples[0])
     metrics = check_metric_registry()
     subprocess.run([sys.executable, str(ROOT / 'tools/build_bandwidth_registry.py'), '--check'], check=True)
     return {'examples': len(examples), 'valid_shapes': len(cases['valid']),
@@ -240,7 +315,7 @@ def validate_bandwidth():
             'valid_sequences': len(cases['valid_sequences']),
             'invalid_sequences_rejected': len(cases['invalid_sequences']),
             'protobuf_roundtrip_records': len(records), 'mixed_transport': 'passed',
-            'registered_metrics': metrics, 'invalid_p2p_contexts_rejected': p2p_contexts_rejected,
+            'registered_metrics': metrics, 'waggle': waggle, 'invalid_p2p_contexts_rejected': p2p_contexts_rejected,
             'invalid_p2p_points_rejected': p2p_points_rejected,
             'note': 'Fixture checks do not certify client hook placement or measured overhead.'}
 
