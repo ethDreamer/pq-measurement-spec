@@ -6216,7 +6216,7 @@
           "service_name": "example-client-bn"
         }
       ],
-      "expected_unresolved_contexts": 2
+      "expected_unresolved_contexts": 3
     }
   ],
   "invalid_sequences": [

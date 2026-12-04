@@ -5,6 +5,7 @@ from lifecycle import check_summary
 MAX_RECORDED_BITS = 2048
 PIECE_NOT_RETAINED = 2**32 - 1
 SUMMARY_EVENTS = {"pq.aggregate_processed", "pq.aggregate_publication"}
+RECEIVE_EVENTS = {"pq.aggregate_received", "pq.aggregate_receive_incomplete"}
 IDENTITY_FIELDS = {"gossipsub": "gossip_message_id", "waggle": "woof_header_root"}
 
 
@@ -58,15 +59,19 @@ def check_receive_progress(data, occurrence):
     if end["process_id"] == tracker:
         end_ns = int(end["mono_ns"])
         require(not times or times[-1] <= end_ns, "Piece progress follows receive closure")
-        if offsets:
-            last_piece_lower_ns = int(first["mono_ns"]) + max(offsets) * 1000
-            require(last_piece_lower_ns <= end_ns, "Piece offset follows readiness or receive closure")
+    if offsets:
+        last_piece_lower_ns = int(first["mono_ns"]) + max(offsets) * 1000
+        if "mono_ns" in ready:
+            require(last_piece_lower_ns <= int(ready["mono_ns"]) < last_piece_lower_ns + 1000,
+                    "Readiness disagrees with final retained piece offset")
+        elif occurrence["process_id"] == tracker:
+            require(last_piece_lower_ns <= int(occurrence["mono_ns"]), "Piece offset follows receive closure")
 
 
 def check_metadata(record):
     """Call after schema validation. Invalid cryptography is not a telemetry error."""
     event, data = record["event_name"], record["data"]
-    if event in {"pq.aggregate_received", "pq.aggregate_receive_incomplete"}:
+    if event in RECEIVE_EVENTS:
         occurrence = data["received"] if event == "pq.aggregate_received" else data["terminal"]
         require(record["timestamp_unix_ns"] == occurrence["unix_ns"], "Source event time differs from occurrence")
         if data["message"]["transport"] == "waggle":
@@ -157,7 +162,7 @@ def check_metadata_sequence(records):
     Neither is forced equal across observers. Unresolved refs stay unresolved.
     """
     contexts, receipts, messages, logical_records = {}, {}, {}, {}
-    missing_receipt_ids = unresolved_receipts = unresolved_contexts = 0
+    missing_receipt_ids = unresolved_receipts = 0
     for record in records:
         key = (record["process_id"], record["event_seq"])
         if key in logical_records:
@@ -172,10 +177,14 @@ def check_metadata_sequence(records):
     def resolve(record):
         return contexts.get((record["process_id"], record["context_id"]))
 
+    context_events = RECEIVE_EVENTS | SUMMARY_EVENTS
+    unresolved_contexts = sum(
+        row["event_name"] in context_events and resolve(row) is None for row in logical_records.values()
+    )
     received_keys, tracker_closures = set(), set()
     for record in logical_records.values():
         event, data = record["event_name"], record["data"]
-        if event not in {"pq.aggregate_received", "pq.aggregate_receive_incomplete"}:
+        if event not in RECEIVE_EVENTS:
             continue
         check_metadata(record)
         context = resolve(record)
@@ -236,8 +245,6 @@ def check_metadata_sequence(records):
                                   [received, data["usable"]])
                 else:
                     unresolved_receipts += 1
-        if context is None:
-            unresolved_contexts += 1
         if data["metadata_status"] != "decoded" or identity is None:
             continue
         immutable = {k: v for k, v in data["vote"].items() if k != "committee"}

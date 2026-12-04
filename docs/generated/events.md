@@ -258,7 +258,7 @@ Immutable chain, implementation, clock/hook and deployment context.
 | `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
 | `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
-| `pq.aggregate_transports` | `any` | required | Effective aggregate identity rules and capture hooks by transport. |
+| `pq.aggregate_transports` | `any` | required | Effective aggregate identity rules, capture hooks and applicable dissemination policy by transport. |
 | `pq.client_commit` | `string` | required | Client commit; exact meaning is defined per event in the PQ contract. |
 | `pq.effective_prover_threads` | `int` | opt_in | Effective prover threads; exact meaning is defined per event in the PQ contract. |
 | `pq.genesis_root` | `string` | required | Genesis root; exact meaning is defined per event in the PQ contract. |

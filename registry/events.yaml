@@ -62,7 +62,7 @@ groups:
       Weaver's type check alone is insufficient.
   - id: pq.aggregate_transports
     type: any
-    brief: Effective aggregate identity rules and capture hooks by transport.
+    brief: Effective aggregate identity rules, capture hooks and applicable dissemination policy by transport.
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.

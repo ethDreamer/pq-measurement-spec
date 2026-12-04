@@ -3607,8 +3607,7 @@
       "type": "object",
       "properties": {
         "identity_rule": {
-          "type": "string",
-          "minLength": 1
+          "const": "woof-aggregate-id-v1"
         },
         "receipt": {
           "type": "object",
@@ -3769,6 +3768,9 @@
               }
             }
           ]
+        },
+        "dissemination_policy": {
+          "$ref": "#/$defs/waggle_dissemination_policy"
         }
       },
       "required": [
@@ -3777,7 +3779,8 @@
         "incomplete_receive",
         "publish",
         "reconstruction",
-        "piece_progress"
+        "piece_progress",
+        "dissemination_policy"
       ],
       "additionalProperties": false
     },
@@ -3837,6 +3840,41 @@
         "piece_offsets_us"
       ],
       "additionalProperties": false
+    },
+    "waggle_dissemination_policy": {
+      "type": "object",
+      "properties": {
+        "push_phase_ms": {
+          "$ref": "#/$defs/waggle_policy_duration_ms"
+        },
+        "request_delay_ms": {
+          "$ref": "#/$defs/waggle_policy_duration_ms"
+        }
+      },
+      "required": [
+        "push_phase_ms",
+        "request_delay_ms"
+      ],
+      "additionalProperties": false
+    },
+    "waggle_policy_duration_ms": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "const": {
+            "missing": "not_exposed"
+          }
+        },
+        {
+          "const": {
+            "missing": "not_applicable"
+          }
+        }
+      ]
     }
   },
   "allOf": [

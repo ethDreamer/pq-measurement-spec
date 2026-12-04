@@ -1,6 +1,6 @@
 {
   "pq_lifecycle": "scoped outcomes, receipt gaps, publication states and version dispatch passed",
-  "waggle": "typed identity, native publication, readiness, sampled progress and real receipt retries passed",
+  "waggle": "canonical identity, effective policy, context coverage, readiness precision and receipt retries passed",
   "failure_excerpt_execution": "passed",
   "duty_timing": {
     "valid_cases": 14,

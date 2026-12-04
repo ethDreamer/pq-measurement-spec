@@ -1178,7 +1178,7 @@
       "unavailable": [],
       "aggregate_transports": {
         "waggle": {
-          "identity_rule": "fixture-woof-unsigned-header-root-v1",
+          "identity_rule": "woof-aggregate-id-v1",
           "receipt": {
             "code_location": "fixture:reconstruction_complete",
             "decompression": "before",
@@ -1203,6 +1203,10 @@
             "code_location": "fixture:header_and_chunk_retained",
             "sampling_policy": "Fixture cohort, all receive trackers selected at creation.",
             "format": "woof_all_64_v1"
+          },
+          "dissemination_policy": {
+            "push_phase_ms": 250,
+            "request_delay_ms": 100
           }
         }
       }
@@ -1223,7 +1227,7 @@
       "genesis_root": "0x1111111111111111111111111111111111111111111111111111111111111111",
       "genesis_unix_ns": "1799988000000000000",
       "slot_ns": "12000000000",
-      "client_commit": "example-client-commit",
+      "client_commit": "example-other-client-commit",
       "prover_revision": "example-prover-revision",
       "proof_parameters": {
         "log_inverse_rate": 2
@@ -1232,7 +1236,7 @@
       "metrics_node_ref": "node-b",
       "effective_prover_threads": 8,
       "schedule_ref": "deployment/schedule",
-      "instrumentation_revision": "example-instrumentation",
+      "instrumentation_revision": "example-other-instrumentation",
       "hooks": {
         "validation_start": "example:validation_worker_entry",
         "validation_finish": "example:validation_result",
@@ -1248,7 +1252,7 @@
       "unavailable": [],
       "aggregate_transports": {
         "waggle": {
-          "identity_rule": "fixture-woof-unsigned-header-root-v1",
+          "identity_rule": "woof-aggregate-id-v1",
           "receipt": {
             "code_location": "fixture:reconstruction_complete",
             "decompression": "before",
@@ -1273,11 +1277,15 @@
             "code_location": "fixture:header_and_chunk_retained",
             "sampling_policy": "Fixture cohort, all receive trackers selected at creation.",
             "format": "woof_all_64_v1"
+          },
+          "dissemination_policy": {
+            "push_phase_ms": 250,
+            "request_delay_ms": 100
           }
         }
       }
     },
-    "service_name": "example-client-bn"
+    "service_name": "example-other-client-bn"
   },
   {
     "schema_version": "eth.telemetry/0.6",
@@ -1480,7 +1488,7 @@
         ]
       }
     },
-    "service_name": "example-client-bn"
+    "service_name": "example-other-client-bn"
   },
   {
     "schema_version": "eth.telemetry/0.6",
@@ -1597,7 +1605,7 @@
         ]
       }
     },
-    "service_name": "example-client-bn"
+    "service_name": "example-other-client-bn"
   },
   {
     "schema_version": "eth.telemetry/0.6",
@@ -1691,7 +1699,7 @@
         }
       }
     },
-    "service_name": "example-client-bn"
+    "service_name": "example-other-client-bn"
   },
   {
     "schema_version": "eth.telemetry/0.6",
@@ -1783,6 +1791,6 @@
         }
       }
     },
-    "service_name": "example-client-bn"
+    "service_name": "example-other-client-bn"
   }
 ]

@@ -53,7 +53,7 @@ FIELD_BRIEFS = {
     "ready": "Result installation for its consumer, or an explicit missing reason.",
     "terminal": "Actual terminal observation timestamp.",
     "message": "Full topic and typed native aggregate identity, or pre-publication identity absence.",
-    "aggregate_transports": "Effective aggregate identity rules and capture hooks by transport.",
+    "aggregate_transports": "Effective aggregate identity rules, capture hooks and applicable dissemination policy by transport.",
     "origin_dispatch": "First accepted origin peer-queue handoff, or explicit gap.",
     "tracking": "Process-qualified native receive tracker lifetime reference.",
     "reconstruction_ready": "First availability of the retained validated signed header and reconstruction inputs, or explicit gap.",

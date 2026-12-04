@@ -307,10 +307,22 @@ def check_lifecycle(examples, shapes, validator):
 
 def check_waggle(examples, validator, conformance):
     """Exercise native identity, boundary ordering and real receipt references."""
+    def verify_variant(record):
+        validator.validate(record)
+        check_metadata(record)
+        wire = ExportLogsServiceRequest.FromString(encode([record]).SerializeToString())
+        assert decode(wire) == [record]
+
+
+    def shift_point(point, nanoseconds):
+        return {**point, **{key: str(int(point[key]) + nanoseconds) for key in ("mono_ns", "unix_ns")}}
+
     records = [row for row in examples if row["context_id"].startswith("woof-")]
     origin, receiver, published, incomplete, received, processed, retry = records
     message = received["data"]["message"]
     identity = aggregate_key(receiver["data"], message)
+    assert origin["data"]["client_commit"] != receiver["data"]["client_commit"]
+    assert origin["service_name"] != receiver["service_name"]
     assert identity == aggregate_key(origin["data"], published["data"]["message"])
     assert aggregate_key(receiver["data"], {**message, "slot": message["slot"] + 1}) != identity
     assert aggregate_key(receiver["data"], {**message, "aggregator_index": 0}) != identity
@@ -318,14 +330,39 @@ def check_waggle(examples, validator, conformance):
         "message_keys": 1, "unresolved_receipts": 0,
         "unresolved_contexts": 0, "missing_receipt_ids": 0,
     }
-    alternate_rule = copy.deepcopy(receiver["data"])
-    alternate_rule["aggregate_transports"]["waggle"]["identity_rule"] = "alternate-rule"
-    assert aggregate_key(alternate_rule, message) != identity
+    alternate_rule = copy.deepcopy(receiver)
+    alternate_rule["data"]["aggregate_transports"]["waggle"]["identity_rule"] = "woof-aggregate-id-v2"
+    # This receiver accepts registered v1 records. The join includes the rule so a
+    # separately registered future rule can never alias a v1 object.
+    assert not validator.is_valid(alternate_rule)
+    assert aggregate_key(alternate_rule["data"], message) != identity
+    assert receiver["data"]["aggregate_transports"]["waggle"]["identity_rule"] == "woof-aggregate-id-v1"
     gossip_context = copy.deepcopy(receiver["data"])
-    gossip_context["aggregate_transports"]["gossipsub"] = gossip_context["aggregate_transports"]["waggle"]
+    gossip_context["aggregate_transports"]["gossipsub"] = {"identity_rule": "woof-aggregate-id-v1"}
     gossip_message = {"topic": message["topic"], "transport": "gossipsub",
                       "gossip_message_id": message["woof_header_root"]}
     assert aggregate_key(gossip_context, gossip_message) != identity
+    alternate_policy = copy.deepcopy(receiver)
+    policy = alternate_policy["data"]["aggregate_transports"]["waggle"]["dissemination_policy"]
+    policy.update(push_phase_ms=0, request_delay_ms=0)
+    verify_variant(alternate_policy)
+    assert aggregate_key(alternate_policy["data"], message) == identity
+    assert check_metadata_sequence([alternate_policy if row is receiver else row for row in records])["message_keys"] == 1
+    for value in ({"missing": "not_exposed"}, {"missing": "not_applicable"}, 2**32 - 1):
+        policy["request_delay_ms"] = value
+        verify_variant(alternate_policy)
+    for value in (-1, 2**32, "0", 1.5, {"missing": "unknown"}, None):
+        policy["request_delay_ms"] = value
+        assert not validator.is_valid(alternate_policy)
+    del policy["request_delay_ms"]
+    assert not validator.is_valid(alternate_policy)
+
+    assert check_metadata_sequence([received])["unresolved_contexts"] == 1
+    assert check_metadata_sequence([incomplete])["unresolved_contexts"] == 1
+    missing_contexts = [incomplete, received, incomplete, received, processed, published, processed]
+    assert check_metadata_sequence(missing_contexts)["unresolved_contexts"] == 4
+    assert check_metadata_sequence([*missing_contexts, receiver])["unresolved_contexts"] == 1
+    assert check_metadata_sequence([*missing_contexts, receiver, origin])["unresolved_contexts"] == 0
 
     expected = next(case for case in conformance["positive"] if case["name"] == "waggle_complete_delivery")
     for event, count in (
@@ -361,11 +398,6 @@ def check_waggle(examples, validator, conformance):
     )
     validator.validate(dispatch_first)
     check_metadata(dispatch_first)
-    def verify_variant(record):
-        validator.validate(record)
-        check_metadata(record)
-        wire = ExportLogsServiceRequest.FromString(encode([record]).SerializeToString())
-        assert decode(wire) == [record]
 
     expired = copy.deepcopy(incomplete)
     expired["data"].update(outcome="expired", reason="timeout",
@@ -384,6 +416,19 @@ def check_waggle(examples, validator, conformance):
     partial_progress["piece_offsets_us"][9] = 0
     partial_progress["piece_offsets_us"][16] = 0
     verify_variant(partial)
+    simultaneous = copy.deepcopy(received)
+    progress = simultaneous["data"]["waggle_progress"]
+    progress["piece_offsets_us"] = [0] * 64
+    progress["header_ready"] = progress["first_valid_piece"]
+    simultaneous["data"]["reconstruction_ready"] = progress["first_valid_piece"]
+    verify_variant(simultaneous)
+    rounded = copy.deepcopy(received)
+    rounded["data"]["reconstruction_ready"] = shift_point(received["data"]["reconstruction_ready"], 999)
+    rounded["data"]["waggle_progress"]["header_ready"] = {"missing": "not_exposed"}
+    verify_variant(rounded)
+    unknown_ready = copy.deepcopy(incomplete)
+    unknown_ready["data"]["reconstruction_ready"] = {"missing": "not_exposed"}
+    verify_variant(unknown_ready)
     unsampled = copy.deepcopy(incomplete)
     del unsampled["data"]["waggle_progress"]
     verify_variant(unsampled)
@@ -461,7 +506,21 @@ def check_waggle(examples, validator, conformance):
     reject(received, missing_piece, "requires all indexed pieces")
     late_piece = copy.deepcopy(incomplete)
     late_piece["data"]["waggle_progress"]["piece_offsets_us"][17] += 1
-    reject(incomplete, late_piece, "offset follows readiness")
+    reject(incomplete, late_piece, "disagrees with final retained piece offset")
+    falsely_simultaneous = copy.deepcopy(received)
+    falsely_simultaneous["data"]["waggle_progress"]["piece_offsets_us"] = [0] * 64
+    reject(received, falsely_simultaneous, "disagrees with final retained piece offset")
+    delayed_ready = copy.deepcopy(rounded)
+    delayed_ready["data"]["reconstruction_ready"] = shift_point(received["data"]["reconstruction_ready"], 1000)
+    reject(received, delayed_ready, "disagrees with final retained piece offset")
+    late_header = copy.deepcopy(received)
+    late_header["data"]["waggle_progress"]["header_ready"] = shift_point(
+        received["data"]["waggle_progress"]["first_valid_piece"], 1,
+    )
+    reject(received, late_header, "Reversed piece progress boundaries")
+    wrong_clock = copy.deepcopy(received)
+    wrong_clock["data"]["waggle_progress"]["first_valid_piece"]["process_id"] = origin["process_id"]
+    reject(received, wrong_clock, "Piece progress clock is not the tracker")
     missing_header = copy.deepcopy(received)
     missing_header["data"]["waggle_progress"]["header_ready"] = {"missing": "not_reached"}
     reject(received, missing_header, "require a validated header")
@@ -480,7 +539,7 @@ def check_waggle(examples, validator, conformance):
     guessed_size = copy.deepcopy(processed)
     guessed_size["data"]["sizes"]["compressed_payload_bytes"] = 100
     reject(processed, guessed_size, "no whole GossipSub compressed_payload_bytes")
-    return "typed identity, native publication, readiness, sampled progress and real receipt retries passed"
+    return "canonical identity, effective policy, context coverage, readiness precision and receipt retries passed"
 
 
 if __name__ == "__main__":
