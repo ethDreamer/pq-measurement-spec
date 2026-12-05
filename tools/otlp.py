@@ -10,7 +10,7 @@ PQ_EVENTS = {"pq." + n for n in (
     "validation_batch", "operation_admitted", "operation_completed", "duty_scheduled",
     "duty_completed", "aggregate_traffic",
 )}
-BANDWIDTH_EVENTS = {"eth.cl.traffic_context"}
+BANDWIDTH_EVENTS = {"eth.cl.traffic_context", "eth.cl.traffic_object_bytes"}
 
 def payload_prefix(name):
     if name in BANDWIDTH_EVENTS:
@@ -109,7 +109,7 @@ def encode(records, display_body=None):
         resource.resource.attributes.extend(attributes({wire: record[key] for key, wire in RESOURCE.items()}))
         scope = resource.scope_logs.add()
         scope.scope.name = "eth.telemetry.spec.fixtures"
-        scope.scope.version = "0.12.0"
+        scope.scope.version = "0.13.0"
         log = scope.log_records.add()
         log.event_name = record["event_name"]
         log.time_unix_nano = int(record["timestamp_unix_ns"])

@@ -17,10 +17,13 @@
     "invalid_sequences_rejected": 2,
     "protobuf_roundtrip_records": 5,
     "mixed_transport": "passed",
-    "registered_metrics": 7,
+    "registered_metrics": 10,
     "waggle": "field and entry counts, exact sums, declared coverage and strict labels passed",
     "invalid_p2p_contexts_rejected": 11,
     "invalid_p2p_points_rejected": 19,
+    "protocol_io": "Optional directional coverage, strict labels, accepted prefixes and RX settlement passed",
+    "object_byte_records_roundtripped": 10,
+    "object_bytes": "Window coverage, loss, retries, horizon, clock steps, restarts, exact integers and aliased identity passed",
     "note": "Fixture checks do not certify client hook placement or measured overhead."
   },
   "selector_contract": {
@@ -28,7 +31,7 @@
     "invalid_cases_rejected": 17,
     "pq_events": 11,
     "cl_events": 5,
-    "bandwidth_events": 1,
+    "bandwidth_events": 2,
     "native_stages_selected_by_cl": true
   },
   "cl_readiness": {

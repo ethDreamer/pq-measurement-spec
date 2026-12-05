@@ -1,13 +1,13 @@
 # Ethereum telemetry measurements
 
-The specification defines OpenTelemetry measurements for PQ Gasper, consensus-object timing and optional gossip and P2P bandwidth accounting. Event records use wire version `eth.telemetry/0.6`. The [community registry](registry/) is version 0.12.0.
+The specification defines OpenTelemetry measurements for PQ Gasper, consensus-object timing and optional gossip and P2P bandwidth accounting. Event records use wire version `eth.telemetry/0.6`. The [community registry](registry/) is version 0.13.0.
 
 | Specification | Schemas and checks |
 | --- | --- |
 | [Shared event envelope, identity and export](spec/common.md) | [Envelope schema](schemas/envelope.schema.json) |
 | [PQ measurements](spec/pq.md) and [analysis requirements](spec/pq-requirements.md) | [PQ schema](schemas/pq.schema.json) |
 | [CL object lifecycle](spec/cl.md) and [native stages](spec/cl-stages.md) | [CL schema](schemas/cl.schema.json) |
-| [Optional bandwidth profile](spec/bandwidth.md) | [Traffic-context schema](schemas/bandwidth.schema.json) and [metric definitions](registry/bandwidth_metrics.yaml) |
+| [Optional bandwidth profile](spec/bandwidth.md) | [Traffic event schema](schemas/bandwidth.schema.json) and [metric definitions](registry/bandwidth_metrics.yaml) |
 | [Exporter health](spec/exporter-health.md) | [Acceptance scenarios](spec/exporter-health.md#compatibility-and-conformance) |
 
 - [Implementation checklists](guides/implementing-cl.md) cover CL object timing, [native readiness](guides/implementing-cl.md#native-readiness-hooks) and [bandwidth hooks](guides/implementing-bandwidth.md).

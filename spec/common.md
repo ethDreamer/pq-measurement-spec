@@ -71,7 +71,7 @@ Use a case-sensitive, comma-separated list of registered selectors with no white
 | --- | --- |
 | `pq` | All applicable [PQ events](pq.md). |
 | `cl` | All five [CL object events](cl.md), including [native stage results](cl-stages.md). |
-| `bandwidth` | The [traffic-context event and bandwidth metrics](bandwidth.md). |
+| `bandwidth` | The [traffic context and enabled optional bandwidth signals](bandwidth.md). |
 
 Use `pq,cl,bandwidth` for all three. Omission disables the measurement hooks and export. Specify the option at most once. Duplicate option occurrences, empty values/items, unknown selectors and wildcards are startup configuration errors. Repeated selectors in one list are idempotent. Each supported family requires explicit enablement. Future registered families can reuse the envelope.
 
@@ -133,7 +133,7 @@ Dispatch by exact event name and wire version to the matching schema before acce
 | --- | --- | --- |
 | Registered PQ events | `pq.` | [PQ](../schemas/pq.schema.json) |
 | CL object lifecycle and native stages | `eth.cl.` | [CL](../schemas/cl.schema.json) |
-| `eth.cl.traffic_context` | `eth.cl.traffic.` | [Traffic context](../schemas/bandwidth.schema.json) |
+| `eth.cl.traffic_context`, `eth.cl.traffic_object_bytes` | `eth.cl.traffic.` | [Bandwidth](../schemas/bandwidth.schema.json) |
 
 Use a documented instrumentation scope name/version. Register future families before enablement.
 

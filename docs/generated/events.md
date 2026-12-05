@@ -114,7 +114,7 @@ Actual native import, data-availability or EL result. Import and data-availabili
 
 ## `eth.cl.traffic_context`
 
-Immutable traffic coverage, hook and encoding context for the bandwidth profile metrics.
+Immutable traffic coverage, hook and encoding context for the bandwidth profile.
 
 | Attribute | Type | Presence | Meaning |
 | --- | --- | --- | --- |
@@ -126,11 +126,30 @@ Immutable traffic coverage, hook and encoding context for the bandwidth profile 
 | `eth.cl.traffic.instrumentation_revision` | `string` | required | Instrumentation revision; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
 | `eth.cl.traffic.network` | `string` | required | Network; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
 | `eth.cl.traffic.network_library_revision` | `string` | required | Network library revision; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
+| `eth.cl.traffic.protocol_io` | `any` | opt_in | Optional post-negotiation byte totals, topic partitions and native object accounting by protocol and direction. |
 | `eth.cl.traffic.rpc_io` | `any` | opt_in | Hook placement and per-method coverage for consensus peer Req/Resp bytes. |
 | `eth.cl.traffic.slot_duration_ns` | `string` | required | Slot duration ns; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
 | `eth.cl.traffic.stream_io` | `any` | opt_in | Per-direction capability and hook placement for total P2P stream bytes. |
 | `eth.cl.traffic.subscription_config_ref` | `string` | required | Subscription config ref; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
 | `eth.cl.traffic.waggle_io` | `any` | opt_in | Per-direction capability and hooks for encoded Waggle aggregate fields and entries. |
+| `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
+| `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
+| `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
+| `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
+
+## `eth.cl.traffic_object_bytes`
+
+Indexed native object byte batch or coverage seal for one bounded I/O window.
+
+| Attribute | Type | Presence | Meaning |
+| --- | --- | --- | --- |
+| `eth.cl.traffic.batch` | `any` | opt_in | Indexed batch of up to 64 native object byte deltas or verified aliases. |
+| `eth.cl.traffic.clock_uncertain_since_unix_ns` | `string` | opt_in | Earliest potentially affected UTC bound for a clock discontinuity. Zero leaves the lower bound open. |
+| `eth.cl.traffic.direction` | `string` | required | Direction; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
+| `eth.cl.traffic.protocol` | `string` | required | Protocol; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
+| `eth.cl.traffic.seal` | `any` | opt_in | Window coverage and expected batch count, including zero for idle windows. |
+| `eth.cl.traffic.window_end_unix_ns` | `string` | required | Window end unix ns; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
+| `eth.cl.traffic.window_start_unix_ns` | `string` | required | Window start unix ns; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json. |
 | `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
 | `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |

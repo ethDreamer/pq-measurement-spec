@@ -13,11 +13,12 @@ from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportM
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2_grpc import MetricsServiceStub
 from opentelemetry.proto.metrics.v1.metrics_pb2 import AGGREGATION_TEMPORALITY_CUMULATIVE
 from bandwidth import (
-    DIRECTION_ATTRIBUTE, RPC_METRIC, WAGGLE_COMPONENT, WAGGLE_IO,
+    DIRECTION_ATTRIBUTE, PROTOCOL_ATTRIBUTE, PROTOCOL_METRIC, RPC_METRIC, WAGGLE_COMPONENT, WAGGLE_IO,
     add_p2p_fixture_metrics, add_waggle_fixture_metrics,
 )
 from otlp import encode, attributes
 from validate import read, validate
+from validate_bandwidth import protocol_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 NEGATIVE_LOG_TARGETS = {
@@ -27,11 +28,13 @@ NEGATIVE_LOG_TARGETS = {
     "cl-receipt": ("eth.cl.object_received", "eth.cl.received"),
     "cl-stage": ("eth.cl.object_stage", "eth.cl.observed"),
     "bandwidth": ("eth.cl.traffic_context", "eth.cl.traffic.descriptors"),
+    "object-bytes": ("eth.cl.traffic_object_bytes", "eth.cl.traffic.window_end_unix_ns"),
 }
 NEGATIVE_METRIC_TARGETS = {
     "gossip-metric": ("eth.cl.gossip.io", DIRECTION_ATTRIBUTE),
     "rpc-metric": (RPC_METRIC, DIRECTION_ATTRIBUTE),
     "waggle-metric": (WAGGLE_IO, WAGGLE_COMPONENT),
+    "protocol-metric": (PROTOCOL_METRIC, PROTOCOL_ATTRIBUTE),
 }
 
 
@@ -91,7 +94,11 @@ def main():
     records += read("tests/fixtures/cl/examples.json") + [c["record"] for c in read("tests/fixtures/cl/conformance.json")["valid"]]
     records += [r for r in read("tests/fixtures/cl-readiness/examples.json") if r["event_name"] == "eth.cl.object_stage"]
     records += list(read("tests/fixtures/cl/lifecycle.json").values())
-    records += read("tests/fixtures/bandwidth/examples.json") + [c["record"] for c in read("tests/fixtures/bandwidth/conformance.json")["valid"]]
+    bandwidth = read("tests/fixtures/bandwidth/examples.json")
+    base = next(r for r in bandwidth if {"rpc_io", "waggle_io"} <= r["data"].keys())
+    bandwidth_record, protocol = protocol_fixture(base)
+    records += bandwidth + [c["record"] for c in read("tests/fixtures/bandwidth/conformance.json")["valid"]]
+    records += [bandwidth_record, *protocol["object_records"]]
     grpc_port, admin_port = free_port(), free_port()
     while grpc_port == admin_port:
         admin_port = free_port()
@@ -121,7 +128,6 @@ def main():
                 )
                 index = next(i for i, a in enumerate(record.attributes) if a.key == required_key)
                 del record.attributes[index]
-            bandwidth_record = next(r for r in records if r["event_name"] == "eth.cl.traffic_context" and {"rpc_io", "waggle_io"} <= r["data"].keys())
             metrics = bandwidth_metrics(bandwidth_record)
             if args.negative and args.negative_target in NEGATIVE_METRIC_TARGETS:
                 metric_name, required_key = NEGATIVE_METRIC_TARGETS[args.negative_target]

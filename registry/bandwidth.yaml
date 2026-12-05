@@ -1,7 +1,7 @@
 groups:
 - id: registry.eth_cl_traffic
   type: attribute_group
-  brief: Bounded bandwidth traffic-context attributes.
+  brief: Bounded bandwidth event attributes.
   stability: development
   attributes:
   - id: eth.cl.traffic.network
@@ -82,10 +82,55 @@ groups:
     type: any
     brief: Per-direction capability and hooks for encoded Waggle aggregate fields and entries.
     stability: development
+  - id: eth.cl.traffic.protocol_io
+    type: any
+    brief: Optional post-negotiation byte totals, topic partitions and native object accounting by protocol and
+      direction.
+    stability: development
+  - id: eth.cl.traffic.protocol
+    type: string
+    brief: Protocol; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.direction
+    type: string
+    brief: Direction; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.window_start_unix_ns
+    type: string
+    brief: Window start unix ns; exact nested constraints and accounting semantics are defined in spec/bandwidth.md
+      and schemas/bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.window_end_unix_ns
+    type: string
+    brief: Window end unix ns; exact nested constraints and accounting semantics are defined in spec/bandwidth.md
+      and schemas/bandwidth.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.clock_uncertain_since_unix_ns
+    type: string
+    brief: Earliest potentially affected UTC bound for a clock discontinuity. Zero leaves the lower bound open.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.traffic.batch
+    type: any
+    brief: Indexed batch of up to 64 native object byte deltas or verified aliases.
+    stability: development
+  - id: eth.cl.traffic.seal
+    type: any
+    brief: Window coverage and expected batch count, including zero for idle windows.
+    stability: development
 - id: event.eth.cl.traffic_context
   type: event
   name: eth.cl.traffic_context
-  brief: Immutable traffic coverage, hook and encoding context for the bandwidth profile metrics.
+  brief: Immutable traffic coverage, hook and encoding context for the bandwidth profile.
   stability: development
   attributes:
   - ref: eth.telemetry.schema_version
@@ -121,5 +166,36 @@ groups:
   - ref: eth.cl.traffic.rpc_io
     requirement_level: opt_in
   - ref: eth.cl.traffic.waggle_io
+    requirement_level: opt_in
+  - ref: eth.cl.traffic.protocol_io
+    requirement_level: opt_in
+  note: Optional bandwidth selector. JSON Schema and semantic validation remain required.
+- id: event.eth.cl.traffic_object_bytes
+  type: event
+  name: eth.cl.traffic_object_bytes
+  brief: Indexed native object byte batch or coverage seal for one bounded I/O window.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.cl.traffic.protocol
+    requirement_level: required
+  - ref: eth.cl.traffic.direction
+    requirement_level: required
+  - ref: eth.cl.traffic.window_start_unix_ns
+    requirement_level: required
+  - ref: eth.cl.traffic.window_end_unix_ns
+    requirement_level: required
+  - ref: eth.cl.traffic.clock_uncertain_since_unix_ns
+    requirement_level: opt_in
+  - ref: eth.cl.traffic.batch
+    requirement_level: opt_in
+  - ref: eth.cl.traffic.seal
     requirement_level: opt_in
   note: Optional bandwidth selector. JSON Schema and semantic validation remain required.

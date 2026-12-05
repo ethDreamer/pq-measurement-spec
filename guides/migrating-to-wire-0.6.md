@@ -12,4 +12,6 @@ Deploy receiver support before producer rollout. Dispatch by exact event name an
 
 Verify both wire versions through receiver routes and storage. Store the typed aggregate identity, per-transport context and incomplete receive record with full evidence. Exercise a same-rule mixed-version GossipSub join, a distinct Waggle join, an incompatible-rule rejection, and out-of-order receipt context and retry references. Upgrade emitters across their selected families, announce contexts, and retain both receiver versions through backlog and retry intervals.
 
+Registry 0.13.0 adds optional selected-protocol metrics, a `protocol_io` context field and `eth.cl.traffic_object_bytes` under wire 0.6. A new receiver still accepts earlier 0.6 messages. Strict readers of the earlier registry can reject the extended context or discard the new event and metric names. Upgrade exact-name routing, validation, storage and query support before enabling the new fields or signals.
+
 For the earlier transition, see the [wire 0.5 migration guide](migrating-to-wire-0.5.md).

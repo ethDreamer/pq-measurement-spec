@@ -21,4 +21,11 @@ Verify the actual client and networking library revisions when choosing [bandwid
 - For method attribution, bind the registered method once on the selected Req/Resp stream and observe the actual I/O under its framer. Test both initiator roles, partial operations with later failures, and buffered sends. With lazy negotiation, a successful call into an upper buffer may precede acceptance of its first RPC bytes at the stream boundary. Keep negotiation bytes out of method counts and declare directions with unverifiable prefixes unavailable.
 - Share process resource identity with the existing gossip counters. Start each instrument's accounting epoch at its zero baseline. At 100 ms, the two total-stream directions add up to 72,000 points per node-hour. The 34 method-direction series add up to 1,224,000.
 
+## Optional protocol and object bytes
+
+- Observe both stream roles at the selected I/O boundary. Preserve positive counts across a later failure and carry the wrapper through any codec transition. Exercise vectored I/O and unaccepted queues. Attach Waggle totals at the carrier boundary for all active strategies and check WOOF object attribution independently.
+- For an observed partition, preserve the original field spans. Test partial TX and RX read-ahead, duplicate or unsupported fields, mixed full topics, maintenance, alternate stream roles and bounded ID provenance. Verify settled totals before interpreting a remainder.
+- For aggregate TX only, carry the existing native ID with the encoded frame and intersect its owned spans with successful write prefixes. Declare other paths separately. Use a bounded accumulator and async logger for indexed batches and coverage seals. Test a capped queue, a stalled collector and a restart through the declared cohort deadline.
+- Keep publication, receipt and verified identity hooks independent of accounting closure. Verify that late aliases resolve earlier native rows, and check DA root and index evidence before merging complete and partial forms.
+
 Run the [client conformance and pilot tests](../spec/bandwidth.md#required-conformance-and-pilot-tests) and verify the actual metric and context data in [ingestion](ingestion.md#optional-bandwidth-profile).

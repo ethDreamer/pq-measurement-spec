@@ -269,3 +269,134 @@ groups:
   - ref: network.io.direction
     requirement_level: required
   note: Optional bandwidth capability. Cumulative temporality. One increment per entry, including a combined entry.
+- id: registry.eth_cl_p2p_protocol
+  type: attribute_group
+  brief: Bounded post-negotiation dissemination accounting attributes.
+  stability: development
+  attributes:
+  - id: eth.cl.p2p.protocol.family
+    type:
+      members:
+      - id: gossipsub
+        value: gossipsub
+        brief: Registered negotiated MeshSub protocols.
+        stability: development
+      - id: waggle
+        value: waggle
+        brief: Registered negotiated Waggle protocol.
+        stability: development
+    brief: Selected dissemination protocol family.
+    stability: development
+  - id: eth.cl.p2p.protocol.category
+    type:
+      members:
+      - id: attestation
+        value: attestation
+        brief: Individual attestation topics.
+        stability: development
+      - id: aggregate
+        value: aggregate
+        brief: Aggregate-and-proof dissemination.
+        stability: development
+      - id: beacon_block
+        value: beacon_block
+        brief: Beacon-block topics.
+        stability: development
+      - id: execution_payload_envelope
+        value: execution_payload_envelope
+        brief: Execution-payload-envelope topics.
+        stability: development
+      - id: data_availability
+        value: data_availability
+        brief: Complete or partial DA topics.
+        stability: development
+      - id: other_cl_gossip
+        value: other_cl_gossip
+        brief: Other registered CL gossip topics.
+        stability: development
+      - id: ptc
+        value: ptc
+        brief: Payload Timeliness Committee attestation topic.
+        stability: development
+      - id: proposer_preferences
+        value: proposer_preferences
+        brief: Proposer preferences topic.
+        stability: development
+    brief: Fixed category of the span's established topic owner.
+    stability: development
+  - id: eth.cl.p2p.protocol.remainder
+    type:
+      members:
+      - id: shared_framing
+        value: shared_framing
+        brief: Framing with established shared or protocol-only scope.
+        stability: development
+      - id: unresolved_topic
+        value: unresolved_topic
+        brief: Recognized topic-bearing or reference control bytes with unresolved ownership.
+        stability: development
+      - id: uncovered_topic
+        value: uncovered_topic
+        brief: Established topic in a category without observed coverage.
+        stability: development
+      - id: protocol_control
+        value: protocol_control
+        brief: Known protocol-wide control with no topic.
+        stability: development
+      - id: unknown_field
+        value: unknown_field
+        brief: Complete unsupported wire field.
+        stability: development
+      - id: unclassified_io
+        value: unclassified_io
+        brief: Bytes terminally abandoned by normal framing or decoding.
+        stability: development
+      - id: capture_loss
+        value: capture_loss
+        brief: Bytes for which the instrumentation lost classification.
+        stability: development
+    brief: Disjoint reason a settled span has no exported topic category attribution.
+    stability: development
+- id: metric.eth.cl.p2p.protocol.io
+  type: metric
+  metric_name: eth.cl.p2p.protocol.io
+  brief: Positive accepted plaintext I/O prefixes on a selected dissemination protocol.
+  instrument: counter
+  unit: By
+  stability: development
+  attributes:
+  - ref: eth.cl.p2p.protocol.family
+    requirement_level: required
+  - ref: network.io.direction
+    requirement_level: required
+  note: Optional directional bandwidth capability. Cumulative temporality. Excludes protocol selection.
+- id: metric.eth.cl.p2p.protocol.topic.io
+  type: metric
+  metric_name: eth.cl.p2p.protocol.topic.io
+  brief: Accepted protocol bytes with a settled single-topic owner.
+  instrument: counter
+  unit: By
+  stability: development
+  attributes:
+  - ref: eth.cl.p2p.protocol.family
+    requirement_level: required
+  - ref: network.io.direction
+    requirement_level: required
+  - ref: eth.cl.p2p.protocol.category
+    requirement_level: required
+  note: Optional directional partition of protocol I/O. Includes topic-owned maintenance and framing.
+- id: metric.eth.cl.p2p.protocol.remainder.io
+  type: metric
+  metric_name: eth.cl.p2p.protocol.remainder.io
+  brief: Settled accepted protocol bytes by remainder reason.
+  instrument: counter
+  unit: By
+  stability: development
+  attributes:
+  - ref: eth.cl.p2p.protocol.family
+    requirement_level: required
+  - ref: network.io.direction
+    requirement_level: required
+  - ref: eth.cl.p2p.protocol.remainder
+    requirement_level: required
+  note: Optional directional partition of protocol I/O. RX bytes awaiting classification are outside this metric.

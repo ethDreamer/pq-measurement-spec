@@ -11,15 +11,20 @@ SCHEMA = json.loads((ROOT / 'schemas/bandwidth.schema.json').read_text())
 
 def model():
     fields, groups = {}, []
+    briefs = {
+        'eth.cl.traffic_context': 'Immutable traffic coverage, hook and encoding context for the bandwidth profile.',
+        'eth.cl.traffic_object_bytes': 'Indexed native object byte batch or coverage seal for one bounded I/O window.',
+    }
     for event in SCHEMA['properties']['event_name']['enum']:
         attrs = [dict(ref=k, requirement_level='required') for k in COMMON]
         context = SCHEMA['$defs'][event.removeprefix('eth.cl.')]
         for key, shape in context['properties'].items():
+            description = shape.get('description')
             while '$ref' in shape:
                 shape = SCHEMA['$defs'][shape['$ref'].split('/')[-1]]
             name = 'eth.cl.traffic.' + key
             typ = 'string' if shape.get('type') == 'string' or isinstance(shape.get('const'), str) else 'any'
-            brief = shape.get('description') or (
+            brief = description or shape.get('description') or (
                 key.replace('_', ' ').capitalize()
                 + '; exact nested constraints and accounting semantics are defined in spec/bandwidth.md and schemas/bandwidth.schema.json.'
             )
@@ -29,10 +34,10 @@ def model():
             requirement = 'required' if key in context['required'] else 'opt_in'
             attrs.append(dict(ref=name, requirement_level=requirement))
         groups.append(dict(id='event.' + event, type='event', name=event,
-                           brief='Immutable traffic coverage, hook and encoding context for the bandwidth profile metrics.',
+                           brief=briefs[event],
                            stability='development', attributes=attrs,
                            note='Optional bandwidth selector. JSON Schema and semantic validation remain required.'))
-    return {'groups': [dict(id='registry.eth_cl_traffic', type='attribute_group', brief='Bounded bandwidth traffic-context attributes.', stability='development', attributes=list(fields.values()))] + groups}
+    return {'groups': [dict(id='registry.eth_cl_traffic', type='attribute_group', brief='Bounded bandwidth event attributes.', stability='development', attributes=list(fields.values()))] + groups}
 
 
 def main():
