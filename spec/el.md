@@ -47,6 +47,18 @@ All five EL metrics use cumulative temporality under the `eth.el.` prefix. Clien
   - `eth.el.frame.mode`: must be `non_frame` for `baseline` transactions and one of the seven frame modes (`default | verify | sender | proof | assert | dep_verify | other`) for `frame_0x06` transactions.
   - For frames rolled back by an atomic batch or assert failure, net `state` gas is `0`.
 
+### Execution path isolation and counting
+
+Client emitters must keep `eth.el.path=block_exec` strictly 1:1 with canonical block validation so `count` and `eth.el.gas.processed` totals match on-chain execution:
+
+- **Block building (`block_build`):** Iterative payload-building jobs and pending-block builders must tag executions as `block_build`, not `block_exec`.
+- **RPC replay and tracing (`rpc_simulate`):** Block replay for `debug_traceBlock*`, `trace_*` and historical `eth_call` must tag executions as `rpc_simulate`, not `block_exec`.
+- **Parallel block execution:** When a client validates a block across parallel workers (for example EIP-7928 Block Access List workers that execute without committing on the worker and commit on a separate canonical executor), record each canonical transaction once on `block_exec` at execution time and do not double-count on commit.
+
+### Optional OTLP traces
+
+The v1 collector contract is metrics-only (Xatu ClickHouse). Clients may optionally emit OTLP traces scoped to frame-containing blocks (`el_block -> frame_tx -> frame`) to a local Tempo or Jaeger collector for per-block waterfall inspection without requiring any Xatu trace schema.
+
 ### Pinned explicit bucket arrays
 
 - `DURATION_BOUNDS_S` (23 bounds, 0.5 us to 10 s):
