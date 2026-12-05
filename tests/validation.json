@@ -24,11 +24,12 @@
     "note": "Fixture checks do not certify client hook placement or measured overhead."
   },
   "selector_contract": {
-    "valid_cases": 11,
-    "invalid_cases_rejected": 17,
+    "valid_cases": 16,
+    "invalid_cases_rejected": 22,
     "pq_events": 11,
     "cl_events": 5,
     "bandwidth_events": 1,
+    "el_metrics": 5,
     "native_stages_selected_by_cl": true
   },
   "cl_readiness": {
@@ -55,6 +56,10 @@
     "holding_store_and_serialized_validation": "passed",
     "publication_order_and_stage_context_change": "passed",
     "closure_delivery_and_partial_identity_decisions": "passed"
+  },
+  "el_metrics": {
+    "registered_metrics": 5,
+    "invalid_metric_cases_rejected": 8
   },
   "schema_version": "eth.telemetry/0.6",
   "schema_valid": true,
