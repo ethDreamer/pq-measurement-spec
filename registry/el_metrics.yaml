@@ -1,0 +1,365 @@
+groups:
+- id: registry.eth_el_metrics
+  type: attribute_group
+  brief: Bounded execution-layer EIP-8141 frame and verification metric attributes.
+  stability: development
+  attributes:
+  - id: eth.el.path
+    type:
+      members:
+      - id: block_exec
+        value: block_exec
+        brief: Block execution and validation path (for example engine_newPayload).
+        stability: development
+      - id: block_sync
+        value: block_sync
+        brief: Historical sync block execution path.
+        stability: development
+      - id: block_build
+        value: block_build
+        brief: Local block building path (payload builder).
+        stability: development
+      - id: mempool_ingress
+        value: mempool_ingress
+        brief: Transaction pool admission path.
+        stability: development
+      - id: mempool_revalidate
+        value: mempool_revalidate
+        brief: Transaction pool revalidation path after head change.
+        stability: development
+      - id: focil_check
+        value: focil_check
+        brief: Inclusion-list transaction validation path.
+        stability: development
+      - id: rpc_simulate
+        value: rpc_simulate
+        brief: RPC simulation path (for example eth_call or eth_estimateGas).
+        stability: development
+    brief: Execution-layer code path being measured.
+    stability: development
+  - id: eth.el.outcome
+    type:
+      members:
+      - id: valid
+        value: valid
+        brief: Transaction or verification succeeded.
+        stability: development
+      - id: valid_reverted_body
+        value: valid_reverted_body
+        brief: Frame transaction validated and paid fees, with one or more reverted body frames.
+        stability: development
+      - id: invalid
+        value: invalid
+        brief: Transaction or verification failed protocol validation.
+        stability: development
+      - id: rejected
+        value: rejected
+        brief: Transaction was rejected by local mempool or builder policy.
+        stability: development
+      - id: error
+        value: error
+        brief: Internal client or verifier execution error.
+        stability: development
+    brief: Terminal outcome classification for transaction and verification metrics.
+    stability: development
+  - id: eth.el.frame.mode
+    type:
+      members:
+      - id: default
+        value: default
+        brief: Default execution frame mode.
+        stability: development
+      - id: verify
+        value: verify
+        brief: Verification frame mode.
+        stability: development
+      - id: sender
+        value: sender
+        brief: Sender execution frame mode.
+        stability: development
+      - id: proof
+        value: proof
+        brief: Proof verification frame mode.
+        stability: development
+      - id: assert
+        value: assert
+        brief: Assert suffix frame mode.
+        stability: development
+      - id: dep_verify
+        value: dep_verify
+        brief: EIP-8288 dependency verification frame mode.
+        stability: development
+      - id: non_frame
+        value: non_frame
+        brief: Non-frame baseline transaction gas accounting category (used only on eth.el.gas.processed).
+        stability: development
+      - id: other
+        value: other
+        brief: Other or future unrecognized frame mode.
+        stability: development
+    brief: EIP-8141 frame mode classification, plus non_frame for baseline gas accounting.
+    stability: development
+  - id: eth.el.frame.role
+    type:
+      members:
+      - id: proof
+        value: proof
+        brief: Proof frame role.
+        stability: development
+      - id: expiry_verify
+        value: expiry_verify
+        brief: Expiry verification frame role.
+        stability: development
+      - id: self_verify
+        value: self_verify
+        brief: Sender self-verification frame role.
+        stability: development
+      - id: only_verify
+        value: only_verify
+        brief: Verification-only frame role.
+        stability: development
+      - id: pay
+        value: pay
+        brief: Payer or paymaster approval frame role.
+        stability: development
+      - id: deploy
+        value: deploy
+        brief: Account deployment frame role.
+        stability: development
+      - id: user_op
+        value: user_op
+        brief: User execution operation frame role.
+        stability: development
+      - id: post_op
+        value: post_op
+        brief: Paymaster post-operation frame role.
+        stability: development
+      - id: assert
+        value: assert
+        brief: Post-execution assertion frame role.
+        stability: development
+      - id: dep_verify
+        value: dep_verify
+        brief: Dependency verification frame role.
+        stability: development
+      - id: other
+        value: other
+        brief: Other frame role.
+        stability: development
+    brief: Functional role of a frame within an EIP-8141 transaction.
+    stability: development
+  - id: eth.el.frame.eval_path
+    type:
+      members:
+      - id: evm
+        value: evm
+        brief: Executed in the EVM interpreter or JIT.
+        stability: development
+      - id: native_verifier
+        value: native_verifier
+        brief: Executed via a native cryptographic verifier path.
+        stability: development
+      - id: default_code
+        value: default_code
+        brief: Executed via protocol default account code.
+        stability: development
+      - id: stripped_aggregated
+        value: stripped_aggregated
+        brief: Proof frame stripped and covered by block-level STARK aggregation.
+        stability: development
+      - id: not_executed
+        value: not_executed
+        brief: Frame was not executed.
+        stability: development
+    brief: Evaluation path taken to process the frame.
+    stability: development
+  - id: eth.el.frame.status
+    type:
+      members:
+      - id: success
+        value: success
+        brief: Frame completed without revert or halt.
+        stability: development
+      - id: reverted
+        value: reverted
+        brief: Frame reverted cleanly.
+        stability: development
+      - id: exceptional_halt
+        value: exceptional_halt
+        brief: Frame halted exceptionally (for example out of gas or invalid opcode).
+        stability: development
+      - id: batch_rolled_back
+        value: batch_rolled_back
+        brief: Frame succeeded locally but was rolled back by an atomic batch failure.
+        stability: development
+      - id: assert_rolled_back
+        value: assert_rolled_back
+        brief: Frame succeeded locally but was rolled back by an assert suffix failure.
+        stability: development
+      - id: skipped
+        value: skipped
+        brief: Frame was intentionally skipped without execution.
+        stability: development
+      - id: not_reached
+        value: not_reached
+        brief: Execution ended before reaching this frame.
+        stability: development
+      - id: not_simulated
+        value: not_simulated
+        brief: Frame was not simulated on a validation-only path.
+        stability: development
+    brief: Terminal status of a frame.
+    stability: development
+  - id: eth.el.verify.scheme
+    type:
+      members:
+      - id: secp256k1
+        value: secp256k1
+        brief: secp256k1 signature verification.
+        stability: development
+      - id: p256
+        value: p256
+        brief: P-256 signature verification.
+        stability: development
+      - id: leansphincs
+        value: leansphincs
+        brief: LeanSPHINCS post-quantum signature verification.
+        stability: development
+      - id: contract_pure
+        value: contract_pure
+        brief: Pure contract verification routine.
+        stability: development
+      - id: stark_verify
+        value: stark_verify
+        brief: Block-level STARK proof verification.
+        stability: development
+      - id: stark_prove
+        value: stark_prove
+        brief: Block-level STARK proof generation.
+        stability: development
+      - id: other
+        value: other
+        brief: Other cryptographic verification scheme.
+        stability: development
+    brief: Cryptographic verification or proving scheme measured by eth.el.verify.duration.
+    stability: development
+  - id: eth.el.verify.source
+    type:
+      members:
+      - id: computed
+        value: computed
+        brief: Verification was actively computed on this call.
+        stability: development
+      - id: cache
+        value: cache
+        brief: Verification result was served from an execution or mempool verification cache.
+        stability: development
+    brief: Whether a verification observation was computed or served from cache.
+    stability: development
+  - id: eth.el.tx.type
+    type:
+      members:
+      - id: frame_0x06
+        value: frame_0x06
+        brief: EIP-8141 type-0x06 frame transaction.
+        stability: development
+      - id: baseline
+        value: baseline
+        brief: Non-frame baseline transaction type.
+        stability: development
+    brief: Transaction family classification for duration and gas counters.
+    stability: development
+  - id: eth.el.gas.dimension
+    type:
+      members:
+      - id: execution
+        value: execution
+        brief: Execution gas dimension.
+        stability: development
+      - id: state
+        value: state
+        brief: EIP-8037 state gas dimension.
+        stability: development
+    brief: Gas accounting dimension for eth.el.gas.processed.
+    stability: development
+- id: metric.eth.el.frame.duration
+  type: metric
+  metric_name: eth.el.frame.duration
+  brief: Monotonic execution duration of individual EIP-8141 frames.
+  instrument: histogram
+  unit: s
+  stability: development
+  attributes:
+  - ref: eth.el.path
+    requirement_level: required
+  - ref: eth.el.frame.mode
+    requirement_level: required
+  - ref: eth.el.frame.role
+    requirement_level: required
+  - ref: eth.el.frame.eval_path
+    requirement_level: required
+  - ref: eth.el.frame.status
+    requirement_level: required
+  note: Cumulative temporality with pinned explicit bounds DURATION_BOUNDS_S (23 bounds from 0.5 us to 10 s). Exclude non_frame from eth.el.frame.mode.
+- id: metric.eth.el.verify.duration
+  type: metric
+  metric_name: eth.el.verify.duration
+  brief: Monotonic duration of cryptographic signature verification, cache lookup, or STARK aggregation proving and verification.
+  instrument: histogram
+  unit: s
+  stability: development
+  attributes:
+  - ref: eth.el.path
+    requirement_level: required
+  - ref: eth.el.verify.scheme
+    requirement_level: required
+  - ref: eth.el.verify.source
+    requirement_level: required
+  - ref: eth.el.outcome
+    requirement_level: required
+  note: Cumulative temporality with pinned explicit bounds DURATION_BOUNDS_S (23 bounds from 0.5 us to 10 s). eth.el.outcome is restricted to valid or invalid.
+- id: metric.eth.el.tx.duration
+  type: metric
+  metric_name: eth.el.tx.duration
+  brief: Monotonic end-to-end transaction processing duration across frame and baseline transactions.
+  instrument: histogram
+  unit: s
+  stability: development
+  attributes:
+  - ref: eth.el.path
+    requirement_level: required
+  - ref: eth.el.tx.type
+    requirement_level: required
+  - ref: eth.el.outcome
+    requirement_level: required
+  note: Cumulative temporality with pinned explicit bounds DURATION_BOUNDS_S (23 bounds from 0.5 us to 10 s). eth.el.outcome is restricted to valid, valid_reverted_body, invalid, rejected or error.
+- id: metric.eth.el.validation_prefix.gas
+  type: metric
+  metric_name: eth.el.validation_prefix.gas
+  brief: Execution gas consumed by the EIP-8141 validation prefix.
+  instrument: histogram
+  unit: '{gas}'
+  stability: development
+  attributes:
+  - ref: eth.el.path
+    requirement_level: required
+  - ref: eth.el.outcome
+    requirement_level: required
+  note: Cumulative temporality with pinned explicit bounds PREFIX_GAS_BOUNDS (14 bounds with exact edges at 100000 and 300000).
+- id: metric.eth.el.gas.processed
+  type: metric
+  metric_name: eth.el.gas.processed
+  brief: Cumulative gas processed by execution path, transaction type, gas dimension and frame mode.
+  instrument: counter
+  unit: '{gas}'
+  stability: development
+  attributes:
+  - ref: eth.el.path
+    requirement_level: required
+  - ref: eth.el.tx.type
+    requirement_level: required
+  - ref: eth.el.gas.dimension
+    requirement_level: required
+  - ref: eth.el.frame.mode
+    requirement_level: required
+  note: Cumulative monotonic Float64 (AsDouble) Sum counter. Use non_frame for baseline transactions.

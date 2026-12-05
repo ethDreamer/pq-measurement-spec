@@ -13,6 +13,7 @@ from validate_cl import validate_cl
 from validate_cl_lifecycle import validate_cl_lifecycle
 from validate_readiness import validate_readiness
 from validate_bandwidth import validate_bandwidth
+from validate_el import validate_el
 from event_selection import validate_selection
 from validate_duties import validate_duties
 
@@ -148,6 +149,7 @@ def validate():
             "cl_readiness": validate_readiness(),
             "cl_family": validate_cl(),
             "cl_lifecycle": validate_cl_lifecycle(),
+            "el_metrics": validate_el(),
             "schema_version": VERSION, "schema_valid": True, "example_records_validated": len(examples),
             "saved_valid_shapes": len(shapes["valid"]), "saved_invalid_shapes_rejected": len(shapes["invalid"]),
             "otlp_protobuf_roundtrip_records": len(records), "roundtrip_body_variants": 2,

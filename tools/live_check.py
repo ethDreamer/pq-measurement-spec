@@ -16,6 +16,7 @@ from bandwidth import (
     DIRECTION_ATTRIBUTE, PROTOCOL_ATTRIBUTE, PROTOCOL_METRIC, RPC_METRIC, WAGGLE_COMPONENT, WAGGLE_IO,
     add_p2p_fixture_metrics, add_waggle_fixture_metrics,
 )
+from el import FRAME_DURATION_METRIC, add_el_fixture_metrics
 from otlp import encode, attributes
 from validate import read, validate
 from validate_bandwidth import protocol_fixture
@@ -35,6 +36,7 @@ NEGATIVE_METRIC_TARGETS = {
     "rpc-metric": (RPC_METRIC, DIRECTION_ATTRIBUTE),
     "waggle-metric": (WAGGLE_IO, WAGGLE_COMPONENT),
     "protocol-metric": (PROTOCOL_METRIC, PROTOCOL_ATTRIBUTE),
+    "el-frame-metric": (FRAME_DURATION_METRIC, "eth.el.frame.mode"),
 }
 
 
@@ -72,6 +74,7 @@ def bandwidth_metrics(record):
     point.attributes.extend(attributes({"network.io.direction": "receive"}))
     add_p2p_fixture_metrics(scope, record, start)
     add_waggle_fixture_metrics(scope, record, start)
+    add_el_fixture_metrics(scope, start)
     return wire
 
 
@@ -133,7 +136,7 @@ def main():
                 metric_name, required_key = NEGATIVE_METRIC_TARGETS[args.negative_target]
                 scope = metrics.resource_metrics[0].scope_metrics[0]
                 metric = next(m for m in scope.metrics if m.name == metric_name)
-                point = metric.sum.data_points[0]
+                point = metric.sum.data_points[0] if metric.WhichOneof("data") == "sum" else metric.histogram.data_points[0]
                 index = next(i for i, a in enumerate(point.attributes) if a.key == required_key)
                 del point.attributes[index]
             with grpc.insecure_channel(f"127.0.0.1:{grpc_port}") as channel:
