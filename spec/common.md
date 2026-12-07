@@ -72,8 +72,10 @@ Use a case-sensitive, comma-separated list of registered selectors with no white
 | `pq` | All applicable [PQ events](pq.md). |
 | `cl` | All five [CL object events](cl.md), including [native stage results](cl-stages.md). |
 | `bandwidth` | The [traffic context and enabled optional bandwidth signals](bandwidth.md). |
+| `el_frames` | [EL frame and verification metrics](el.md) for block execution and block building. |
+| `el_frames_mempool` | Optional [EL mempool metrics](el.md) (`mempool_ingress`, `mempool_revalidate`); requires `el_frames`. |
 
-Use `pq,cl,bandwidth` for all three. Omission disables the measurement hooks and export. Specify the option at most once. Duplicate option occurrences, empty values/items, unknown selectors and wildcards are startup configuration errors. Repeated selectors in one list are idempotent. Each supported family requires explicit enablement. Future registered families can reuse the envelope.
+Use `pq,cl,bandwidth,el_frames` to enable all families. Omission disables the measurement hooks and export. Specify the option at most once. Duplicate option occurrences, empty values/items, unknown selectors, wildcards and `el_frames_mempool` without `el_frames` are startup configuration errors. Repeated selectors in one list are idempotent. Each supported family requires explicit enablement. Future registered families can reuse the envelope.
 
 This switch enables **measurement events only**. It must not implicitly enable general tracing, ordinary-log export, extra subnet subscriptions or observer proving experiments. Existing metrics are unaffected. `OTEL_*` variables configure transport/resources but do not, by themselves, enable these event hooks. Traces and ordinary application logs have their own switches. Trace sampling must not sample or suppress measurement events; queue/size/export losses remain explicitly counted.
 
