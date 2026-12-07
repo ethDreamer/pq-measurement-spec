@@ -26,7 +26,7 @@ Immutable consensus-object clock, protocol and hook coverage.
 
 | Attribute | Type | Presence | Meaning |
 | --- | --- | --- | --- |
-| `eth.cl.attestation_sampling` | `any` | conditional; see contract | Attestation sampling; precise occurrence and nested constraints are defined in spec/cl-attestation.md and schemas/cl.schema.json. |
+| `eth.cl.attestation_sampling` | `any` | conditional; see contract | Effective epoch length and sorted sampled slot positions, defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.attestation_subscriptions` | `any` | conditional; see contract | Attestation subscriptions; precise occurrence and nested constraints are defined in spec/cl-attestation.md and schemas/cl.schema.json. |
 | `eth.cl.chain` | `any` | required | Chain; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.client_revision` | `string` | required | Client revision; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
@@ -38,6 +38,7 @@ Immutable consensus-object clock, protocol and hook coverage.
 | `eth.cl.limits` | `any` | required | Limits; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.protocol` | `string` | required | Protocol; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.protocol_variant` | `string` | required | Protocol variant; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
+| `eth.cl.ptc_sampling` | `any` | conditional; see contract | Effective epoch length and sorted sampled slot positions, defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
 | `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
 | `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |

@@ -1,21 +1,6 @@
-"""Reference sampling and effective subscription history for one attestation scope."""
-from hashlib import sha256
+"""Reference effective subscription history for one attestation scope."""
 
 from reference.cl_lifecycle import require
-
-
-def measured_slot(slot, sampling):
-    """Apply the same schedule to the object's slot at each endpoint."""
-    slots, sampled = sampling["slots_per_epoch"], sampling["slots_sampled"]
-    width, remainder = divmod(slots, sampled)
-    require(remainder == 0 and width > 0, "Sample count must divide slots per epoch")
-    epoch, position = divmod(slot, slots)
-    block, phase = divmod(epoch, width)
-    stratum, offset = divmod(position, width)
-    seed = bytes.fromhex(sampling["seed"][2:])
-    digest = sha256(seed + block.to_bytes(8, "little") + stratum.to_bytes(8, "little")).digest()
-    shift = int.from_bytes(digest[:8], "little")
-    return offset == (phase + shift) % width
 
 
 def subscription_intervals(history):

@@ -1,6 +1,6 @@
 # Ethereum telemetry measurements
 
-The specification defines OpenTelemetry measurements for PQ Gasper, consensus-object timing and optional gossip and P2P bandwidth accounting. Event records use wire version `eth.telemetry/0.6`. The [community registry](registry/) is version 0.15.0.
+The specification defines OpenTelemetry measurements for PQ Gasper, consensus-object timing and optional gossip and P2P bandwidth accounting. Event records use wire version `eth.telemetry/0.6`. The [community registry](registry/) is version 0.16.0.
 
 | Specification | Schemas and checks |
 | --- | --- |

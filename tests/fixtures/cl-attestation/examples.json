@@ -16,7 +16,7 @@
         "slot_duration_ns": "12000000000"
       },
       "client_revision": "example-client@fixture",
-      "instrumentation_revision": "attestation-fixture-v1",
+      "instrumentation_revision": "attestation-fixture-v2",
       "protocol": "gossipsub",
       "protocol_variant": "control",
       "gossip_id_rule": "consensus-spec-pq-ssz-snappy-message-id-v1",
@@ -84,8 +84,12 @@
       },
       "attestation_sampling": {
         "slots_per_epoch": 32,
-        "slots_sampled": 4,
-        "seed": "0x4242424242424242424242424242424242424242424242424242424242424242"
+        "slot_positions": [
+          4,
+          8,
+          16,
+          24
+        ]
       },
       "attestation_subscriptions": {
         "status": "not_exposed",
@@ -110,7 +114,7 @@
         "slot_duration_ns": "12000000000"
       },
       "client_revision": "example-client@fixture",
-      "instrumentation_revision": "attestation-fixture-v1",
+      "instrumentation_revision": "attestation-fixture-v2",
       "protocol": "gossipsub",
       "protocol_variant": "control",
       "gossip_id_rule": "consensus-spec-pq-ssz-snappy-message-id-v1",
@@ -175,8 +179,12 @@
       },
       "attestation_sampling": {
         "slots_per_epoch": 32,
-        "slots_sampled": 4,
-        "seed": "0x4242424242424242424242424242424242424242424242424242424242424242"
+        "slot_positions": [
+          4,
+          8,
+          16,
+          24
+        ]
       },
       "attestation_subscriptions": {
         "status": "available",
@@ -201,7 +209,7 @@
         "slot_duration_ns": "12000000000"
       },
       "client_revision": "example-client@fixture",
-      "instrumentation_revision": "attestation-fixture-v1",
+      "instrumentation_revision": "attestation-fixture-v2",
       "protocol": "gossipsub",
       "protocol_variant": "ptc-pilot",
       "gossip_id_rule": "consensus-spec-pq-ssz-snappy-message-id-v1",
@@ -266,8 +274,12 @@
       },
       "attestation_sampling": {
         "slots_per_epoch": 32,
-        "slots_sampled": 4,
-        "seed": "0x4242424242424242424242424242424242424242424242424242424242424242"
+        "slot_positions": [
+          4,
+          8,
+          16,
+          24
+        ]
       },
       "attestation_subscriptions": {
         "status": "available",
@@ -472,7 +484,7 @@
     "process_id": "44444444-4444-4444-8444-444444444444",
     "event_seq": 4,
     "context_id": "attestation-gossip-receiver-ctx",
-    "timestamp_unix_ns": "1800002129000000000",
+    "timestamp_unix_ns": "1800002133000000000",
     "mode": "production",
     "data": {
       "fork_digest": "0x01020304",
@@ -483,8 +495,8 @@
       ],
       "observed": {
         "process_id": "44444444-4444-4444-8444-444444444444",
-        "unix_ns": "1800002129000000000",
-        "mono_ns": "159000000000"
+        "unix_ns": "1800002133000000000",
+        "mono_ns": "163000000000"
       }
     }
   },

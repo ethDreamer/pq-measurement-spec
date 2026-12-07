@@ -14,6 +14,21 @@ Use the [bounded asynchronous exporter](exporter-health.md#additive-cl-family-ap
 
 Apply the [shared typed attribute and failure mapping](common.md#wire-representation). Reject PQ payload attributes on CL records.
 
+## Vote slot sampling
+
+Use the same effective slot list for a given profile on every compared publisher and receiver. Pin both lists and the chain configuration in the deployment configuration. The flags configure their respective profiles independently, and the lists may overlap.
+
+| Selector | Example option | Declaring context attribute |
+| --- | --- | --- |
+| `cl-attestation` | `--telemetry-attestation-slots=4,8,16,24` | `attestation_sampling` |
+| `cl-ptc` | `--telemetry-ptc-slots=6,10,18,26` | `ptc_sampling` |
+
+Each flag takes a comma-separated list of zero-based slot positions in the network's epoch. Use ASCII decimal digits without signs or whitespace. Leading zeros are allowed. Reject repeated occurrences of a flag, empty values or items, duplicate numeric positions, positions outside `0..slots_per_epoch-1`, or use of a flag without its selector as startup configuration errors. Omit the flag to capture every slot when the profile is enabled. The supported network epoch length is 1 through 64 slots.
+
+Every current vote profile emitter declares its effective policy in its immutable context, including the default. The policy has `slots_per_epoch` and `slot_positions`, a nonempty list of distinct integers in increasing order. For example, `attestation_sampling={"slots_per_epoch":32,"slot_positions":[4,8,16,24]}`. Sort a configured list before use and emission. Compare effective lists and epoch lengths. A changed policy requires a new context. See the [migration guide](../guides/migrating-to-wire-0.6.md#registry-0160) for previously published context shapes.
+
+For both publication and receipt, capture a signed object if `object.slot % slots_per_epoch` is in `slot_positions`. Decide at the first available vote slot before telemetry-only identity or receipt reservation work. If native decoding exposes the slot later, preserve the actual capture point according to the profile's hook rules while deferring the membership decision. Late deliveries use the object's vote slot even across epoch boundaries. An unreadable slot or a missing observation on a selected path is a coverage gap. Exclude votes outside the list from receipt denominators and misses. Attestation subscription history runs continuously, including on slots outside the list.
+
 ## Context and clocks
 
 Use the [shared paired source clocks](common.md#source-clocks-and-missing-points). All CL points and `LocalRef` values name the emitter. Resolve context by family, process and context ID. Use distinct CL and PQ contexts and IDs with a shared process-wide `event_seq`. CL requires no PQ prover metadata or changes to `pq.context`. A forwarding sidecar must preserve the original resource, envelope, clocks and sequence to claim baseline coverage.

@@ -19,3 +19,16 @@ Registry 0.14.0 adds the opt-in [PTC vote kind](../spec/cl-ptc.md) to existing C
 For the earlier transition, see the [wire 0.5 migration guide](migrating-to-wire-0.5.md).
 
 Registry 0.15.0 adds optional [individual attestation timing and effective subnet history](../spec/cl-attestation.md) under wire 0.6. Update converters and strict validators for the new object kind, attestation context fields and `eth.cl.attestation_subscription` before enabling `cl-attestation`. Existing selectors preserve their previous scope.
+
+## Registry 0.16.0
+
+Registry 0.16.0 defines [explicit vote slot lists](../spec/cl.md#vote-slot-sampling) within wire 0.6. Deploy support for both current context fields before upgrading emitters. Keep the original policy and context ID on disk. Store the instrumentation revision and map it through deployment metadata to the applicable registry before interpreting a policy. Exact event names and the envelope version remain the same across these registry revisions.
+
+| Resolved context | Interpretation |
+| --- | --- |
+| PTC with `ptc_sampling` | Use the declared epoch length and slot list. |
+| PTC from 0.14.0 or 0.15.0 without `ptc_sampling` | Every vote slot was in scope. Resolve the epoch length from the pinned chain configuration if needed. The current ingestion schema accepts this historical shape. A current emitter's context must include `ptc_sampling` even with the default. |
+| Attestation with `attestation_sampling.slot_positions` | Use the declared epoch length and slot list. |
+| Attestation from 0.15.0 with `attestation_sampling.slots_sampled` and `seed` | Use the original rotating policy with the [pinned 0.15.0 specification and validator](https://github.com/ethDreamer/pq-measurement-spec/tree/307f025eecadb1a89dd9e0cfb0ba2efb0242b904). Preserve the structured policy and its selection semantics in historical analysis. The current CL schema accepts only the explicit-list attestation context. |
+
+The release pin distinguishes a legacy all-slot PTC context from a current emitter missing its required declaration. If the pin or context cannot be resolved, leave sampling coverage unknown where it cannot be established. Strict 0.15.0 readers can reject the new PTC attribute or the changed attestation policy shape. Verify both shapes for each profile through the receiver, storage and analysis before producer rollout. Deploy matching per-profile lists to every compared endpoint and confirm the effective context declarations before interpreting receipt fractions. Use the appropriate policy per endpoint during mixed-revision collection.

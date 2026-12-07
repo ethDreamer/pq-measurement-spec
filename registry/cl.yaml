@@ -58,13 +58,16 @@ groups:
     stability: development
   - id: eth.cl.attestation_sampling
     type: any
-    brief: Attestation sampling; precise occurrence and nested constraints are defined in spec/cl-attestation.md
-      and schemas/cl.schema.json.
+    brief: Effective epoch length and sorted sampled slot positions, defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.attestation_subscriptions
     type: any
     brief: Attestation subscriptions; precise occurrence and nested constraints are defined in spec/cl-attestation.md
       and schemas/cl.schema.json.
+    stability: development
+  - id: eth.cl.ptc_sampling
+    type: any
+    brief: Effective epoch length and sorted sampled slot positions, defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
   - id: eth.cl.publication
     type: any
@@ -256,6 +259,9 @@ groups:
   - ref: eth.cl.attestation_subscriptions
     requirement_level:
       conditionally_required: For a single_attestation context.
+  - ref: eth.cl.ptc_sampling
+    requirement_level:
+      conditionally_required: For a payload_attestation_message context from a registry 0.16.0 or newer emitter.
   note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
     not establish actual hook coverage.
 - id: event.eth.cl.object_publication

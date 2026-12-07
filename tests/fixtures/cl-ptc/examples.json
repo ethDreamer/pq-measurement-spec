@@ -16,7 +16,7 @@
         "slot_duration_ns": "12000000000"
       },
       "client_revision": "example-client@fixture",
-      "instrumentation_revision": "ptc-fixture-v1",
+      "instrumentation_revision": "ptc-fixture-v2",
       "protocol": "gossipsub",
       "protocol_variant": "control",
       "gossip_id_rule": "consensus-spec-pq-ssz-snappy-message-id-v1",
@@ -81,6 +81,15 @@
         "dedup_slots": 4,
         "max_tracked_receipts": 4096,
         "summary_timeout_slots": 2
+      },
+      "ptc_sampling": {
+        "slots_per_epoch": 32,
+        "slot_positions": [
+          6,
+          10,
+          19,
+          26
+        ]
       }
     }
   },
@@ -101,7 +110,7 @@
         "slot_duration_ns": "12000000000"
       },
       "client_revision": "example-client@fixture",
-      "instrumentation_revision": "ptc-fixture-v1",
+      "instrumentation_revision": "ptc-fixture-v2",
       "protocol": "gossipsub",
       "protocol_variant": "control",
       "gossip_id_rule": "consensus-spec-pq-ssz-snappy-message-id-v1",
@@ -163,6 +172,15 @@
         "dedup_slots": 4,
         "max_tracked_receipts": 4096,
         "summary_timeout_slots": 2
+      },
+      "ptc_sampling": {
+        "slots_per_epoch": 32,
+        "slot_positions": [
+          6,
+          10,
+          19,
+          26
+        ]
       }
     }
   },
@@ -183,7 +201,7 @@
         "slot_duration_ns": "12000000000"
       },
       "client_revision": "example-client@fixture",
-      "instrumentation_revision": "ptc-fixture-v1",
+      "instrumentation_revision": "ptc-fixture-v2",
       "protocol": "waggle",
       "protocol_variant": "ptc-pilot",
       "gossip_id_rule": "not_applicable",
@@ -245,6 +263,15 @@
         "dedup_slots": 4,
         "max_tracked_receipts": 4096,
         "summary_timeout_slots": 2
+      },
+      "ptc_sampling": {
+        "slots_per_epoch": 32,
+        "slot_positions": [
+          6,
+          10,
+          19,
+          26
+        ]
       }
     }
   },

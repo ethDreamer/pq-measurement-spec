@@ -680,10 +680,13 @@
           "additionalProperties": false
         },
         "attestation_sampling": {
-          "$ref": "#/$defs/attestation_sampling"
+          "$ref": "#/$defs/vote_slot_sampling"
         },
         "attestation_subscriptions": {
           "$ref": "#/$defs/hook"
+        },
+        "ptc_sampling": {
+          "$ref": "#/$defs/vote_slot_sampling"
         }
       },
       "required": [
@@ -699,6 +702,21 @@
         "limits"
       ],
       "additionalProperties": false,
+      "dependentSchemas": {
+        "ptc_sampling": {
+          "properties": {
+            "coverage": {
+              "contains": {
+                "properties": {
+                  "object_kind": {
+                    "const": "payload_attestation_message"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "allOf": [
         {
           "if": {
@@ -2304,7 +2322,7 @@
       ],
       "additionalProperties": false
     },
-    "attestation_sampling": {
+    "vote_slot_sampling": {
       "type": "object",
       "properties": {
         "slots_per_epoch": {
@@ -2312,22 +2330,21 @@
           "minimum": 1,
           "maximum": 64
         },
-        "slots_sampled": {
-          "enum": [
-            1,
-            2,
-            4,
-            8
-          ]
-        },
-        "seed": {
-          "$ref": "#/$defs/root"
+        "slot_positions": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
         }
       },
       "required": [
         "slots_per_epoch",
-        "slots_sampled",
-        "seed"
+        "slot_positions"
       ],
       "additionalProperties": false
     },

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from reference.cl_lifecycle import ATTESTATION_SUBSCRIPTION, PTC_VOTE, SINGLE_ATTESTATION
+from reference.cl_sampling import measured_slot, parse_slot_sampling
 
 ROOT = Path(__file__).resolve().parents[1]
 PTC_EVENTS = {"eth.cl.context", "eth.cl.object_publication", "eth.cl.object_received"}
@@ -46,6 +47,46 @@ def select_cl_record(selectors, record):
     return "cl" in selectors
 
 
+def validate_vote_slot_selection():
+    selected = parse_selectors(["cl-attestation,cl-ptc"])
+    attestation = parse_slot_sampling(["24,04,16,8"], 32, enabled="cl-attestation" in selected)
+    assert attestation == parse_slot_sampling(["4,8,16,24"], 32, enabled=True)
+    ptc = parse_slot_sampling(["6,10,18,26"], 32, enabled="cl-ptc" in selected)
+    overlapping_ptc = parse_slot_sampling(["4,6,10,18,26"], 32, enabled=True)
+    assert attestation["slot_positions"] == [4, 8, 16, 24]
+    for epoch in range(3):
+        for slot in range(epoch * 32, (epoch + 1) * 32):
+            assert measured_slot(slot, attestation) == (slot % 32 in (4, 8, 16, 24))
+            assert measured_slot(slot, ptc) == (slot % 32 in (6, 10, 18, 26))
+            assert not (measured_slot(slot, attestation) and measured_slot(slot, ptc))
+            assert (measured_slot(slot, attestation) and measured_slot(slot, overlapping_ptc)) == (slot % 32 == 4)
+
+    for slots_per_epoch in (1, 7, 32, 64):
+        default = parse_slot_sampling([], slots_per_epoch, enabled=True)
+        explicit = ",".join(str(position) for position in reversed(range(slots_per_epoch)))
+        assert default == parse_slot_sampling([explicit], slots_per_epoch, enabled=True)
+        assert default == {"slots_per_epoch": slots_per_epoch, "slot_positions": list(range(slots_per_epoch))}
+        assert all(measured_slot(slot, default) for slot in range(3 * slots_per_epoch))
+    nonstandard = parse_slot_sampling(["0,2,6"], 7, enabled=True)
+    assert [slot for slot in range(14) if measured_slot(slot, nonstandard)] == [0, 2, 6, 7, 9, 13]
+    assert parse_slot_sampling([], 32, enabled=False) is None
+
+    invalid = [(occurrences, 32, True) for occurrences in (
+        [""], [","], ["0,"], [",0"], ["0,,2"], ["0, 2"], [" 0"], ["0\n"],
+        ["+1"], ["-1"], ["1.5"], ["1e0"], ["０"], ["32"], ["100"], ["0,0"], ["1,01"],
+        ["0", "2"],
+    )]
+    invalid += [(["4"], 32, False), (["7"], 7, True), ([], 0, True), ([], 65, True)]
+    for occurrences, slots_per_epoch, enabled in invalid:
+        try:
+            parse_slot_sampling(occurrences, slots_per_epoch, enabled=enabled)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid vote slot config accepted: {occurrences}")
+    return len(invalid)
+
+
 def validate_selection():
     pq = registered_events("schemas/pq.schema.json")
     cl = registered_events("schemas/cl.schema.json") - {ATTESTATION_SUBSCRIPTION}
@@ -80,4 +121,5 @@ def validate_selection():
     return {"valid_cases": len(valid), "invalid_cases_rejected": len(invalid),
             "pq_events": len(pq), "cl_events": len(cl), "bandwidth_events": len(bandwidth),
             "native_stages_selected_by_cl": True, "cl_ptc_event_names": len(PTC_EVENTS),
-            "cl_attestation_event_names": len(ATTESTATION_EVENTS)}
+            "cl_attestation_event_names": len(ATTESTATION_EVENTS),
+            "vote_slot_config_invalid_cases_rejected": validate_vote_slot_selection()}

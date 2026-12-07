@@ -11,6 +11,7 @@ from otlp import decode, encode
 from reference.cl_lifecycle import (
     OBSERVATION_KEY_LIMIT, PTC_VOTE, ObservationScope, observe_delivery, observation_key,
 )
+from reference.cl_sampling import measured_slot, parse_slot_sampling
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/cl-ptc/examples.json"
@@ -92,6 +93,43 @@ def check_transport_and_capture(publisher, gossip_context, root_context, publica
         assert pair[1]['data']['received'] == original_time
 
 
+def check_sampling(publisher, receiver, publication, receipt):
+    sampling = receiver['data']['ptc_sampling']
+    assert sampling == publisher['data']['ptc_sampling']
+    vote_slot = receipt['data']['object']['slot']
+    assert measured_slot(vote_slot, sampling)
+    epoch_length = sampling['slots_per_epoch']
+    next_epoch_slot = vote_slot + epoch_length - vote_slot % epoch_length
+    assert not measured_slot(next_epoch_slot, sampling)
+
+    late = deepcopy(receipt)
+    delay = (next_epoch_slot - vote_slot) * int(receiver['data']['chain']['slot_duration_ns'])
+    for field in ('unix_ns', 'mono_ns'):
+        at = late['data']['received']
+        at[field] = str(int(at[field]) + delay)
+    late['timestamp_unix_ns'] = late['data']['received']['unix_ns']
+    assert check_sequence([receiver, late])['unresolved_contexts'] == 0
+
+    for context, record in ((publisher, publication), (receiver, late)):
+        unsampled = deepcopy(record)
+        unsampled['data']['object']['slot'] = next_epoch_slot
+        assert check_sequence([unsampled])['unresolved_contexts'] == 1
+        reject_sequence([unsampled, context], 'PTC vote slot outside sampling schedule')
+
+        all_slots = deepcopy(context)
+        all_slots['data']['ptc_sampling'] = parse_slot_sampling([], epoch_length, enabled=True)
+        assert check_sequence(decode(encode([all_slots, unsampled])))['unresolved_contexts'] == 0
+
+        legacy = deepcopy(context)
+        del legacy['data']['ptc_sampling']
+        legacy['data']['instrumentation_revision'] = 'ptc-fixture-v1'
+        assert check_sequence([legacy, unsampled])['unresolved_contexts'] == 0
+
+    invalid = deepcopy(receiver)
+    invalid['data']['ptc_sampling']['slot_positions'] = [0, epoch_length]
+    reject_sequence([invalid], 'Sampled slot position exceeds epoch length')
+
+
 def validate_cl_ptc():
     records = json.loads(FIXTURE.read_text())
     publisher, gossip_context, root_context, publication, gossip_receipt, root_receipt = records
@@ -152,6 +190,9 @@ def validate_cl_ptc():
     mixed = deepcopy(publisher)
     mixed["data"]["coverage"].append(old[0]["data"]["coverage"][0])
     assert not VALIDATOR.is_valid(mixed)
+    baseline = deepcopy(old[0])
+    baseline['data']['ptc_sampling'] = publisher['data']['ptc_sampling']
+    assert not VALIDATOR.is_valid(baseline)
     for source in ("self", "api", "replay"):
         invalid = deepcopy(gossip_receipt)
         invalid["data"]["source"] = source
@@ -160,12 +201,14 @@ def validate_cl_ptc():
     check_receipt_window(root_receipt)
     check_transport_and_capture(publisher, gossip_context, root_context, publication,
                                 gossip_receipt, root_receipt)
+    check_sampling(publisher, gossip_context, publication, gossip_receipt)
     sizes = {name: len(encode([record]).SerializeToString()) for name, record in (
         ('publication', publication), ('gossipsub_receipt', gossip_receipt),
         ('root_only_receipt', root_receipt),
     )}
     return {"protobuf_records": len(records), "selector_identity_and_window_checks": "passed",
-            "transport_and_capture_checks": "passed", "single_record_otlp_request_bytes": sizes}
+            "transport_and_capture_checks": "passed", "slot_sampling_and_legacy_context_checks": "passed",
+            "single_record_otlp_request_bytes": sizes}
 
 
 if __name__ == "__main__":

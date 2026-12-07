@@ -29,6 +29,8 @@ def model():
             )
             spec = 'spec/cl-attestation.md' if attestation_only else 'spec/cl.md'
             brief = f"{key.replace('_', ' ').capitalize()}; precise occurrence and nested constraints are defined in {spec} and schemas/cl.schema.json."
+            if key in ('attestation_sampling', 'ptc_sampling'):
+                brief = 'Effective epoch length and sorted sampled slot positions, defined in spec/cl.md and schemas/cl.schema.json.'
             fields[name] = dict(id=name, type=typ, brief=brief, stability='development')
             if typ == 'string':
                 fields[name]['examples'] = [shape.get('enum',['example'])[0]]
@@ -39,6 +41,8 @@ def model():
                 presence = {'conditionally_required': 'When the object kind is single_attestation.'}
             if key in ('attestation_sampling', 'attestation_subscriptions'):
                 presence = {'conditionally_required': 'For a single_attestation context.'}
+            if key == 'ptc_sampling':
+                presence = {'conditionally_required': 'For a payload_attestation_message context from a registry 0.16.0 or newer emitter.'}
             attrs.append(dict(ref=name, requirement_level=presence))
         if event.endswith(('publication','processed','stage')):
             attrs.append(dict(ref='error.type', requirement_level={'conditionally_required':'When the event reports a failure outcome defined in spec/cl.md; derived from reason or outcome.'}))

@@ -5,17 +5,19 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
 from lifecycle import check_summary, point
-from reference.cl_attestation import measured_slot, subscription_intervals
+from reference.cl_attestation import subscription_intervals
 from reference.cl_lifecycle import (
     ATTESTATION_SUBSCRIPTION, PTC_VOTE, SINGLE_ATTESTATION, check_partial_identity,
     merge_object_claims, ref_key, require, vote_receipt_key,
 )
+from reference.cl_sampling import check_slot_sampling, measured_slot
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / 'schemas/cl.schema.json').read_text())
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
 EVENTS = set(SCHEMA['properties']['event_name']['enum'])
 VOTE_LABELS = {PTC_VOTE: 'PTC', SINGLE_ATTESTATION: 'Attestation'}
+VOTE_SAMPLING_FIELDS = {PTC_VOTE: 'ptc_sampling', SINGLE_ATTESTATION: 'attestation_sampling'}
 
 
 def processing_chains(data):
@@ -51,10 +53,9 @@ def check(record):
                 if coverage['receipt_identity'] == 'gossip_id':
                     require(data['gossip_id_rule'] != 'not_applicable',
                             f'{label} receipt requires a native gossip ID rule')
-        if 'attestation_sampling' in data:
-            sampling = data['attestation_sampling']
-            require(sampling['slots_per_epoch'] % sampling['slots_sampled'] == 0,
-                    'Sample count must divide slots per epoch')
+        for field in VOTE_SAMPLING_FIELDS.values():
+            if field in data:
+                check_slot_sampling(data[field])
         return
     if name == ATTESTATION_SUBSCRIPTION:
         check_occurrence(record, data['observed'])
@@ -160,25 +161,29 @@ def check_sequence(records):
             scope = (r['process_id'], r['context_id'], d['fork_digest'])
             subscriptions[scope].append(d)
         elif name != 'eth.cl.context':
-            coverage = next((c for c in ctx['data']['coverage'] if c['object_kind'] == d['object_kind']), None)
+            kind = d['object_kind']
+            coverage = next((c for c in ctx['data']['coverage'] if c['object_kind'] == kind), None)
             require(coverage is not None, 'Object outside declared coverage')
-            if (d['object_kind'] == PTC_VOTE and 'gossip_id' in d['message']
+            if kind in VOTE_SAMPLING_FIELDS:
+                sampling = ctx['data'].get(VOTE_SAMPLING_FIELDS[kind])
+                # Pre-0.16 PTC contexts had no attribute. Resolve provenance in deployment metadata.
+                if sampling is not None:
+                    require(measured_slot(d['object']['slot'], sampling),
+                            f'{VOTE_LABELS[kind]} vote slot outside sampling schedule')
+            if (kind == PTC_VOTE and 'gossip_id' in d['message']
                     and ctx['data']['protocol'] == 'gossipsub'):
                 topic = f"/eth2/{d['object']['fork_digest'][2:]}/payload_attestation_message/ssz_snappy"
                 require(d['message']['topic'] == topic, 'PTC message topic and vote fork digest disagree')
-            if d['object_kind'] == SINGLE_ATTESTATION:
+            if kind == SINGLE_ATTESTATION:
                 require((r['node_id'], r['mode']) == (ctx['node_id'], ctx['mode']),
                         'Attestation scope differs from context')
-                require(measured_slot(d['object']['slot'], ctx['data']['attestation_sampling']),
-                        'Attestation vote slot outside sampling schedule')
                 if 'gossip_id' in d['message']:
                     require(ctx['data']['gossip_id_rule'] != 'not_applicable',
                             'Native attestation ID requires a declared ID rule')
                 check_attestation_route(d, ctx['data']['protocol'])
             if name.endswith('received'):
                 require(d['source'] in coverage['receive_sources'], 'Source outside declared coverage')
-                if d['object_kind'] in VOTE_LABELS:
-                    kind = d['object_kind']
+                if kind in VOTE_LABELS:
                     require(vote_receipt_key(kind, coverage['receipt_identity'], d['message'], d['object'])
                             is not None, f'{VOTE_LABELS[kind]} receipt lacks its declared identity')
             if name.endswith('publication'):

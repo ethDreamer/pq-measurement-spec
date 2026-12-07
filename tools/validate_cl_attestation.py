@@ -6,14 +6,15 @@ from pathlib import Path
 from jsonschema import ValidationError
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 
-from cl import check_sequence
+from cl import VALIDATOR, check_sequence
 from event_selection import select_cl_record
 from otlp import decode, encode
-from reference.cl_attestation import measured_slot, subscription_intervals
+from reference.cl_attestation import subscription_intervals
 from reference.cl_lifecycle import (
     ATTESTATION_OBSERVATION_KEY_LIMIT, SINGLE_ATTESTATION, ObservationScope,
     observe_delivery, observation_key,
 )
+from reference.cl_sampling import measured_slot, parse_slot_sampling
 
 ROOT = Path(__file__).resolve().parents[1]
 MISSING = {"missing": "not_exposed"}
@@ -28,18 +29,34 @@ def reject(records, reason):
         raise AssertionError(reason)
 
 
-def check_sampling(sampling):
-    assert [i for i in range(32) if measured_slot(8 * 32 + i, sampling)] == [4, 14, 20, 25]
-    for k in (1, 2, 4, 8):
-        policy = {**sampling, "slots_sampled": k}
-        width = 32 // k
-        for block in range(3):
-            block_positions = []
-            for epoch in range(block * width, (block + 1) * width):
-                positions = [i for i in range(32) if measured_slot(epoch * 32 + i, policy)]
-                assert [i // width for i in positions] == list(range(k))
-                block_positions.extend(positions)
-            assert sorted(block_positions) == list(range(32))
+def check_sampling_context(context):
+    sampling = context["data"]["attestation_sampling"]
+    assert sampling == {"slots_per_epoch": 32, "slot_positions": [4, 8, 16, 24]}
+    invalid = deepcopy(context)
+    del invalid["data"]["attestation_sampling"]
+    assert not VALIDATOR.is_valid(invalid)
+    legacy = deepcopy(context)
+    legacy["data"]["attestation_sampling"] = {
+        "slots_per_epoch": 32, "slots_sampled": 4, "seed": "0x" + "ab" * 32,
+    }
+    assert not VALIDATOR.is_valid(legacy)  # Dispatch this context to registry 0.15.0.
+
+    invalid = deepcopy(context)
+    invalid_sampling = invalid["data"]["attestation_sampling"]
+    for positions in ([], [4, 4], [-1], [64], [4.5], [False], ["4"]):
+        invalid_sampling["slot_positions"] = positions
+        assert not VALIDATOR.is_valid(invalid), positions
+    invalid_sampling["slot_positions"] = [4, 3]
+    reject([invalid], "Sampled slot positions must be sorted")
+    invalid_sampling["slot_positions"] = [4, 32]
+    reject([invalid], "Sampled slot position exceeds epoch length")
+    for slot_count in (0, 65):
+        invalid_sampling["slots_per_epoch"] = slot_count
+        assert not VALIDATOR.is_valid(invalid)
+
+    all_slot = deepcopy(context)
+    all_slot["data"]["attestation_sampling"] = parse_slot_sampling([], 64, enabled=True)
+    assert check_sequence(decode(encode([all_slot])))['unresolved_contexts'] == 0
 
 
 def check_history(context, first, on, off, later):
@@ -47,6 +64,11 @@ def check_history(context, first, on, off, later):
         return subscription_intervals([r["data"] for r in records])
 
     first_at, on_at, off_at, later_at = (r["data"]["observed"] for r in (first, on, off, later))
+    chain = context["data"]["chain"]
+    genesis_ns = chain["genesis_time_unix_seconds"] * 1_000_000_000
+    for at in (first_at, off_at, later_at):
+        observed_slot = (int(at["unix_ns"]) - genesis_ns) // int(chain["slot_duration_ns"])
+        assert not measured_slot(observed_slot, context["data"]["attestation_sampling"])
     assert intervals(later, on, off, first) == [
         (first_at, on_at, {0, 1}), (on_at, off_at, {0, 1, 2}), (off_at, later_at, {0, 1}),
     ]
@@ -163,14 +185,21 @@ def check_timing(publisher, receiver, root, publication, receipt, root_receipt):
     wrong["data"]["message"] = MISSING
     reject([receiver, wrong], "Attestation receipt lacks its declared identity")
 
-    late = deepcopy(receipt)
-    late["data"]["received"]["unix_ns"] = str(int(rec["received"]["unix_ns"]) + 12_000_000_000)
+    late, policy = deepcopy(receipt), receiver["data"]["attestation_sampling"]
+    vote_slot = rec["object"]["slot"]
+    next_epoch_slot = vote_slot + policy["slots_per_epoch"] - vote_slot % policy["slots_per_epoch"]
+    assert not measured_slot(next_epoch_slot, policy)
+    delay = (next_epoch_slot - vote_slot) * int(receiver["data"]["chain"]["slot_duration_ns"])
+    for field in ("unix_ns", "mono_ns"):
+        late["data"]["received"][field] = str(int(rec["received"][field]) + delay)
     late["timestamp_unix_ns"] = late["data"]["received"]["unix_ns"]
-    late["data"]["received"]["mono_ns"] = str(int(rec["received"]["mono_ns"]) + 12_000_000_000)
-    assert not measured_slot(rec["object"]["slot"] + 1, receiver["data"]["attestation_sampling"])
     check_sequence([receiver, late])
-    late["data"]["object"]["slot"] += 1
+    late["data"]["object"]["slot"] = next_epoch_slot
+    assert check_sequence([late])["unresolved_contexts"] == 1
     reject([receiver, late], "vote slot outside sampling schedule")
+    unsampled_publication = deepcopy(publication)
+    unsampled_publication["data"]["object"]["slot"] = next_epoch_slot
+    reject([publisher, unsampled_publication], "vote slot outside sampling schedule")
 
     alternate = deepcopy(root)
     alternate["data"].update(protocol="experimental", gossip_id_rule="fixture-native-attestation-id-v1")
@@ -185,9 +214,6 @@ def check_timing(publisher, receiver, root, publication, receipt, root_receipt):
     route["data"]["attestation_subnet"] = 3
     check_sequence([publisher, publication, root, route])
 
-    invalid = deepcopy(root)
-    invalid["data"]["attestation_sampling"]["slots_per_epoch"] = 31
-    reject([invalid], "Sample count must divide")
     invalid = deepcopy(root)
     invalid["data"]["limits"]["max_tracked_receipts"] = 4096
     reject([invalid], "16384 was expected")
@@ -209,7 +235,7 @@ def validate_cl_attestation():
     assert decode(wire) == reordered
     assert not any(check_sequence(decode(wire)).values())
 
-    check_sampling(receiver["data"]["attestation_sampling"])
+    check_sampling_context(receiver)
     check_history(receiver, first, on, off, later)
     check_timing(publisher, receiver, root, publication, receipt, root_receipt)
     check_receipt_pool(root_receipt)
