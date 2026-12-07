@@ -57,7 +57,7 @@ Client emitters must keep `eth.el.path=block_exec` strictly 1:1 with canonical b
 
 ### Optional OTLP traces
 
-The v1 collector contract is metrics-only (Xatu ClickHouse). Clients may optionally emit OTLP traces scoped to frame-containing blocks (`el_block -> frame_tx -> frame`) to a local Tempo or Jaeger collector for per-block waterfall inspection without requiring any Xatu trace schema.
+The v1 collector contract is metrics-only (Xatu ClickHouse). Clients may optionally emit OTLP traces scoped to frame-containing blocks (`execution.block -> execution.tx.execute -> execution.frame.execute`, plus optional `execution.frame.verify` and `execution.frame.aggregate_verify`) aligned with [ethereum/client-traces](https://github.com/ethereum/client-traces/pull/2) (`frame-traces.md`) to a local Tempo or Jaeger collector for per-block waterfall inspection without requiring any Xatu trace schema.
 
 ### Pinned explicit bucket arrays
 
