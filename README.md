@@ -1,12 +1,13 @@
 # Ethereum telemetry measurements
 
-The specification defines OpenTelemetry measurements for PQ Gasper, consensus-object timing and optional gossip and P2P bandwidth accounting. Event records use wire version `eth.telemetry/0.6`. The [community registry](registry/) is version 0.13.0.
+The specification defines OpenTelemetry measurements for PQ Gasper, consensus-object timing and optional gossip and P2P bandwidth accounting. Event records use wire version `eth.telemetry/0.6`. The [community registry](registry/) is version 0.14.0.
 
 | Specification | Schemas and checks |
 | --- | --- |
 | [Shared event envelope, identity and export](spec/common.md) | [Envelope schema](schemas/envelope.schema.json) |
 | [PQ measurements](spec/pq.md) and [analysis requirements](spec/pq-requirements.md) | [PQ schema](schemas/pq.schema.json) |
 | [CL object lifecycle](spec/cl.md) and [native stages](spec/cl-stages.md) | [CL schema](schemas/cl.schema.json) |
+| [Optional PTC vote timing](spec/cl-ptc.md) | [CL schema](schemas/cl.schema.json) and [PTC fixtures](tests/fixtures/cl-ptc/examples.json) |
 | [Optional bandwidth profile](spec/bandwidth.md) | [Traffic event schema](schemas/bandwidth.schema.json) and [metric definitions](registry/bandwidth_metrics.yaml) |
 | [Exporter health](spec/exporter-health.md) | [Acceptance scenarios](spec/exporter-health.md#compatibility-and-conformance) |
 

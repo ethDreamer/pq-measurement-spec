@@ -11,6 +11,7 @@ from otlp import BANDWIDTH_EVENTS, CL_EVENTS, PQ_EVENTS, VERSION, any_value, dec
 from metadata import PIECE_NOT_RETAINED, aggregate_key, bit_positions, check_metadata, check_metadata_sequence
 from validate_cl import validate_cl
 from validate_cl_lifecycle import validate_cl_lifecycle
+from validate_cl_ptc import validate_cl_ptc
 from validate_readiness import validate_readiness
 from validate_bandwidth import validate_bandwidth
 from event_selection import validate_selection
@@ -148,6 +149,7 @@ def validate():
             "cl_readiness": validate_readiness(),
             "cl_family": validate_cl(),
             "cl_lifecycle": validate_cl_lifecycle(),
+            "cl_ptc": validate_cl_ptc(),
             "schema_version": VERSION, "schema_valid": True, "example_records_validated": len(examples),
             "saved_valid_shapes": len(shapes["valid"]), "saved_invalid_shapes_rejected": len(shapes["invalid"]),
             "otlp_protobuf_roundtrip_records": len(records), "roundtrip_body_variants": 2,

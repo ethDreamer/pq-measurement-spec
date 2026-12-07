@@ -27,6 +27,7 @@ python tools/build_registry.py --check
 python tools/build_cl_registry.py --check
 python tools/validate_readiness.py
 python tools/validate_cl_lifecycle.py
+python tools/validate_cl_ptc.py
 python tools/validate_duties.py
 python tools/build_bandwidth_registry.py --check
 python tools/validate_bandwidth.py
@@ -37,6 +38,8 @@ weaver registry generate markdown docs/generated -r registry
 `validate.py` checks the four JSON Schemas, all complete examples, saved valid/invalid shapes, selected timing/reference calculations, version/identity negatives, and real protobuf encode/serialize/decode round-trips. It also checks [PQ metadata fixtures](../tests/fixtures/pq/conformance-metadata.json) using `tools/metadata.py`: canonical SSZ bitlist lengths/delimiters/unused bits, popcounts, applicable committee-length and size arithmetic, required/unavailable metadata, and observed receipt/reprocessing/typed transport joins and native incomplete-receive tracking. Both absent and display-string Body are exercised. Structured Body, duplicate attribute/nested-map keys, wrong versions, missing EventName and JSON-stringified structured attributes are rejected. `tools/event_selection.py` additionally checks that `cl` selects all five events, PQ remains separate, the bandwidth selector permits its two registered events, and invalid/duplicate options are rejected. These are reference contract tests, not tests of client CLI implementations. The tools are test helpers, not a production router or a full implementation of every prose conformance case.
 
 The CL suite includes [baseline examples](../tests/fixtures/cl/examples.json), [lifecycle shape and reference vectors](../tests/fixtures/cl/conformance.json), [native readiness examples](../tests/fixtures/cl-readiness/examples.json) and [connected lifecycle fixtures](../tests/fixtures/cl/lifecycle.json). Use the [CL implementation checklist](implementing-cl.md#acceptance) to test source hooks and deployment behavior.
+
+The [PTC examples](../tests/fixtures/cl-ptc/examples.json) exercise native-ID and signed-root receipt, selector isolation, four-slot deduplication, and typed OTLP transport.
 
 The build scripts listed below support `--check` to reject projection drift. Run `python tools/build_spec_excerpts.py` to refresh the executable excerpts checked by fixture validation. Clients can supply language-specific Weaver templates against the same registry.
 

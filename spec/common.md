@@ -71,9 +71,10 @@ Use a case-sensitive, comma-separated list of registered selectors with no white
 | --- | --- |
 | `pq` | All applicable [PQ events](pq.md). |
 | `cl` | All five [CL object events](cl.md), including [native stage results](cl-stages.md). |
+| `cl-ptc` | [PTC vote context, publication and receipt](cl-ptc.md). |
 | `bandwidth` | The [traffic context and enabled optional bandwidth signals](bandwidth.md). |
 
-Use `pq,cl,bandwidth` for all three. Omission disables the measurement hooks and export. Specify the option at most once. Duplicate option occurrences, empty values/items, unknown selectors and wildcards are startup configuration errors. Repeated selectors in one list are idempotent. Each supported family requires explicit enablement. Future registered families can reuse the envelope.
+Use `pq,cl,bandwidth` to enable those three profiles and include `cl-ptc` when collecting PTC timing. Omission disables the measurement hooks and export. Specify the option at most once. Duplicate option occurrences, empty values/items, unknown selectors and wildcards are startup configuration errors. Repeated selectors in one list are idempotent. Each supported measurement requires explicit enablement. Future registered families can reuse the envelope.
 
 This switch enables **measurement events only**. It must not implicitly enable general tracing, ordinary-log export, extra subnet subscriptions or observer proving experiments. Existing metrics are unaffected. `OTEL_*` variables configure transport/resources but do not, by themselves, enable these event hooks. Traces and ordinary application logs have their own switches. Trace sampling must not sample or suppress measurement events; queue/size/export losses remain explicitly counted.
 

@@ -94,6 +94,7 @@ def main():
     records += read("tests/fixtures/cl/examples.json") + [c["record"] for c in read("tests/fixtures/cl/conformance.json")["valid"]]
     records += [r for r in read("tests/fixtures/cl-readiness/examples.json") if r["event_name"] == "eth.cl.object_stage"]
     records += list(read("tests/fixtures/cl/lifecycle.json").values())
+    records += read("tests/fixtures/cl-ptc/examples.json")
     bandwidth = read("tests/fixtures/bandwidth/examples.json")
     base = next(r for r in bandwidth if {"rpc_io", "waggle_io"} <= r["data"].keys())
     bandwidth_record, protocol = protocol_fixture(base)

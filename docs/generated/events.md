@@ -81,6 +81,7 @@ First complete-object application receipt before application validation.
 | Attribute | Type | Presence | Meaning |
 | --- | --- | --- | --- |
 | `eth.cl.message` | `any` | required | Message; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
+| `eth.cl.object` | `any` | conditional; see contract | Object; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.object_kind` | `string` | required | Object kind; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.receipt` | `any` | required | Receipt; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |
 | `eth.cl.received` | `any` | required | Received; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json. |

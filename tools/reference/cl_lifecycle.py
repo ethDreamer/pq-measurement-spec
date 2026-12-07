@@ -64,6 +64,8 @@ def publication_at_opportunity(
 
 OBSERVATION_WINDOW_SLOTS = 64
 OBSERVATION_KEY_LIMIT = 4_096
+PTC_VOTE = "payload_attestation_message"
+PTC_OBSERVATION_WINDOW_SLOTS = 4
 
 
 class ObservationScope(NamedTuple):
@@ -74,6 +76,7 @@ class ObservationScope(NamedTuple):
     mode: str
     source: str
     hooks: str  # Local equivalence class of declared boundaries and clock semantics.
+    receipt_identity: Literal["gossip_id", "signed_vote_root"] | None = None
 
 
 class Observation(NamedTuple):
@@ -85,7 +88,7 @@ class Observation(NamedTuple):
 
     @property
     def expires_at_slot(self) -> int:
-        return self.first_slot + OBSERVATION_WINDOW_SLOTS
+        return self.first_slot + observation_window_slots(self.scope)
 
     def receipt(self):
         return {"process_id": self.process_id, "id": self.receipt_id}
@@ -112,11 +115,30 @@ class ObservationDecision(NamedTuple):
 
 def observation_key(
     process_id: str, scope: ObservationScope, object_kind: str, message: dict,
+    *, object_identity: dict | None = None,
 ) -> ObservationKey | None:
-    key = message_key(object_kind, message)
+    if object_kind == PTC_VOTE:
+        key = ptc_receipt_key(scope.receipt_identity, message, object_identity or {})
+        require(key is not None, "PTC receipt lacks its declared identity")
+    else:
+        key = message_key(object_kind, message)
     if key is None:
         return None
     return (process_id, scope, key)
+
+
+def observation_window_slots(scope: ObservationScope) -> int:
+    return PTC_OBSERVATION_WINDOW_SLOTS if scope.receipt_identity is not None else OBSERVATION_WINDOW_SLOTS
+
+
+def ptc_receipt_key(identity, message, obj) -> MessageKey | None:
+    if identity == "gossip_id":
+        return message_key(PTC_VOTE, message)
+    if identity == "signed_vote_root":
+        digest, root = obj.get("fork_digest"), obj.get("signed_vote_root")
+        if isinstance(digest, str) and isinstance(root, str):
+            return (PTC_VOTE, digest, root)
+    return None
 
 
 def observation_loss_until(previous_until: int | None, untracked_expiry: int) -> int:
@@ -134,20 +156,21 @@ def observe_delivery(
     message: dict,
     retained: Mapping[ObservationKey, ObservationEntry] | None,
     *,
+    object_identity: dict | None = None,
     incomplete_until_slot: int | None = None,
     known_duplicate_in_window: bool = False,
 ) -> ObservationDecision:
     """Choose the actual first observation to carry, and whether it is new.
 
     Slots are nondecreasing observed slot numbers, never parsed from objects.
-    Supply the process's retained keys and the applicable loss horizon. Pass
+    Supply the applicable receipt pool's retained keys and loss horizon. Pass
     None for retained when a lookup or reservation cannot be made nonblocking.
     Retire expired entries and account for early eviction with observation_loss_until.
     Commit returned keyed entries and loss updates atomically with competing copies,
     before export. A suppressed entry carries evidence for its key without a receipt.
     Use a context-specific hook scope if equivalence with other contexts is unknown.
     """
-    key = observation_key(process_id, scope, object_kind, message)
+    key = observation_key(process_id, scope, object_kind, message, object_identity=object_identity)
     if key is not None:
         prior = retained.get(key) if retained is not None else None
         if isinstance(prior, Observation):
@@ -163,7 +186,7 @@ def observe_delivery(
         if suppressed and known_duplicate_in_window:
             return ObservationDecision(prior, False, incomplete_until_slot)
 
-        expires_at_slot = observed_slot + OBSERVATION_WINDOW_SLOTS
+        expires_at_slot = observed_slot + observation_window_slots(scope)
         if retained is None or (prior is None and len(retained) >= OBSERVATION_KEY_LIMIT):
             until = observation_loss_until(incomplete_until_slot, expires_at_slot)
             return ObservationDecision(None, False, until, tracking_lost=True)

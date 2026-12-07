@@ -280,6 +280,9 @@ groups:
     requirement_level: required
   - ref: eth.cl.received
     requirement_level: required
+  - ref: eth.cl.object
+    requirement_level:
+      conditionally_required: When the object kind is payload_attestation_message.
   note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
     not establish actual hook coverage.
 - id: event.eth.cl.object_processed

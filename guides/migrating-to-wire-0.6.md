@@ -14,4 +14,6 @@ Verify both wire versions through receiver routes and storage. Store the typed a
 
 Registry 0.13.0 adds optional selected-protocol metrics, a `protocol_io` context field and `eth.cl.traffic_object_bytes` under wire 0.6. A new receiver still accepts earlier 0.6 messages. Strict readers of the earlier registry can reject the extended context or discard the new event and metric names. Upgrade exact-name routing, validation, storage and query support before enabling the new fields or signals.
 
+Registry 0.14.0 adds the opt-in [PTC vote kind](../spec/cl-ptc.md) to existing CL context, publication and receipt event names. Existing selectors retain their records. Upgrade strict nested-schema validators, converters and storage for the new kind before activating `cl-ptc`.
+
 For the earlier transition, see the [wire 0.5 migration guide](migrating-to-wire-0.5.md).

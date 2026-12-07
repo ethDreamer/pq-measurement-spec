@@ -4,7 +4,9 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
 from lifecycle import check_summary, point
-from reference.cl_lifecycle import check_partial_identity, merge_object_claims, ref_key, require
+from reference.cl_lifecycle import (
+    PTC_VOTE, check_partial_identity, merge_object_claims, ptc_receipt_key, ref_key, require,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / 'schemas/cl.schema.json').read_text())
@@ -36,6 +38,12 @@ def check(record):
             require(int(v) > 0, 'Clock/slot duration must be positive')
         kinds = [c['object_kind'] for c in data['coverage']]
         require(len(kinds) == len(set(kinds)), 'Duplicate coverage kind')
+        for coverage in data['coverage']:
+            if coverage['object_kind'] == PTC_VOTE:
+                require(bool(coverage['receive_sources']) == (coverage['hooks']['receipt']['status'] == 'available'),
+                        'PTC receipt hook and source coverage disagree')
+                if coverage['receipt_identity'] == 'gossip_id':
+                    require(data['gossip_id_rule'] != 'not_applicable', 'PTC receipt requires a native gossip ID rule')
         return
     for key in ['publication', 'attempt', 'receipt', 'stage_id', 'related_receipt', 'related_attempt']:
         if key in data and 'process_id' in data[key]:
@@ -45,8 +53,14 @@ def check(record):
     obj = data.get('object', {})
     if 'builder_index' in obj:
         require(int(obj['builder_index']) <= 18446744073709551615, 'Builder index exceeds uint64')
+    if 'validator_index' in obj:
+        require(int(obj['validator_index']) <= 18446744073709551615, 'Validator index exceeds uint64')
     if 'kind' in obj:
         require(obj['kind'] == data['object_kind'], 'Object kind mismatch')
+    if data['object_kind'] == PTC_VOTE and 'gossip_id' in data['message']:
+        require(isinstance(obj['fork_digest'], str), 'Native PTC message requires the vote fork digest')
+        topic = f"/eth2/{obj['fork_digest'][2:]}/payload_attestation_message/ssz_snappy"
+        require(data['message']['topic'] == topic, 'PTC message topic and vote fork digest disagree')
     if name.endswith('publication'):
         chains = ((data['handoff'], data['invoked'], data['result'].get('at', {})),)
         require(data['object'] != {'missing':'not_decoded'}, 'Publication already has a signed object')
@@ -99,7 +113,7 @@ def check_sequence(records):
             require(k not in table, 'Reused lifecycle ID')
             table[k] = record
     result = {'unresolved_contexts':0, 'unresolved_receipts':0, 'missing_receipt_ids':0}
-    objects_by_message = {}
+    objects_by_message, votes_by_root = {}, {}
     for r in unique:
         d = r['data']; name = r['event_name']
         ctx = contexts.get((r['process_id'],r['context_id']))
@@ -110,6 +124,9 @@ def check_sequence(records):
             require(coverage is not None, 'Object outside declared coverage')
             if name.endswith('received'):
                 require(d['source'] in coverage['receive_sources'], 'Source outside declared coverage')
+                if d['object_kind'] == PTC_VOTE:
+                    require(ptc_receipt_key(coverage['receipt_identity'], d['message'], d['object']) is not None,
+                            'PTC receipt lacks its declared identity')
             if name.endswith('publication'):
                 require(d['role'] in coverage['publication_roles'], 'Role outside declared coverage')
         if ctx is not None and 'kind' in d.get('object', {}) and 'gossip_id' in d.get('message', {}):
@@ -117,6 +134,13 @@ def check_sequence(records):
             key = (chain['genesis_validators_root'], chain['genesis_time_unix_seconds'], ctx['data']['protocol'], ctx['data']['gossip_id_rule'], message['topic'], message['gossip_id'])
             known = objects_by_message.setdefault(key, {})
             merge_object_claims(known, obj, 'Conflicting object identity for network message')
+        if ctx is not None and d.get('object_kind') == PTC_VOTE:
+            vote_key = ptc_receipt_key('signed_vote_root', d['message'], d['object'])
+            if vote_key is not None:
+                chain = ctx['data']['chain']
+                key = (chain['genesis_validators_root'], chain['genesis_time_unix_seconds'], vote_key)
+                known = votes_by_root.setdefault(key, {})
+                merge_object_claims(known, d['object'], 'Conflicting PTC vote identity for signed root')
         if name.endswith('processed'):
             key = ref_key(d['receipt'])
             if key is None:

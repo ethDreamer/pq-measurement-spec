@@ -76,6 +76,9 @@ Validate persisted data, not just fixture serialization:
 
 The CL observation rate scales with objects and observing processes. At 185 observing processes and 12-second slots, two objects per slot give roughly 31 receipts/s plus their processing summaries and origin publications (~62 events/s normally, excluding contexts/retries). At 1 KiB/event this is about 5.5 GB/day uncompressed before storage replication. Measure actual record sizes and retention; keep bounded dedup/summary state, per-event sender health and clock collection. Native stage results add the [separately estimated stage-event rate](../spec/cl-stages.md#analysis-and-collection-acceptance); experiment-specific announcement/reconstruction additions must not alter the established whole-object baseline.
 
+## Optional PTC vote timing
+
+Use the existing CL routes for the three [PTC vote records](../spec/cl-ptc.md). Extend strict context/object validation, the PTC kind and receipt object in the event converter, persisted nested or typed fields, and queries for both the signed vote root and native message ID. Verify a persisted publication/receipt pair and both identity modes before enabling `cl-ptc` on a fixed cohort. Account for its distinct [collection volume](../spec/cl-ptc.md#collection-volume).
 
 ## Native CL stage results
 

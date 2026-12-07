@@ -409,7 +409,8 @@
           "type": "string",
           "enum": [
             "beacon_block",
-            "execution_payload_envelope"
+            "execution_payload_envelope",
+            "payload_attestation_message"
           ]
         },
         "hooks": {
@@ -451,7 +452,6 @@
               "replay"
             ]
           },
-          "minItems": 1,
           "maxItems": 5,
           "uniqueItems": true
         },
@@ -469,6 +469,14 @@
           "minItems": 0,
           "maxItems": 4,
           "uniqueItems": true
+        },
+        "receipt_identity": {
+          "type": "string",
+          "enum": [
+            "gossip_id",
+            "signed_vote_root",
+            "not_exposed"
+          ]
         }
       },
       "required": [
@@ -480,7 +488,70 @@
         "receive_sources",
         "publication_roles"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "object_kind": {
+                "const": "payload_attestation_message"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "receipt_identity"
+            ],
+            "properties": {
+              "receive_sources": {
+                "items": {
+                  "enum": [
+                    "gossip",
+                    "rpc"
+                  ]
+                }
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "receipt_identity": {
+                      "const": "not_exposed"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "receive_sources": {
+                      "maxItems": 0
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "receive_sources": {
+                      "minItems": 1
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "receipt_identity"
+              ]
+            },
+            "properties": {
+              "receive_sources": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
     },
     "context": {
       "type": "object",
@@ -581,7 +652,10 @@
           "type": "object",
           "properties": {
             "dedup_slots": {
-              "const": 64
+              "enum": [
+                64,
+                4
+              ]
             },
             "max_tracked_receipts": {
               "const": 4096
@@ -610,7 +684,49 @@
         "coverage",
         "limits"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "coverage": {
+                "contains": {
+                  "properties": {
+                    "object_kind": {
+                      "const": "payload_attestation_message"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "coverage": {
+                "maxItems": 1
+              },
+              "limits": {
+                "properties": {
+                  "dedup_slots": {
+                    "const": 4
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "limits": {
+                "properties": {
+                  "dedup_slots": {
+                    "const": 64
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "object_publication": {
       "type": "object",
@@ -622,12 +738,11 @@
           "type": "string",
           "enum": [
             "beacon_block",
-            "execution_payload_envelope"
+            "execution_payload_envelope",
+            "payload_attestation_message"
           ]
         },
-        "object": {
-          "$ref": "#/$defs/object"
-        },
+        "object": {},
         "message": {
           "$ref": "#/$defs/message"
         },
@@ -844,6 +959,29 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "object_kind": {
+                "const": "payload_attestation_message"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "object": {
+                "$ref": "#/$defs/payload_attestation_message"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "object": {
+                "$ref": "#/$defs/object"
+              }
+            }
+          }
         }
       ]
     },
@@ -857,7 +995,8 @@
           "type": "string",
           "enum": [
             "beacon_block",
-            "execution_payload_envelope"
+            "execution_payload_envelope",
+            "payload_attestation_message"
           ]
         },
         "message": {
@@ -875,6 +1014,9 @@
         },
         "received": {
           "$ref": "#/$defs/time"
+        },
+        "object": {
+          "$ref": "#/$defs/payload_attestation_message"
         }
       },
       "required": [
@@ -884,7 +1026,67 @@
         "source",
         "received"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "object_kind": {
+                "const": "payload_attestation_message"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "object"
+            ],
+            "properties": {
+              "source": {
+                "enum": [
+                  "gossip",
+                  "rpc"
+                ]
+              },
+              "object": {
+                "properties": {
+                  "fork_digest": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "anyOf": [
+              {
+                "properties": {
+                  "message": {
+                    "required": [
+                      "gossip_id"
+                    ]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "object": {
+                    "properties": {
+                      "signed_vote_root": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "object"
+              ]
+            }
+          }
+        }
+      ]
     },
     "object_processed": {
       "type": "object",
@@ -1815,6 +2017,66 @@
           "additionalProperties": false
         }
       ]
+    },
+    "payload_attestation_message": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "payload_attestation_message"
+        },
+        "fork_digest": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{8}$"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "missing": {
+                  "const": "not_exposed"
+                }
+              },
+              "required": [
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "validator_index": {
+          "$ref": "#/$defs/uint64_decimal"
+        },
+        "beacon_block_root": {
+          "type": "string",
+          "pattern": "^0x[0-9a-f]{64}$"
+        },
+        "payload_present": {
+          "type": "boolean"
+        },
+        "blob_data_available": {
+          "type": "boolean"
+        },
+        "signed_vote_root": {
+          "$ref": "#/$defs/root_or_missing"
+        }
+      },
+      "required": [
+        "kind",
+        "fork_digest",
+        "slot",
+        "validator_index",
+        "beacon_block_root",
+        "payload_present",
+        "blob_data_available",
+        "signed_vote_root"
+      ],
+      "additionalProperties": false
     }
   },
   "allOf": [

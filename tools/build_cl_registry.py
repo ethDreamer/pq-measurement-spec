@@ -27,7 +27,10 @@ def model():
             fields[name] = dict(id=name, type=typ, brief=key.replace('_',' ').capitalize()+'; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.', stability='development')
             if typ == 'string':
                 fields[name]['examples'] = [shape.get('enum',['example'])[0]]
-            attrs.append(dict(ref=name, requirement_level='required' if key in required else 'opt_in'))
+            presence = 'required' if key in required else 'opt_in'
+            if event == 'eth.cl.object_received' and key == 'object':
+                presence = {'conditionally_required': 'When the object kind is payload_attestation_message.'}
+            attrs.append(dict(ref=name, requirement_level=presence))
         if event.endswith(('publication','processed','stage')):
             attrs.append(dict(ref='error.type', requirement_level={'conditionally_required':'When the event reports a failure outcome defined in spec/cl.md; derived from reason or outcome.'}))
         groups.append(dict(id='event.'+event,type='event',name=event,brief={
