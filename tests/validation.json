@@ -27,13 +27,14 @@
     "note": "Fixture checks do not certify client hook placement or measured overhead."
   },
   "selector_contract": {
-    "valid_cases": 14,
-    "invalid_cases_rejected": 17,
+    "valid_cases": 17,
+    "invalid_cases_rejected": 18,
     "pq_events": 11,
     "cl_events": 5,
     "bandwidth_events": 2,
     "native_stages_selected_by_cl": true,
-    "cl_ptc_event_names": 3
+    "cl_ptc_event_names": 3,
+    "cl_attestation_event_names": 4
   },
   "cl_readiness": {
     "records": 14,
@@ -68,6 +69,20 @@
       "publication": 1800,
       "gossipsub_receipt": 1213,
       "root_only_receipt": 1116
+    }
+  },
+  "cl_attestation": {
+    "protobuf_records": 12,
+    "schedule_identity_and_bounded_receipt_checks": "passed",
+    "effective_subscription_history_checks": "passed",
+    "single_record_otlp_request_bytes": {
+      "publication": 1799,
+      "gossipsub_receipt": 1212,
+      "root_only_receipt": 1115,
+      "partial_snapshot": 685,
+      "all_subnet_snapshot": 737,
+      "subscribe": 682,
+      "unsubscribe": 684
     }
   },
   "schema_version": "eth.telemetry/0.6",

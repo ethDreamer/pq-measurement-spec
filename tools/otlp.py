@@ -3,7 +3,7 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 from opentelemetry.proto.common.v1.common_pb2 import AnyValue, KeyValue
 
 VERSION = "eth.telemetry/0.6"
-CL_EVENTS = {"eth.cl." + n for n in ("context", "object_publication", "object_received", "object_processed", "object_stage")}
+CL_EVENTS = {"eth.cl." + n for n in ("context", "object_publication", "object_received", "object_processed", "object_stage", "attestation_subscription")}
 
 PQ_EVENTS = {"pq." + n for n in (
     "context", "aggregate_received", "aggregate_receive_incomplete", "aggregate_processed", "aggregate_publication",

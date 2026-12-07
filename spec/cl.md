@@ -8,7 +8,7 @@ The `cl` family measures signed beacon blocks and signed execution-payload envel
 
 Select all five events with `--telemetry-events=cl`, or use `pq,cl` for both families. Apply the [shared selector and OTLP Logs rules](common.md#common-enable-switch). PQ-only clients reject `cl`. Older four-event clients can accept it with incomplete coverage. Verify the binary, hooks and [receiver-first support](../guides/ingestion.md#cl-object-ingestion).
 
-The [PTC vote timing profile](cl-ptc.md) reuses context, publication and receipt with its own opt-in selector. The rules below specify block and envelope timing.
+The optional [PTC vote timing](cl-ptc.md) and [individual attestation](cl-attestation.md) profiles reuse context, publication and receipt. The attestation profile also defines its own subscription history event. The rules below specify block and envelope timing.
 
 Use the [bounded asynchronous exporter](exporter-health.md#additive-cl-family-applicability) and preserve publication, validation, retransmission, duties, subscriptions and peer selection. CL measurement needs no packet capture or peer lists.
 

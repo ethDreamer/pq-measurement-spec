@@ -56,6 +56,16 @@ groups:
     type: any
     brief: Limits; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
+  - id: eth.cl.attestation_sampling
+    type: any
+    brief: Attestation sampling; precise occurrence and nested constraints are defined in spec/cl-attestation.md
+      and schemas/cl.schema.json.
+    stability: development
+  - id: eth.cl.attestation_subscriptions
+    type: any
+    brief: Attestation subscriptions; precise occurrence and nested constraints are defined in spec/cl-attestation.md
+      and schemas/cl.schema.json.
+    stability: development
   - id: eth.cl.publication
     type: any
     brief: Publication; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
@@ -99,6 +109,11 @@ groups:
   - id: eth.cl.closed
     type: any
     brief: Closed; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
+    stability: development
+  - id: eth.cl.attestation_subnet
+    type: any
+    brief: Attestation subnet; precise occurrence and nested constraints are defined in spec/cl-attestation.md and
+      schemas/cl.schema.json.
     stability: development
   - id: eth.cl.receipt
     type: any
@@ -180,6 +195,27 @@ groups:
     type: any
     brief: Observed; precise occurrence and nested constraints are defined in spec/cl.md and schemas/cl.schema.json.
     stability: development
+  - id: eth.cl.fork_digest
+    type: string
+    brief: Fork digest; precise occurrence and nested constraints are defined in spec/cl-attestation.md and schemas/cl.schema.json.
+    stability: development
+    examples:
+    - example
+  - id: eth.cl.subscription_seq
+    type: int
+    brief: Subscription seq; precise occurrence and nested constraints are defined in spec/cl-attestation.md and
+      schemas/cl.schema.json.
+    stability: development
+  - id: eth.cl.operation
+    type: string
+    brief: Operation; precise occurrence and nested constraints are defined in spec/cl-attestation.md and schemas/cl.schema.json.
+    stability: development
+    examples:
+    - snapshot
+  - id: eth.cl.subnets
+    type: any
+    brief: Subnets; precise occurrence and nested constraints are defined in spec/cl-attestation.md and schemas/cl.schema.json.
+    stability: development
 - id: event.eth.cl.context
   type: event
   name: eth.cl.context
@@ -214,6 +250,12 @@ groups:
     requirement_level: required
   - ref: eth.cl.limits
     requirement_level: required
+  - ref: eth.cl.attestation_sampling
+    requirement_level:
+      conditionally_required: For a single_attestation context.
+  - ref: eth.cl.attestation_subscriptions
+    requirement_level:
+      conditionally_required: For a single_attestation context.
   note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
     not establish actual hook coverage.
 - id: event.eth.cl.object_publication
@@ -250,6 +292,9 @@ groups:
     requirement_level: required
   - ref: eth.cl.closed
     requirement_level: required
+  - ref: eth.cl.attestation_subnet
+    requirement_level:
+      conditionally_required: When the object kind is single_attestation.
   - ref: error.type
     requirement_level:
       conditionally_required: When the event reports a failure outcome defined in spec/cl.md; derived from reason
@@ -282,7 +327,10 @@ groups:
     requirement_level: required
   - ref: eth.cl.object
     requirement_level:
-      conditionally_required: When the object kind is payload_attestation_message.
+      conditionally_required: When the object kind is payload_attestation_message or single_attestation.
+  - ref: eth.cl.attestation_subnet
+    requirement_level:
+      conditionally_required: When the object kind is single_attestation.
   note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
     not establish actual hook coverage.
 - id: event.eth.cl.object_processed
@@ -373,5 +421,31 @@ groups:
     requirement_level:
       conditionally_required: When the event reports a failure outcome defined in spec/cl.md; derived from reason
         or outcome.
+  note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
+    not establish actual hook coverage.
+- id: event.eth.cl.attestation_subscription
+  type: event
+  name: eth.cl.attestation_subscription
+  brief: Effective local attestation-subnet snapshot or membership change for one fork.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.cl.fork_digest
+    requirement_level: required
+  - ref: eth.cl.subscription_seq
+    requirement_level: required
+  - ref: eth.cl.operation
+    requirement_level: required
+  - ref: eth.cl.subnets
+    requirement_level: required
+  - ref: eth.cl.observed
+    requirement_level: required
   note: No structured Body. Validate schemas/cl.schema.json plus lifecycle invariants in spec/cl.md; Weaver does
     not establish actual hook coverage.

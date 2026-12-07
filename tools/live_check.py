@@ -27,6 +27,7 @@ NEGATIVE_LOG_TARGETS = {
     "duty-schedule": ("pq.duty_scheduled", "pq.scheduled_publish_unix_ns"),
     "cl-receipt": ("eth.cl.object_received", "eth.cl.received"),
     "cl-stage": ("eth.cl.object_stage", "eth.cl.observed"),
+    "attestation-subscription": ("eth.cl.attestation_subscription", "eth.cl.subscription_seq"),
     "bandwidth": ("eth.cl.traffic_context", "eth.cl.traffic.descriptors"),
     "object-bytes": ("eth.cl.traffic_object_bytes", "eth.cl.traffic.window_end_unix_ns"),
 }
@@ -95,6 +96,7 @@ def main():
     records += [r for r in read("tests/fixtures/cl-readiness/examples.json") if r["event_name"] == "eth.cl.object_stage"]
     records += list(read("tests/fixtures/cl/lifecycle.json").values())
     records += read("tests/fixtures/cl-ptc/examples.json")
+    records += read("tests/fixtures/cl-attestation/examples.json")
     bandwidth = read("tests/fixtures/bandwidth/examples.json")
     base = next(r for r in bandwidth if {"rpc_io", "waggle_io"} <= r["data"].keys())
     bandwidth_record, protocol = protocol_fixture(base)

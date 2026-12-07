@@ -10,6 +10,7 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 from otlp import BANDWIDTH_EVENTS, CL_EVENTS, PQ_EVENTS, VERSION, any_value, decode, encode, error_type
 from metadata import PIECE_NOT_RETAINED, aggregate_key, bit_positions, check_metadata, check_metadata_sequence
 from validate_cl import validate_cl
+from validate_cl_attestation import validate_cl_attestation
 from validate_cl_lifecycle import validate_cl_lifecycle
 from validate_cl_ptc import validate_cl_ptc
 from validate_readiness import validate_readiness
@@ -150,6 +151,7 @@ def validate():
             "cl_family": validate_cl(),
             "cl_lifecycle": validate_cl_lifecycle(),
             "cl_ptc": validate_cl_ptc(),
+            "cl_attestation": validate_cl_attestation(),
             "schema_version": VERSION, "schema_valid": True, "example_records_validated": len(examples),
             "saved_valid_shapes": len(shapes["valid"]), "saved_invalid_shapes_rejected": len(shapes["invalid"]),
             "otlp_protobuf_roundtrip_records": len(records), "roundtrip_body_variants": 2,

@@ -1,17 +1,21 @@
 """CL lifecycle semantic checks; neither signature verification nor a production router."""
+from collections import defaultdict
 import json
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
 from lifecycle import check_summary, point
+from reference.cl_attestation import measured_slot, subscription_intervals
 from reference.cl_lifecycle import (
-    PTC_VOTE, check_partial_identity, merge_object_claims, ptc_receipt_key, ref_key, require,
+    ATTESTATION_SUBSCRIPTION, PTC_VOTE, SINGLE_ATTESTATION, check_partial_identity,
+    merge_object_claims, ref_key, require, vote_receipt_key,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / 'schemas/cl.schema.json').read_text())
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
 EVENTS = set(SCHEMA['properties']['event_name']['enum'])
+VOTE_LABELS = {PTC_VOTE: 'PTC', SINGLE_ATTESTATION: 'Attestation'}
 
 
 def processing_chains(data):
@@ -39,11 +43,21 @@ def check(record):
         kinds = [c['object_kind'] for c in data['coverage']]
         require(len(kinds) == len(set(kinds)), 'Duplicate coverage kind')
         for coverage in data['coverage']:
-            if coverage['object_kind'] == PTC_VOTE:
+            kind = coverage['object_kind']
+            if kind in VOTE_LABELS:
+                label = VOTE_LABELS[kind]
                 require(bool(coverage['receive_sources']) == (coverage['hooks']['receipt']['status'] == 'available'),
-                        'PTC receipt hook and source coverage disagree')
+                        f'{label} receipt hook and source coverage disagree')
                 if coverage['receipt_identity'] == 'gossip_id':
-                    require(data['gossip_id_rule'] != 'not_applicable', 'PTC receipt requires a native gossip ID rule')
+                    require(data['gossip_id_rule'] != 'not_applicable',
+                            f'{label} receipt requires a native gossip ID rule')
+        if 'attestation_sampling' in data:
+            sampling = data['attestation_sampling']
+            require(sampling['slots_per_epoch'] % sampling['slots_sampled'] == 0,
+                    'Sample count must divide slots per epoch')
+        return
+    if name == ATTESTATION_SUBSCRIPTION:
+        check_occurrence(record, data['observed'])
         return
     for key in ['publication', 'attempt', 'receipt', 'stage_id', 'related_receipt', 'related_attempt']:
         if key in data and 'process_id' in data[key]:
@@ -53,12 +67,15 @@ def check(record):
     obj = data.get('object', {})
     if 'builder_index' in obj:
         require(int(obj['builder_index']) <= 18446744073709551615, 'Builder index exceeds uint64')
-    if 'validator_index' in obj:
-        require(int(obj['validator_index']) <= 18446744073709551615, 'Validator index exceeds uint64')
+    for field in ('validator_index', 'attester_index', 'committee_index'):
+        if field in obj:
+            require(int(obj[field]) <= 18446744073709551615,
+                    f"{field.replace('_', ' ').capitalize()} exceeds uint64")
     if 'kind' in obj:
         require(obj['kind'] == data['object_kind'], 'Object kind mismatch')
-    if data['object_kind'] == PTC_VOTE and 'gossip_id' in data['message']:
-        require(isinstance(obj['fork_digest'], str), 'Native PTC message requires the vote fork digest')
+    if data['object_kind'] in VOTE_LABELS and 'gossip_id' in data['message']:
+        label = VOTE_LABELS[data['object_kind']]
+        require(isinstance(obj['fork_digest'], str), f'Native {label} message requires the vote fork digest')
     if name.endswith('publication'):
         chains = ((data['handoff'], data['invoked'], data['result'].get('at', {})),)
         require(data['object'] != {'missing':'not_decoded'}, 'Publication already has a signed object')
@@ -77,14 +94,31 @@ def check(record):
                         'Decode failure must preserve the started validation operation')
     else:
         occurrence = data.get('received', data.get('observed'))
-        require(occurrence['process_id'] == pid, 'Mixed source clock origins')
-        require(record['timestamp_unix_ns'] == occurrence['unix_ns'], 'Source event time differs from occurrence')
+        check_occurrence(record, occurrence)
         return
     for chain in chains:
         for boundary in chain:
             if point(boundary):
                 require(boundary['process_id'] == pid, 'Mixed source clock origins')
     check_summary(record, *chains)
+
+
+def check_occurrence(record, occurrence):
+    require(occurrence['process_id'] == record['process_id'], 'Mixed source clock origins')
+    require(record['timestamp_unix_ns'] == occurrence['unix_ns'], 'Source event time differs from occurrence')
+
+
+def check_attestation_route(data, protocol):
+    if protocol != 'gossipsub':
+        return
+    native_id = 'gossip_id' in data['message']
+    if native_id or data.get('source') == 'gossip':
+        subnet = data['attestation_subnet']
+        require(isinstance(subnet, int), 'GossipSub attestation route lacks its observed subnet')
+        digest = data['object']['fork_digest'][2:]
+        topic = f'/eth2/{digest}/beacon_attestation_{subnet}/ssz_snappy'
+        if native_id:
+            require(data['message']['topic'] == topic, 'Attestation topic, subnet and fork digest disagree')
 
 
 def check_sequence(records):
@@ -112,11 +146,19 @@ def check_sequence(records):
             table[k] = record
     result = {'unresolved_contexts':0, 'unresolved_receipts':0, 'missing_receipt_ids':0}
     objects_by_message, votes_by_root = {}, {}
+    subscriptions = defaultdict(list)
     for r in unique:
         d = r['data']; name = r['event_name']
         ctx = contexts.get((r['process_id'],r['context_id']))
         if ctx is None:
             result['unresolved_contexts'] += 1
+        elif name == ATTESTATION_SUBSCRIPTION:
+            require(ctx['data'].get('attestation_subscriptions', {}).get('status') == 'available',
+                    'Subscription history outside declared coverage')
+            require((r['node_id'], r['mode']) == (ctx['node_id'], ctx['mode']),
+                    'Attestation scope differs from context')
+            scope = (r['process_id'], r['context_id'], d['fork_digest'])
+            subscriptions[scope].append(d)
         elif name != 'eth.cl.context':
             coverage = next((c for c in ctx['data']['coverage'] if c['object_kind'] == d['object_kind']), None)
             require(coverage is not None, 'Object outside declared coverage')
@@ -124,11 +166,21 @@ def check_sequence(records):
                     and ctx['data']['protocol'] == 'gossipsub'):
                 topic = f"/eth2/{d['object']['fork_digest'][2:]}/payload_attestation_message/ssz_snappy"
                 require(d['message']['topic'] == topic, 'PTC message topic and vote fork digest disagree')
+            if d['object_kind'] == SINGLE_ATTESTATION:
+                require((r['node_id'], r['mode']) == (ctx['node_id'], ctx['mode']),
+                        'Attestation scope differs from context')
+                require(measured_slot(d['object']['slot'], ctx['data']['attestation_sampling']),
+                        'Attestation vote slot outside sampling schedule')
+                if 'gossip_id' in d['message']:
+                    require(ctx['data']['gossip_id_rule'] != 'not_applicable',
+                            'Native attestation ID requires a declared ID rule')
+                check_attestation_route(d, ctx['data']['protocol'])
             if name.endswith('received'):
                 require(d['source'] in coverage['receive_sources'], 'Source outside declared coverage')
-                if d['object_kind'] == PTC_VOTE:
-                    require(ptc_receipt_key(coverage['receipt_identity'], d['message'], d['object']) is not None,
-                            'PTC receipt lacks its declared identity')
+                if d['object_kind'] in VOTE_LABELS:
+                    kind = d['object_kind']
+                    require(vote_receipt_key(kind, coverage['receipt_identity'], d['message'], d['object'])
+                            is not None, f'{VOTE_LABELS[kind]} receipt lacks its declared identity')
             if name.endswith('publication'):
                 require(d['role'] in coverage['publication_roles'], 'Role outside declared coverage')
         if ctx is not None and 'kind' in d.get('object', {}) and 'gossip_id' in d.get('message', {}):
@@ -136,13 +188,14 @@ def check_sequence(records):
             key = (chain['genesis_validators_root'], chain['genesis_time_unix_seconds'], ctx['data']['protocol'], ctx['data']['gossip_id_rule'], message['topic'], message['gossip_id'])
             known = objects_by_message.setdefault(key, {})
             merge_object_claims(known, obj, 'Conflicting object identity for network message')
-        if ctx is not None and d.get('object_kind') == PTC_VOTE:
-            vote_key = ptc_receipt_key('signed_vote_root', d['message'], d['object'])
+        if ctx is not None and d.get('object_kind') in VOTE_LABELS:
+            kind = d['object_kind']
+            vote_key = vote_receipt_key(kind, 'signed_vote_root', d['message'], d['object'])
             if vote_key is not None:
                 chain = ctx['data']['chain']
                 key = (chain['genesis_validators_root'], chain['genesis_time_unix_seconds'], vote_key)
                 known = votes_by_root.setdefault(key, {})
-                merge_object_claims(known, d['object'], 'Conflicting PTC vote identity for signed root')
+                merge_object_claims(known, d['object'], f'Conflicting {VOTE_LABELS[kind]} vote identity for signed root')
         if name.endswith('processed'):
             key = ref_key(d['receipt'])
             if key is None:
@@ -158,5 +211,7 @@ def check_sequence(records):
                 for boundary in chain:
                     if point(boundary):
                         require(int(boundary['mono_ns']) >= received, 'Processing before receipt')
+    for history in subscriptions.values():
+        subscription_intervals(history)
     check_partial_identity(unique, contexts)
     return result

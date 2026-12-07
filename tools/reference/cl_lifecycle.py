@@ -65,7 +65,10 @@ def publication_at_opportunity(
 OBSERVATION_WINDOW_SLOTS = 64
 OBSERVATION_KEY_LIMIT = 4_096
 PTC_VOTE = "payload_attestation_message"
-PTC_OBSERVATION_WINDOW_SLOTS = 4
+SINGLE_ATTESTATION = "single_attestation"
+ATTESTATION_SUBSCRIPTION = "eth.cl.attestation_subscription"
+ATTESTATION_OBSERVATION_KEY_LIMIT = 16_384
+VOTE_OBSERVATION_WINDOW_SLOTS = 4
 
 
 class ObservationScope(NamedTuple):
@@ -98,7 +101,10 @@ class SuppressedObservation(NamedTuple):
     expires_at_slot: int
 
 
-ObservationKey = tuple[str, ObservationScope, MessageKey]
+ObservationKey = (
+    tuple[str, ObservationScope, MessageKey] |
+    tuple[str, ObservationScope, MessageKey, int | None]
+)
 ObservationEntry = Observation | SuppressedObservation
 
 
@@ -115,11 +121,14 @@ class ObservationDecision(NamedTuple):
 
 def observation_key(
     process_id: str, scope: ObservationScope, object_kind: str, message: dict,
-    *, object_identity: dict | None = None,
+    *, object_identity: dict | None = None, attestation_subnet: int | None = None,
 ) -> ObservationKey | None:
-    if object_kind == PTC_VOTE:
-        key = ptc_receipt_key(scope.receipt_identity, message, object_identity or {})
-        require(key is not None, "PTC receipt lacks its declared identity")
+    if object_kind in (PTC_VOTE, SINGLE_ATTESTATION):
+        key = vote_receipt_key(object_kind, scope.receipt_identity, message, object_identity or {})
+        require(key is not None, f"{object_kind} receipt lacks its declared identity")
+        if object_kind == SINGLE_ATTESTATION:
+            # The same signed vote may arrive on both a wrong and the right subnet.
+            return (process_id, scope, key, attestation_subnet)
     else:
         key = message_key(object_kind, message)
     if key is None:
@@ -128,16 +137,16 @@ def observation_key(
 
 
 def observation_window_slots(scope: ObservationScope) -> int:
-    return PTC_OBSERVATION_WINDOW_SLOTS if scope.receipt_identity is not None else OBSERVATION_WINDOW_SLOTS
+    return VOTE_OBSERVATION_WINDOW_SLOTS if scope.receipt_identity is not None else OBSERVATION_WINDOW_SLOTS
 
 
-def ptc_receipt_key(identity, message, obj) -> MessageKey | None:
+def vote_receipt_key(kind, identity, message, obj) -> MessageKey | None:
     if identity == "gossip_id":
-        return message_key(PTC_VOTE, message)
+        return message_key(kind, message)
     if identity == "signed_vote_root":
         digest, root = obj.get("fork_digest"), obj.get("signed_vote_root")
         if isinstance(digest, str) and isinstance(root, str):
-            return (PTC_VOTE, digest, root)
+            return (kind, digest, root)
     return None
 
 
@@ -157,6 +166,7 @@ def observe_delivery(
     retained: Mapping[ObservationKey, ObservationEntry] | None,
     *,
     object_identity: dict | None = None,
+    attestation_subnet: int | None = None,
     incomplete_until_slot: int | None = None,
     known_duplicate_in_window: bool = False,
 ) -> ObservationDecision:
@@ -170,7 +180,8 @@ def observe_delivery(
     before export. A suppressed entry carries evidence for its key without a receipt.
     Use a context-specific hook scope if equivalence with other contexts is unknown.
     """
-    key = observation_key(process_id, scope, object_kind, message, object_identity=object_identity)
+    key = observation_key(process_id, scope, object_kind, message, object_identity=object_identity,
+                          attestation_subnet=attestation_subnet)
     if key is not None:
         prior = retained.get(key) if retained is not None else None
         if isinstance(prior, Observation):
@@ -187,7 +198,8 @@ def observe_delivery(
             return ObservationDecision(prior, False, incomplete_until_slot)
 
         expires_at_slot = observed_slot + observation_window_slots(scope)
-        if retained is None or (prior is None and len(retained) >= OBSERVATION_KEY_LIMIT):
+        limit = ATTESTATION_OBSERVATION_KEY_LIMIT if object_kind == SINGLE_ATTESTATION else OBSERVATION_KEY_LIMIT
+        if retained is None or (prior is None and len(retained) >= limit):
             until = observation_loss_until(incomplete_until_slot, expires_at_slot)
             return ObservationDecision(None, False, until, tracking_lost=True)
 
@@ -296,7 +308,7 @@ def check_partial_identity(records, contexts):
     for record in records:
         data = record["data"]
         name = record["event_name"]
-        if name == "eth.cl.context":
+        if name in ("eth.cl.context", ATTESTATION_SUBSCRIPTION):
             continue
 
         message = message_key(data["object_kind"], data["message"])

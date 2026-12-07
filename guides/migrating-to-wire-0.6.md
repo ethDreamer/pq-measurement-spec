@@ -17,3 +17,5 @@ Registry 0.13.0 adds optional selected-protocol metrics, a `protocol_io` context
 Registry 0.14.0 adds the opt-in [PTC vote kind](../spec/cl-ptc.md) to existing CL context, publication and receipt event names. Existing selectors retain their records. Upgrade strict nested-schema validators, converters and storage for the new kind before activating `cl-ptc`.
 
 For the earlier transition, see the [wire 0.5 migration guide](migrating-to-wire-0.5.md).
+
+Registry 0.15.0 adds optional [individual attestation timing and effective subnet history](../spec/cl-attestation.md) under wire 0.6. Update converters and strict validators for the new object kind, attestation context fields and `eth.cl.attestation_subscription` before enabling `cl-attestation`. Existing selectors preserve their previous scope.

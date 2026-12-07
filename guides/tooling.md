@@ -28,6 +28,7 @@ python tools/build_cl_registry.py --check
 python tools/validate_readiness.py
 python tools/validate_cl_lifecycle.py
 python tools/validate_cl_ptc.py
+python tools/validate_cl_attestation.py
 python tools/validate_duties.py
 python tools/build_bandwidth_registry.py --check
 python tools/validate_bandwidth.py
@@ -41,6 +42,8 @@ The CL suite includes [baseline examples](../tests/fixtures/cl/examples.json), [
 
 The [PTC examples](../tests/fixtures/cl-ptc/examples.json) and [checks](../tools/validate_cl_ptc.py) exercise native-ID and signed-root receipt, alternate transport topics, unresolved contexts, decode/queue/zero-copy declarations, selector isolation, four-slot deduplication, and typed OTLP transport. The check also reports serialized single-record request sizes for collection estimates; declared hook placement still requires client source/canary verification.
 
+The [attestation fixtures](../tests/fixtures/cl-attestation/examples.json) exercise selector isolation, vote-slot sampling, native and signed-root identities, effective subscription order and gaps, scoped deduplication and protobuf sizes.
+
 The build scripts listed below support `--check` to reject projection drift. Run `python tools/build_spec_excerpts.py` to refresh the executable excerpts checked by fixture validation. Clients can supply language-specific Weaver templates against the same registry.
 
 ## Live OTLP fixture check
@@ -51,7 +54,7 @@ python tools/live_check.py --weaver weaver --negative --output out/live-check-ne
 python tools/live_check.py --weaver weaver --negative --negative-target cl-receipt --output out/live-check-cl-negative.json
 ```
 
-This starts a temporary loopback Weaver receiver, sends the example and valid-shape records through actual OTLP/gRPC protobuf requests, reads its report, and shuts it down. It does **not** start a client, prove messages, or contact Pandaops/Xatu. The positive check must return no violations. A negative check removes a required attribute and must detect a violation. Supported negative targets are `pq` (default), `pq-incomplete-receive`, `duty-schedule`, `cl-receipt`, `cl-stage`, `bandwidth`, `object-bytes`, `gossip-metric`, `rpc-metric`, `waggle-metric` and `protocol-metric`. Reports and logs go in ignored `out/`.
+This starts a temporary loopback Weaver receiver, sends the example and valid-shape records through actual OTLP/gRPC protobuf requests, reads its report, and shuts it down. It does **not** start a client, prove messages, or contact Pandaops/Xatu. The positive check must return no violations. A negative check removes a required attribute and must detect a violation. Supported negative targets are `pq` (default), `pq-incomplete-receive`, `duty-schedule`, `cl-receipt`, `cl-stage`, `attestation-subscription`, `bandwidth`, `object-bytes`, `gossip-metric`, `rpc-metric`, `waggle-metric` and `protocol-metric`. Reports and logs go in ignored `out/`.
 
 All conventions newly introduced here are marked `development`; expected `not_stable` improvement advisories are not format violations. Standard reused service/error attributes retain their stable status. Missing optional attributes and conditional `error.type` on non-failures produce informational advisories; the reference mapping checks the actual error condition. Check the report's event coverage; a process exit alone is not proof that any samples arrived.
 
