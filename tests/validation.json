@@ -62,7 +62,13 @@
   },
   "cl_ptc": {
     "protobuf_records": 6,
-    "selector_identity_and_window_checks": "passed"
+    "selector_identity_and_window_checks": "passed",
+    "transport_and_capture_checks": "passed",
+    "single_record_otlp_request_bytes": {
+      "publication": 1800,
+      "gossipsub_receipt": 1213,
+      "root_only_receipt": 1116
+    }
   },
   "schema_version": "eth.telemetry/0.6",
   "schema_valid": true,

@@ -39,7 +39,7 @@ weaver registry generate markdown docs/generated -r registry
 
 The CL suite includes [baseline examples](../tests/fixtures/cl/examples.json), [lifecycle shape and reference vectors](../tests/fixtures/cl/conformance.json), [native readiness examples](../tests/fixtures/cl-readiness/examples.json) and [connected lifecycle fixtures](../tests/fixtures/cl/lifecycle.json). Use the [CL implementation checklist](implementing-cl.md#acceptance) to test source hooks and deployment behavior.
 
-The [PTC examples](../tests/fixtures/cl-ptc/examples.json) exercise native-ID and signed-root receipt, selector isolation, four-slot deduplication, and typed OTLP transport.
+The [PTC examples](../tests/fixtures/cl-ptc/examples.json) and [checks](../tools/validate_cl_ptc.py) exercise native-ID and signed-root receipt, alternate transport topics, unresolved contexts, decode/queue/zero-copy declarations, selector isolation, four-slot deduplication, and typed OTLP transport. The check also reports serialized single-record request sizes for collection estimates; declared hook placement still requires client source/canary verification.
 
 The build scripts listed below support `--check` to reject projection drift. Run `python tools/build_spec_excerpts.py` to refresh the executable excerpts checked by fixture validation. Clients can supply language-specific Weaver templates against the same registry.
 

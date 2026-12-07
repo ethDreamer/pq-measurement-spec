@@ -59,8 +59,6 @@ def check(record):
         require(obj['kind'] == data['object_kind'], 'Object kind mismatch')
     if data['object_kind'] == PTC_VOTE and 'gossip_id' in data['message']:
         require(isinstance(obj['fork_digest'], str), 'Native PTC message requires the vote fork digest')
-        topic = f"/eth2/{obj['fork_digest'][2:]}/payload_attestation_message/ssz_snappy"
-        require(data['message']['topic'] == topic, 'PTC message topic and vote fork digest disagree')
     if name.endswith('publication'):
         chains = ((data['handoff'], data['invoked'], data['result'].get('at', {})),)
         require(data['object'] != {'missing':'not_decoded'}, 'Publication already has a signed object')
@@ -122,6 +120,10 @@ def check_sequence(records):
         elif name != 'eth.cl.context':
             coverage = next((c for c in ctx['data']['coverage'] if c['object_kind'] == d['object_kind']), None)
             require(coverage is not None, 'Object outside declared coverage')
+            if (d['object_kind'] == PTC_VOTE and 'gossip_id' in d['message']
+                    and ctx['data']['protocol'] == 'gossipsub'):
+                topic = f"/eth2/{d['object']['fork_digest'][2:]}/payload_attestation_message/ssz_snappy"
+                require(d['message']['topic'] == topic, 'PTC message topic and vote fork digest disagree')
             if name.endswith('received'):
                 require(d['source'] in coverage['receive_sources'], 'Source outside declared coverage')
                 if d['object_kind'] == PTC_VOTE:

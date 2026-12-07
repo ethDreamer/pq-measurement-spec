@@ -52,6 +52,46 @@ def check_receipt_window(receipt):
     assert overflow.tracking_lost and overflow.incomplete_until_slot == 90
 
 
+def check_transport_and_capture(publisher, gossip_context, root_context, publication,
+                                gossip_receipt, root_receipt):
+    # A complete-message native ID on another transport keeps its real topic.
+    alt_publisher, alt_receiver = deepcopy(publisher), deepcopy(root_context)
+    for context in (alt_publisher, alt_receiver):
+        context['data'].update(protocol='waggle', gossip_id_rule='fixture-native-vote-id-v1')
+    alt_receiver['data']['coverage'][0]['receipt_identity'] = 'gossip_id'
+    alt_pub, alt_receipt = deepcopy(publication), deepcopy(root_receipt)
+    for record in (alt_pub, alt_receipt):
+        record['data']['message'] = {'topic': 'ptc-votes', 'gossip_id': '0x' + 'ab' * 32}
+    alternate = [alt_publisher, alt_receiver, alt_pub, alt_receipt]
+    assert check_sequence(alternate)['unresolved_contexts'] == 0
+    assert decode(encode(alternate)) == alternate
+
+    # The same topic is invalid only when the resolved transport is GossipSub.
+    for context, record in ((publisher, publication), (gossip_context, gossip_receipt)):
+        wrong_topic = deepcopy(record)
+        wrong_topic['data']['message']['topic'] = 'ptc-votes'
+        assert check_sequence([wrong_topic])['unresolved_contexts'] == 1
+        for ordered in ([context, wrong_topic], [wrong_topic, context]):
+            reject_sequence(ordered, 'PTC message topic and vote fork digest disagree')
+
+    # Decode-before-queue, decode-in-worker and zero-copy clients need no
+    # pipeline rearrangement. Source review must verify these hook claims.
+    for after_queue, decode_status, description in (
+        ('no', 'available', 'Adapter decodes the complete vote before queue submission.'),
+        ('yes', 'available', 'Worker decodes after queue wait, before substantive validation.'),
+        ('no', 'not_applicable', 'Adapter exposes complete vote fields through zero-copy access.'),
+    ):
+        context, receipt = deepcopy(gossip_context), deepcopy(gossip_receipt)
+        coverage = context['data']['coverage'][0]
+        coverage['receipt_after_validation_queue'] = after_queue
+        coverage['hooks']['receipt']['description'] = description
+        coverage['hooks']['decode'] = {'status': decode_status, 'description': description}
+        original_time = deepcopy(receipt['data']['received'])
+        pair = decode(encode([context, receipt]))
+        assert check_sequence(pair)['unresolved_contexts'] == 0
+        assert pair[1]['data']['received'] == original_time
+
+
 def validate_cl_ptc():
     records = json.loads(FIXTURE.read_text())
     publisher, gossip_context, root_context, publication, gossip_receipt, root_receipt = records
@@ -95,7 +135,8 @@ def validate_cl_ptc():
                     "Conflicting PTC vote identity for signed root")
     wrong_digest = deepcopy(gossip_receipt)
     wrong_digest["data"]["object"]["fork_digest"] = "0x01020305"
-    reject_sequence([wrong_digest], "PTC message topic and vote fork digest disagree")
+    assert check_sequence([wrong_digest])['unresolved_contexts'] == 1
+    reject_sequence([gossip_context, wrong_digest], "PTC message topic and vote fork digest disagree")
     without_selected_fork = deepcopy(publication)
     without_selected_fork["data"].update(
         message=NOT_EXPOSED, invoked={"missing": "not_reached"},
@@ -117,7 +158,14 @@ def validate_cl_ptc():
         assert not VALIDATOR.is_valid(invalid)
 
     check_receipt_window(root_receipt)
-    return {"protobuf_records": len(records), "selector_identity_and_window_checks": "passed"}
+    check_transport_and_capture(publisher, gossip_context, root_context, publication,
+                                gossip_receipt, root_receipt)
+    sizes = {name: len(encode([record]).SerializeToString()) for name, record in (
+        ('publication', publication), ('gossipsub_receipt', gossip_receipt),
+        ('root_only_receipt', root_receipt),
+    )}
+    return {"protobuf_records": len(records), "selector_identity_and_window_checks": "passed",
+            "transport_and_capture_checks": "passed", "single_record_otlp_request_bytes": sizes}
 
 
 if __name__ == "__main__":
