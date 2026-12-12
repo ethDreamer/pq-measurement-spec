@@ -19,6 +19,7 @@ RESOURCES = {
     "service.instance.id": ("string", "Unique process-lifetime service instance UUID, regenerated on restart; reuse the OpenTelemetry service.instance.id convention.", "11111111-1111-4111-8111-111111111111"),
 }
 BRIEFS = {
+    "wap_service": "Provider response to one sampled inbound Waggle piece request.",
     "context": "Immutable chain, implementation, clock/hook and deployment context.",
     "aggregate_received": "First complete aggregate delivery to full-object application processing.",
     "aggregate_receive_incomplete": "Terminal native receive tracking without a complete application delivery.",
@@ -32,6 +33,13 @@ BRIEFS = {
     "aggregate_traffic": "Ten complete or explicitly unknown 100 ms payload-copy buckets for one topic.",
 }
 FIELD_BRIEFS = {
+    "wap": "WAP profile coverage, sampling and hook declarations.",
+    "wap_requests": "Sampled per-piece availability, request admission, stream write and provider diagnostics.",
+    "wap_suppression": "Final observed committee publication suppression check and decision.",
+    "request_received": "Provider timestamp at inbound request decoding.",
+    "requested_indices": "Unique requested native piece indices in ascending order.",
+    "response_offsets_us": "First successful response writes relative to inbound request, in requested index order.",
+    "request_tag": "Optional opaque shared request correlation tag.",
     "scheduled_publish_unix_ns": "Nominal publication target for this duty revision; not an abandonment cutoff.",
     "deadline_unix_ns": "Actual cutoff causing abandonment; required only for missed_deadline.",
     "published_at": "Actual accepted publication invocation, or explicit timing gap.",

@@ -32,3 +32,7 @@ Registry 0.16.0 defines [explicit vote slot lists](../spec/cl.md#vote-slot-sampl
 | Attestation from 0.15.0 with `attestation_sampling.slots_sampled` and `seed` | Use the original rotating policy with the [pinned 0.15.0 specification and validator](https://github.com/ethDreamer/pq-measurement-spec/tree/307f025eecadb1a89dd9e0cfb0ba2efb0242b904). Preserve the structured policy and its selection semantics in historical analysis. The current CL schema accepts only the explicit-list attestation context. |
 
 The release pin distinguishes a legacy all-slot PTC context from a current emitter missing its required declaration. If the pin or context cannot be resolved, leave sampling coverage unknown where it cannot be established. Strict 0.15.0 readers can reject the new PTC attribute or the changed attestation policy shape. Verify both shapes for each profile through the receiver, storage and analysis before producer rollout. Deploy matching per-profile lists to every compared endpoint and confirm the effective context declarations before interpreting receipt fractions. Use the appropriate policy per endpoint during mixed-revision collection.
+
+## Registry 0.17.0
+
+[WAP diagnostics](../spec/wap.md) are opt-in within wire 0.6. Existing `pq` configurations emit the original records. Before adding `wap`, upgrade receivers for the new optional PQ attributes and `pq.wap_service`. Registry 0.16.0 receivers can reject extended records.

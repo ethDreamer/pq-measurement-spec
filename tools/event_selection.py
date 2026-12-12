@@ -5,6 +5,7 @@ from reference.cl_lifecycle import ATTESTATION_SUBSCRIPTION, PTC_VOTE, SINGLE_AT
 from reference.cl_sampling import measured_slot, parse_slot_sampling
 
 ROOT = Path(__file__).resolve().parents[1]
+WAP_EVENTS = {"pq.wap_service"}
 PTC_EVENTS = {"eth.cl.context", "eth.cl.object_publication", "eth.cl.object_received"}
 ATTESTATION_EVENTS = PTC_EVENTS | {ATTESTATION_SUBSCRIPTION}
 
@@ -19,19 +20,30 @@ def parse_selectors(occurrences):
     selected = set()
     for value in occurrences:
         for item in value.split(","):
-            if item not in {"pq", "cl", "cl-ptc", "cl-attestation", "bandwidth"}:
+            if item not in {"pq", "wap", "cl", "cl-ptc", "cl-attestation", "bandwidth"}:
                 raise ValueError("Unknown or empty selector")
             selected.add(item)
+    if "wap" in selected and "pq" not in selected:
+        raise ValueError("wap extends pq")
     return selected
 
 
 def select_events(occurrences):
-    """Return candidate event names; CL coverage and kind still filter records."""
-    families = {"pq": registered_events("schemas/pq.schema.json"),
+    """Return candidate event names. Apply profile predicates to shared events."""
+    families = {"pq": registered_events("schemas/pq.schema.json") - WAP_EVENTS, "wap": WAP_EVENTS,
                 "cl": registered_events("schemas/cl.schema.json") - {ATTESTATION_SUBSCRIPTION},
                 "cl-ptc": PTC_EVENTS, "cl-attestation": ATTESTATION_EVENTS,
                 "bandwidth": registered_events("schemas/bandwidth.schema.json")}
     return set().union(*(families[s] for s in parse_selectors(occurrences)))
+
+
+def select_pq_record(selectors, record):
+    """Profile predicate for normalized records. Disable extension hooks at source."""
+    if "pq" not in selectors or record["event_name"] not in registered_events("schemas/pq.schema.json"):
+        return False
+    extra = record["event_name"] in WAP_EVENTS or any(
+        field in record["data"] for field in ("wap", "wap_requests", "wap_suppression"))
+    return not extra or "wap" in selectors
 
 
 def select_cl_record(selectors, record):
@@ -88,7 +100,7 @@ def validate_vote_slot_selection():
 
 
 def validate_selection():
-    pq = registered_events("schemas/pq.schema.json")
+    pq = registered_events("schemas/pq.schema.json") - WAP_EVENTS
     cl = registered_events("schemas/cl.schema.json") - {ATTESTATION_SUBSCRIPTION}
     bandwidth = registered_events("schemas/bandwidth.schema.json")
     assert bandwidth == {"eth.cl.traffic_context", "eth.cl.traffic_object_bytes"}
@@ -96,7 +108,8 @@ def validate_selection():
     assert registered_events("schemas/cl.schema.json") == cl | ATTESTATION_EVENTS
     assert len(pq) == 11 and len(cl) == 5
     assert "eth.cl.object_stage" in cl and pq.isdisjoint(cl)
-    valid = [([], set()), (["pq"], pq), (["cl"], cl), (["pq,cl"], pq | cl),
+    valid = [(["pq,wap"], pq | WAP_EVENTS), (["wap,pq,wap"], pq | WAP_EVENTS),
+             ([], set()), (["pq"], pq), (["cl"], cl), (["pq,cl"], pq | cl),
              (["cl,pq"], pq | cl), (["cl,cl"], cl), (["pq,pq,cl"], pq | cl)]
     valid += [(["bandwidth"], bandwidth), (["pq,cl,bandwidth"], pq | cl | bandwidth),
               (["bandwidth,pq"], bandwidth | pq), (["bandwidth,bandwidth"], bandwidth)]
@@ -107,7 +120,7 @@ def validate_selection():
               (["pq,cl,cl-ptc,cl-attestation,bandwidth"], pq | cl | ATTESTATION_EVENTS | bandwidth)]
     for occurrences, expected in valid:
         assert select_events(occurrences) == expected, occurrences
-    invalid = [[""], [","], ["pq,"], [",cl"], ["pq,,cl"], ["pq, cl"],
+    invalid = [["wap"], ["cl,wap"], [""], [","], ["pq,"], [",cl"], ["pq,,cl"], ["pq, cl"],
                ["cl\n"], ["CL"], ["*"], ["unknown"], ["cl-readiness"],
                ["pq,cl-readiness"], ["pq", "cl"], ["cl", "cl"]]
     invalid += [["Bandwidth"], ["bandwidth,"], ["bandwidth", "pq"], ["cl-attestation", "cl"]]

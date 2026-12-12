@@ -8,6 +8,8 @@ Use [wire dispatch and typed attribute mapping](../spec/common.md#wire-represent
 
 For PQ, use the [registered events and shape](../schemas/pq.schema.json), [capture rules](../spec/pq.md) and [example records](../tests/fixtures/pq/examples.json) together. Check the declared [batch applicability](../spec/pq.md#aggregate-events) before interpreting an absence of `pq.validation_batch`.
 
+For [WAP](../spec/wap.md), preserve `pq.wap`, `pq.wap_requests`, `pq.wap_suppression` and the optional `pq.wap_service` event. Keep index order, both time anchors and unsigned sentinels. Count unresolved contexts for service and suppression records too.
+
 ## Validation, identity and delivery
 
 Apply Draft 2020-12 with UUID checks and [family reference validators](tooling.md#static-and-round-trip-checks). Keep bounded rejection diagnostics. Use the shared logical retry key and preserve conflicts. Resolve context by family, process and context ID, and resolve references by their embedded process and ID out of order. Keep unavailable receipt identity separate from a genuine unresolved ref, and use the latter for joins when the referenced row arrives. For aggregate context coverage, count one unresolved context per deduplicated publication, complete receipt, incomplete receive or processing record whose process-qualified context is absent. Several distinct records can refer to the same missing context. Retain the records and recompute unresolved counts when late contexts arrive.

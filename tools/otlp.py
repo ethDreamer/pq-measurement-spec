@@ -8,7 +8,7 @@ CL_EVENTS = {"eth.cl." + n for n in ("context", "object_publication", "object_re
 PQ_EVENTS = {"pq." + n for n in (
     "context", "aggregate_received", "aggregate_receive_incomplete", "aggregate_processed", "aggregate_publication",
     "validation_batch", "operation_admitted", "operation_completed", "duty_scheduled",
-    "duty_completed", "aggregate_traffic",
+    "duty_completed", "aggregate_traffic", "wap_service",
 )}
 BANDWIDTH_EVENTS = {"eth.cl.traffic_context", "eth.cl.traffic_object_bytes"}
 

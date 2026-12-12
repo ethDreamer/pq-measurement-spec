@@ -69,7 +69,8 @@ Use a case-sensitive, comma-separated list of registered selectors with no white
 
 | Selector | Measurements |
 | --- | --- |
-| `pq` | All applicable [PQ events](pq.md). |
+| `pq` | All applicable [base PQ events](pq.md). |
+| `wap` | [Waggle request, provider and suppression timing](wap.md). Requires `pq` in the same list. |
 | `cl` | All five [CL object events](cl.md), including [native stage results](cl-stages.md). |
 | `cl-ptc` | [PTC vote context, publication and receipt](cl-ptc.md). |
 | `cl-attestation` | [Individual attestation timing and effective subnet history](cl-attestation.md). |

@@ -19,6 +19,7 @@ from bandwidth import (
 from otlp import encode, attributes
 from validate import read, validate
 from validate_bandwidth import protocol_fixture
+from validate_wap import wap_examples
 
 ROOT = Path(__file__).resolve().parents[1]
 NEGATIVE_LOG_TARGETS = {
@@ -89,6 +90,7 @@ def main():
     if version != "weaver 0.28.0":
         raise SystemExit(f"Use tested Weaver 0.28.0 (found {version})")
     records = read("tests/fixtures/pq/examples.json")
+    records += wap_examples(records)
     records += [c["record"] for c in read("tests/fixtures/pq/conformance-shapes.json")["valid"]]
     records += [c["record"] for c in read("tests/fixtures/pq/conformance-metadata.json")["valid"]]
     records += [r for case in read("tests/fixtures/pq/conformance-duty.json")["valid"] for r in case["records"]]

@@ -17,6 +17,7 @@ from validate_readiness import validate_readiness
 from validate_bandwidth import validate_bandwidth
 from event_selection import validate_selection
 from validate_duties import validate_duties
+from validate_wap import validate_wap
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -142,6 +143,7 @@ def validate():
     subprocess.run([sys.executable, str(ROOT / "tools/build_spec_excerpts.py"), "--check"], check=True)
     return {
             "pq_lifecycle": lifecycle_cases,
+            "wap": validate_wap(examples, validator),
             "waggle": check_waggle(examples, validator, conformance),
             "failure_excerpt_execution": "passed",
             "duty_timing": validate_duties(),

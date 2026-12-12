@@ -1,5 +1,9 @@
 {
   "pq_lifecycle": "scoped outcomes, receipt gaps, publication states and version dispatch passed",
+  "wap": {
+    "records": 6,
+    "invalid_cases_rejected": 32
+  },
   "waggle": "canonical identity, effective policy, context coverage, readiness precision and receipt retries passed",
   "failure_excerpt_execution": "passed",
   "duty_timing": {
@@ -27,8 +31,8 @@
     "note": "Fixture checks do not certify client hook placement or measured overhead."
   },
   "selector_contract": {
-    "valid_cases": 17,
-    "invalid_cases_rejected": 18,
+    "valid_cases": 19,
+    "invalid_cases_rejected": 20,
     "pq_events": 11,
     "cl_events": 5,
     "bandwidth_events": 2,

@@ -19,6 +19,8 @@ For the pinned WOOF construction, all clients declare `identity_rule="woof-aggre
 
 Join by `(network, genesis_root, genesis_unix_ns, full topic, transport, identity_rule, native ID)` under resolved contexts. `identity_rule` is a stable versioned identifier shared by implementations of the exact same construction and encoding. Client and instrumentation versions and Waggle push/pull settings are outside this key. Preserve the slot/index fields from the decoded WOOF ID even on incomplete trackers whose binding remains unverified. Require the protocol's checked identity binding for ready and complete samples. Compare matched slot/workload cohorts across transports. Local references retain their actual process-qualified IDs. [Audited WOOF identity](https://github.com/sigp/lighthouse/blob/54ccb90be1fe8e73de68ab1f0eec5dd5f81b3da2/consensus/types/src/pq/proof_chunk.rs#L46-L73)
 
+The optional [WAP profile](wap.md) extends context, both receive outcomes and committee duty completion. Only `pq,wap` enables these additions and the optional `pq.wap_service` event.
+
 ## Context and hooks
 
 `pq.context` carries chain identity, slot duration, client/prover/instrumentation revisions, proof parameters, effective prover threads where known, and references to hardware, metric-node mapping and the duty schedule. The schema lists required fields. A missing prover revision, parameters or effective thread count must be named in `unavailable`; an exposed thread count must be positive. Hardware metadata must describe CPU model, allocation/quota/affinity, memory limit and native/emulated execution, with unknown values explicit.

@@ -254,6 +254,7 @@ Terminal native receive tracking without a complete application delivery.
 | `pq.terminal` | `any` | required | Actual terminal observation timestamp. |
 | `pq.tracking` | `any` | required | Process-qualified native receive tracker lifetime reference. |
 | `pq.waggle_progress` | `any` | opt_in | Optional sampled per-index validated retention offsets and header readiness. |
+| `pq.wap_requests` | `any` | opt_in | Sampled per-piece availability, request admission, stream write and provider diagnostics. |
 
 ## `pq.aggregate_received`
 
@@ -271,6 +272,7 @@ First complete aggregate delivery to full-object application processing.
 | `pq.reconstruction_ready` | `any` | opt_in | First availability of the retained validated signed header and reconstruction inputs, or explicit gap. |
 | `pq.tracking` | `any` | opt_in | Process-qualified native receive tracker lifetime reference. |
 | `pq.waggle_progress` | `any` | opt_in | Optional sampled per-index validated retention offsets and header readiness. |
+| `pq.wap_requests` | `any` | opt_in | Sampled per-piece availability, request admission, stream write and provider diagnostics. |
 
 ## `pq.aggregate_traffic`
 
@@ -314,6 +316,7 @@ Immutable chain, implementation, clock/hook and deployment context.
 | `pq.schedule_ref` | `string` | required | Schedule ref; exact meaning is defined per event in the PQ contract. |
 | `pq.slot_ns` | `string` | required | Slot ns; exact meaning is defined per event in the PQ contract. |
 | `pq.unavailable` | `string[]` | required | Unavailable; exact meaning is defined per event in the PQ contract. |
+| `pq.wap` | `any` | opt_in | WAP profile coverage, sampling and hook declarations. |
 
 ## `pq.duty_completed`
 
@@ -345,6 +348,7 @@ Terminal observation of one scheduled duty revision.
 | `pq.selection_time` | `any` | opt_in | Selection time; exact meaning is defined per event in the PQ contract. |
 | `pq.slot` | `int` | required | Slot; exact meaning is defined per event in the PQ contract. |
 | `pq.terminal` | `any` | required | Actual terminal observation timestamp. |
+| `pq.wap_suppression` | `any` | opt_in | Final observed committee publication suppression check and decision. |
 
 ## `pq.duty_scheduled`
 
@@ -441,3 +445,20 @@ Terminal observation of an actual inseparable validation batch; not an export ba
 | `pq.proof_verify_scope` | `string` | opt_in | Proof verify scope; exact meaning is defined per event in the PQ contract. |
 | `pq.queued` | `any` | required | Captured eligibility/admission boundary, or an explicit missing reason. |
 | `pq.started` | `any` | required | Captured execution-start boundary, or an explicit missing reason. |
+
+## `pq.wap_service`
+
+Provider response to one sampled inbound Waggle piece request.
+
+| Attribute | Type | Presence | Meaning |
+| --- | --- | --- | --- |
+| `eth.telemetry.context_id` | `string` | required | Immutable context identifier scoped to the emitting process instance. |
+| `eth.telemetry.event_seq` | `int` | required | Logical sequence assigned before export admission; unique within the process instance. |
+| `eth.telemetry.mode` | `string` | required | Production observations, separate experiments, or replayed workloads. |
+| `eth.telemetry.schema_version` | `string` | required | Wire contract version; selects the normalized record and OTLP mapping. |
+| `pq.message` | `any` | required | Full topic and typed native aggregate identity, or pre-publication identity absence. |
+| `pq.request_received` | `any` | required | Provider timestamp at inbound request decoding. |
+| `pq.request_tag` | `string` | opt_in | Optional opaque shared request correlation tag. |
+| `pq.requested_indices` | `int[]` | required | Unique requested native piece indices in ascending order. |
+| `pq.response_offsets_us` | `int[]` | required | First successful response writes relative to inbound request, in requested index order. |
+| `pq.terminal` | `any` | required | Actual terminal observation timestamp. |

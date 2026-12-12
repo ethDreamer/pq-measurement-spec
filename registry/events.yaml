@@ -500,6 +500,32 @@ groups:
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
+  - id: pq.request_received
+    type: any
+    brief: Provider timestamp at inbound request decoding.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.request_tag
+    type: string
+    brief: Optional opaque shared request correlation tag.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+    examples:
+    - example
+  - id: pq.requested_indices
+    type: int[]
+    brief: Unique requested native piece indices in ascending order.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.response_offsets_us
+    type: int[]
+    brief: First successful response writes relative to inbound request, in requested index order.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.result
     type: any
     brief: Local or networking publication result, or unresolved observation.
@@ -670,6 +696,24 @@ groups:
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
+  - id: pq.wap
+    type: any
+    brief: WAP profile coverage, sampling and hook declarations.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.wap_requests
+    type: any
+    brief: Sampled per-piece availability, request admission, stream write and provider diagnostics.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
+  - id: pq.wap_suppression
+    type: any
+    brief: Final observed committee publication suppression check and decision.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.window_start
     type: any
     brief: Nominal UTC/monotonic window boundary mapped from a fixed clock anchor.
@@ -744,6 +788,8 @@ groups:
     requirement_level: required
   - ref: pq.unavailable
     requirement_level: required
+  - ref: pq.wap
+    requirement_level: opt_in
   note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
     nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
     projection.
@@ -772,6 +818,8 @@ groups:
   - ref: pq.waggle_progress
     requirement_level: opt_in
   - ref: pq.tracking
+    requirement_level: opt_in
+  - ref: pq.wap_requests
     requirement_level: opt_in
   note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
     nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
@@ -803,6 +851,8 @@ groups:
   - ref: pq.reconstruction_ready
     requirement_level: opt_in
   - ref: pq.waggle_progress
+    requirement_level: opt_in
+  - ref: pq.wap_requests
     requirement_level: opt_in
   - ref: error.type
     requirement_level:
@@ -1151,6 +1201,8 @@ groups:
     requirement_level: opt_in
   - ref: pq.deadline_unix_ns
     requirement_level: opt_in
+  - ref: pq.wap_suppression
+    requirement_level: opt_in
   - ref: error.type
     requirement_level:
       conditionally_required: When the event reports a failure outcome defined in spec/pq.md#otlp-payload-mapping;
@@ -1183,6 +1235,35 @@ groups:
   - ref: pq.tx_scope
     requirement_level: required
   - ref: pq.buckets
+    requirement_level: required
+  note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
+    nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
+    projection.
+- id: event.pq.wap_service
+  type: event
+  name: pq.wap_service
+  brief: Provider response to one sampled inbound Waggle piece request.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: pq.message
+    requirement_level: required
+  - ref: pq.request_received
+    requirement_level: required
+  - ref: pq.requested_indices
+    requirement_level: required
+  - ref: pq.response_offsets_us
+    requirement_level: required
+  - ref: pq.request_tag
+    requirement_level: opt_in
+  - ref: pq.terminal
     requirement_level: required
   note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
     nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry

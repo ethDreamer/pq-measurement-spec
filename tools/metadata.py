@@ -1,6 +1,7 @@
 """Semantic checks beyond JSON Schema; no proof verification or committee inference."""
 
 from lifecycle import check_summary
+from wap import check_wap
 
 MAX_RECORDED_BITS = 2048
 PIECE_NOT_RETAINED = 2**32 - 1
@@ -71,6 +72,7 @@ def check_receive_progress(data, occurrence):
 def check_metadata(record):
     """Call after schema validation. Invalid cryptography is not a telemetry error."""
     event, data = record["event_name"], record["data"]
+    check_wap(record)
     if event in RECEIVE_EVENTS:
         occurrence = data["received"] if event == "pq.aggregate_received" else data["terminal"]
         require(record["timestamp_unix_ns"] == occurrence["unix_ns"], "Source event time differs from occurrence")
@@ -177,9 +179,10 @@ def check_metadata_sequence(records):
     def resolve(record):
         return contexts.get((record["process_id"], record["context_id"]))
 
-    context_events = RECEIVE_EVENTS | SUMMARY_EVENTS
+    context_events = RECEIVE_EVENTS | SUMMARY_EVENTS | {"pq.wap_service"}
     unresolved_contexts = sum(
-        row["event_name"] in context_events and resolve(row) is None for row in logical_records.values()
+        (row["event_name"] in context_events or "wap_suppression" in row["data"])
+        and resolve(row) is None for row in logical_records.values()
     )
     received_keys, tracker_closures = set(), set()
     for record in logical_records.values():
@@ -220,7 +223,13 @@ def check_metadata_sequence(records):
     for record in logical_records.values():
         event, data = record["event_name"], record["data"]
         context = resolve(record)
+        check_wap(record, context)
+        if event == "pq.wap_service":
+            aggregate_key(context, data["message"])
         if event == "pq.duty_completed":
+            covering = data.get("wap_suppression", {}).get("covering_message")
+            if covering:
+                aggregate_key(context, covering)
             for message in data.get("reused_messages", []):
                 aggregate_key(context, message)
         if event not in SUMMARY_EVENTS:
