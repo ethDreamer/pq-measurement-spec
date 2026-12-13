@@ -249,9 +249,10 @@ def check_metadata_sequence(records):
                     if received_identity is not None and identity is not None:
                         require(received_identity == identity, "reprocessing receipt/identity scope mismatch")
                     # Submission may already have dispatched a reconstruction/decode worker.
-                    # Compare only full-object validation and production availability here.
+                    # Validation, pool availability and suppression visibility each follow receipt.
                     check_summary(record, [received, data["started"], data["finished"]],
-                                  [received, data["usable"]])
+                                  [received, data["usable"]],
+                                  [received, data.get("wap_suppression_ready", {})])
                 else:
                     unresolved_receipts += 1
         if data["metadata_status"] != "decoded" or identity is None:

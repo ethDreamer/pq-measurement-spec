@@ -24,6 +24,7 @@ from validate_wap import wap_examples
 ROOT = Path(__file__).resolve().parents[1]
 NEGATIVE_LOG_TARGETS = {
     "pq": ("pq.context", "eth.telemetry.event_seq"),
+    "wap-service": ("pq.wap_service", "pq.requested_indices"),
     "pq-incomplete-receive": ("pq.aggregate_receive_incomplete", "pq.tracking"),
     "duty-schedule": ("pq.duty_scheduled", "pq.scheduled_publish_unix_ns"),
     "cl-receipt": ("eth.cl.object_received", "eth.cl.received"),

@@ -1075,6 +1075,9 @@
         },
         "pool_reason": {
           "$ref": "#/$defs/reason"
+        },
+        "wap_suppression_ready": {
+          "$ref": "#/$defs/point"
         }
       },
       "required": [
@@ -1674,7 +1677,20 @@
             }
           }
         }
-      ]
+      ],
+      "dependentSchemas": {
+        "wap_suppression_ready": {
+          "properties": {
+            "message": {
+              "properties": {
+                "transport": {
+                  "const": "waggle"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "aggregate_publication": {
       "type": "object",
@@ -3941,6 +3957,12 @@
         "requests": {
           "$ref": "#/$defs/wap_hook"
         },
+        "request_writes": {
+          "$ref": "#/$defs/wap_hook"
+        },
+        "suppression_ready": {
+          "$ref": "#/$defs/wap_hook"
+        },
         "suppression": {
           "$ref": "#/$defs/wap_hook"
         },
@@ -3950,6 +3972,8 @@
       },
       "required": [
         "requests",
+        "request_writes",
+        "suppression_ready",
         "suppression",
         "service"
       ],
@@ -4077,12 +4101,23 @@
         "sample",
         "first_available_us",
         "first_request_us",
-        "first_write_us",
         "providers_at_request",
         "retries",
         "timeouts"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentSchemas": {
+        "first_write_tags": {
+          "required": [
+            "first_write_us"
+          ],
+          "properties": {
+            "first_write_us": {
+              "type": "array"
+            }
+          }
+        }
+      }
     },
     "wap_suppression": {
       "type": "object",

@@ -8,7 +8,7 @@ Use [wire dispatch and typed attribute mapping](../spec/common.md#wire-represent
 
 For PQ, use the [registered events and shape](../schemas/pq.schema.json), [capture rules](../spec/pq.md) and [example records](../tests/fixtures/pq/examples.json) together. Check the declared [batch applicability](../spec/pq.md#aggregate-events) before interpreting an absence of `pq.validation_batch`.
 
-For [WAP](../spec/wap.md), preserve `pq.wap`, `pq.wap_requests`, `pq.wap_suppression` and the optional `pq.wap_service` event. Keep index order, both time anchors and unsigned sentinels. Count unresolved contexts for service and suppression records too.
+For [WAP](../spec/wap.md), preserve `pq.wap`, `pq.wap_requests`, `pq.wap_suppression_ready`, `pq.wap_suppression` and the optional `pq.wap_service` event. Keep index order, both time anchors and unsigned sentinels. Count unresolved contexts for service and suppression records too.
 
 ## Validation, identity and delivery
 

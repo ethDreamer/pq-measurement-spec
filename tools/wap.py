@@ -1,4 +1,6 @@
 """WAP semantic checks after pq.schema.json validation."""
+from lifecycle import check_summary
+
 NEVER = 2**32 - 1
 
 
@@ -25,11 +27,11 @@ def check_requests(data):
             elapsed_us(start, point)
     limit = elapsed_us(start, end) if start["process_id"] == end["process_id"] else NEVER - 1
     for field in ("first_available_us", "first_request_us", "first_write_us"):
-        vector = req[field]
+        vector = req.get(field)
         if isinstance(vector, list):
             require(all(v == NEVER or v <= limit for v in vector), "WAP offset past closure")
     for i, admitted in enumerate(req["first_request_us"]):
-        writes = req["first_write_us"]
+        writes = req.get("first_write_us")
         if isinstance(writes, list):
             require(writes[i] >= admitted, "WAP write before admission or without request")
         if req.get("first_write_tags") and req["first_write_tags"][i]:
@@ -49,12 +51,36 @@ def check_wap(record, context=None):
             require(transport and transport["piece_progress"]["coverage"] == "observed" and
                     transport["incomplete_receive"]["coverage"] == "observed",
                     "Request diagnostics require sampled progress and incomplete coverage")
-        if data["wap"]["service"]["coverage"] == "observed":
-            require(transport, "Service requires Waggle transport")
+        if data["wap"]["request_writes"]["coverage"] == "observed":
+            require(data["wap"]["requests"]["coverage"] == "observed", "Writes require request admission")
+        for key in ("service", "suppression_ready"):
+            if data["wap"][key]["coverage"] == "observed":
+                require(transport, f"{key} requires Waggle transport")
         return
+    profile = context.get("wap") if context else None
     if "wap_requests" in data:
         hook = "requests"
         check_requests(data)
+        if profile:
+            writes = data["wap_requests"].get("first_write_us")
+            coverage = profile["request_writes"]["coverage"]
+            if coverage == "observed":
+                require(writes is not None, "Missing declared WAP write observation")
+            elif coverage == "not_exposed":
+                require(not isinstance(writes, list), "Write vector without write coverage")
+            else:
+                require(writes is None, "Write field on disabled or inapplicable path")
+    elif event == "pq.aggregate_processed" and data["message"]["transport"] == "waggle":
+        hook = "suppression_ready"
+        ready = data.get("wap_suppression_ready")
+        if ready is None:
+            require(not profile or profile[hook]["coverage"] != "observed", "Missing suppression readiness")
+            return
+        if "mono_ns" in ready:
+            require(data["metadata_status"] == "decoded" and data["outcome"] not in {"rejected", "not_reached"}
+                    and data["admission"]["outcome"] not in {"rejected", "not_reached", "pending"},
+                    "Invalid suppression readiness")
+            check_summary(record, [data["submitted"], data["started"], ready])
     elif "wap_suppression" in data:
         hook = "suppression"
         decision = data["wap_suppression"]
@@ -79,5 +105,5 @@ def check_wap(record, context=None):
     else:
         return
     if context is not None:
-        require("wap" in context and context["wap"][hook]["coverage"] == "observed",
+        require(profile and profile[hook]["coverage"] == "observed",
                 "WAP attachment conflicts with context")

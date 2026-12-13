@@ -714,6 +714,12 @@ groups:
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
+  - id: pq.wap_suppression_ready
+    type: any
+    brief: First visibility of newly verified signer coverage to local publication suppression, or explicit gap.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.window_start
     type: any
     brief: Nominal UTC/monotonic window boundary mapped from a fixed clock anchor.
@@ -914,6 +920,8 @@ groups:
   - ref: pq.closed
     requirement_level: required
   - ref: pq.pool_reason
+    requirement_level: opt_in
+  - ref: pq.wap_suppression_ready
     requirement_level: opt_in
   - ref: error.type
     requirement_level:

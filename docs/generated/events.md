@@ -208,6 +208,7 @@ Terminal observation of a validation attempt and its proposal-pool outcome.
 | `pq.submitted` | `any` | required | Presentation to the validation queue, including refusals. |
 | `pq.usable` | `any` | required | Actual installation in the production proposal pool, or an explicit missing reason. |
 | `pq.vote` | `any` | opt_in | Required decoded vote fields, bounded SSZ signer bitlist and state-dependent committee context, with explicit field gaps. |
+| `pq.wap_suppression_ready` | `any` | opt_in | First visibility of newly verified signer coverage to local publication suppression, or explicit gap. |
 
 ## `pq.aggregate_publication`
 

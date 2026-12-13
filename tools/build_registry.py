@@ -35,6 +35,7 @@ BRIEFS = {
 FIELD_BRIEFS = {
     "wap": "WAP profile coverage, sampling and hook declarations.",
     "wap_requests": "Sampled per-piece availability, request admission, stream write and provider diagnostics.",
+    "wap_suppression_ready": "First visibility of newly verified signer coverage to local publication suppression, or explicit gap.",
     "wap_suppression": "Final observed committee publication suppression check and decision.",
     "request_received": "Provider timestamp at inbound request decoding.",
     "requested_indices": "Unique requested native piece indices in ascending order.",

@@ -4,7 +4,7 @@ Enable with `--telemetry-events=pq,wap`. This adds diagnostics to [PQ](pq.md) fo
 
 ## Coverage
 
-In each enabled process, `pq.context.data.wap` declares `requests`, `suppression` and `service` independently. Give each a `coverage` of `observed`, `not_exposed`, `not_applicable` or `disabled`. In `description`, locate the hooks and sampling rule, explain gaps and name any correlation scheme. Change context when these change. Provider service is optional and disabled by default.
+In each enabled process, `pq.context.data.wap` declares `requests`, `request_writes`, `suppression_ready`, `suppression` and `service` independently. Give each a `coverage` of `observed`, `not_exposed`, `not_applicable` or `disabled`. In `description`, locate the hooks and sampling rule, explain gaps and name any correlation scheme. Change context when these change. Request stream writes and provider service are optional and disabled by default. Observing writes requires request capture. Neither requires cross-peer tags.
 
 Select trackers at creation, before observing progress. Use the same selection for [piece progress](pq.md#sampled-waggle-piece-progress) and request timing, including incomplete outcomes. Recommended cohorts:
 
@@ -16,29 +16,39 @@ Bound state and observation lifetimes. Report selection, capacity, late duty dis
 
 ## Requester
 
-On selected `pq.aggregate_received` and `pq.aggregate_receive_incomplete` records attach `wap_requests` alongside `waggle_progress`. Keep the same tracker and closure. Record `sample`, the tracker creation point `started` and six vectors indexed by native piece 0–63.
+On selected `pq.aggregate_received` and `pq.aggregate_receive_incomplete` records attach `wap_requests` alongside `waggle_progress`. Keep the same tracker and closure. Record `sample`, the tracker creation point `started` and the following vectors indexed by native piece 0–63.
 
 | Vector | Per-index observation |
 | --- | --- |
 | `first_available_us` | First accepted peer advertisement of this piece, including the one opening tracking. This is a claim. |
 | `first_request_us` | First local admission of a request for this piece. Ignore rejected attempts. |
-| `first_write_us` | First successful local stream write completing a request frame containing this bit. A replaced or coalesced request may never reach the stream. |
-| `providers_at_request` | Distinct eligible peers advertising this index immediately before first admission. |
-| `retries` | Further admitted requests for this index, including a switch of provider. |
-| `timeouts` | Admitted attempts whose native timeout fired, once per attempt. |
+| `first_write_us` (optional) | First successful local flush of a complete outbound frame whose final request bitmap includes this bit. |
+| `providers_at_request` | Distinct advertising peers the scheduler could assign this piece to immediately before reserving it for the first admitted request. |
+| `retries` | Every subsequent admission for the index, including a provider switch after cancellation or a ban. |
+| `timeouts` | Once per admitted attempt, when the client first observes its native piece deadline expired while outstanding, even if no replacement is available. |
+
+For provider counts apply the native sender, ban, header and capacity checks. Deduct earlier reservations in the same scheduling pass. Keep the snapshot only on successful admission. A peer at its outstanding limit contributes zero. Use `not_exposed` if only the total number of advertisers is available.
+
+Timeouts follow native event order and the effective deadline. Exclude header timers, failed admissions and attempts cleared before observed expiry. A later retry, repeated expiry scan or late reply cannot count that expiry again. A retry alone gives no timeout evidence.
+
+Omit `first_write_us` and tags for disabled or inapplicable writes. For `not_exposed`, omit the field or supply the unavailable marker. For observed writes supply the vector or the marker for a documented hook gap. Follow bits through replacement and coalescing. Queue acceptance, partial writes and failed flushes give no write timestamp. Remote receipt remains unknown after a local flush. Resolve writes through tracker closure even if callbacks lag. If that cannot be done, report capture loss.
 
 Time offsets use `floor((point.mono_ns - started.mono_ns) / 1000)` in the tracker process. Zero is real. Use `4294967295` only for a boundary never reached by closure. Existing `piece_offsets_us` remain relative to **first valid retention**. Convert both anchors to the same clock before subtraction. A write requires an admission at or before it. There is no universal ordering between advertisements, requests and validated retention. Keep races and unsolicited pieces. A retained piece alone proves neither advertisement nor request.
 
-With no admission, write is unreached and exposed counts are zero. When a hook is unavailable replace its entire vector with `{"missing":"not_exposed"}`. Admission is required for this component. Counts are unsigned 16-bit integers. Timeouts cannot exceed admitted attempts. On partial capture or overflow omit the attachment and count loss. Never clamp. See [reference checks](../tools/wap.py).
+With no admission, write is unreached and exposed counts are zero. For unavailable vector hooks on enabled paths replace the entire vector with `{"missing":"not_exposed"}`. Admission is required for this component. Counts are unsigned 16-bit integers. Timeouts cannot exceed admitted attempts. On partial capture or overflow omit the attachment and count loss. Never clamp. See [reference checks](../tools/wap.py).
 
 ## Provider
 
-When enabled, emit one `pq.wap_service` per sampled, decoded nonempty request bitmap for one native `message`. Select at ingress independently of success, preferably on the same ordinary IDs. Capture `request_received` at decode. For ascending unique `requested_indices`, `response_offsets_us` gives the first successful stream write completing a response carrying each requested piece, measured from that point with the same floor and sentinel rules. Count only causally associated replies. Close at final disposition of the requested bits or the declared observation bound. Use the provider clock and set event time to `terminal.unix_ns`. A sentinel describes the observation window only. Omit and count a lost observation on ambiguous local association.
+Only when `service` is observed, emit one `pq.wap_service` per sampled, decoded nonempty request bitmap for one native `message`. Select at ingress independently of success, preferably on the same ordinary IDs. Capture `request_received` at decode. For ascending unique `requested_indices`, `response_offsets_us` gives the first successful local flush of a complete response frame carrying each requested piece, measured from that point with the same floor and sentinel rules. Count only causally associated replies. Close at final disposition of the requested bits or the declared observation bound. Use the provider clock and set event time to `terminal.unix_ns`. A sentinel describes the observation window only. Omit and count a lost observation on ambiguous local association.
 
-For a provably shared request identity, optionally attach the same experiment-scoped opaque 128-bit `request_tag` at the provider and in requester `first_write_tags[i]` for each index whose first write it was. Retries use distinct tags. Use an empty string for untagged indices. Join on experiment, [native identity](pq.md#pq-encoding-and-identity), tag and requested index only when unique. Without a shared identity omit tags and report local durations separately. Never infer a match from time proximity or expose peer IDs. Cross-host intervals require [qualified UTC clocks](common.md#source-clocks-and-missing-points).
+Omit correlation tags unless both endpoints expose a provably shared request identity. In that case, optionally attach the same experiment-scoped opaque 128-bit `request_tag` at the provider and in requester `first_write_tags[i]` for each index whose first write it was. Retries use distinct tags. Use an empty string for untagged indices. Join on experiment, [native identity](pq.md#pq-encoding-and-identity), tag and requested index only when unique. Report unpaired local durations separately. Never infer a match from time proximity or expose peer IDs. Cross-host intervals require [qualified UTC clocks](common.md#source-clocks-and-missing-points).
 
 ## Suppression
 
-For every committee duty with an observed final coverage check, attach `wap_suppression` to its `pq.duty_completed` revision, independently of tracker sampling. Record `checked` at the actual decision in the checking process and `decision` as `suppress` or `proceed`. Include `covering_message` only for a known single decisive WOOF proof. Proceeding can still end in publication failure. An absent check leaves the decision unknown. Never substitute scheduled broadcast, receipt or publication time.
+When `suppression_ready` is observed, include `wap_suppression_ready` on **every** Waggle `pq.aggregate_processed` attempt, independently of piece sampling. Stamp the first instant this attempt makes verified signer coverage visible to the local publication suppression check. In Lighthouse this is the observed-attestations cache update. A client that consults the production pool directly can reuse `usable` only if the two transitions coincide.
 
-For a candidate proof compare the actual check with validated availability at that aggregator when its coverage check consults the production pool. Positive `checked − usable` means it was available before the check. Establish signer coverage separately. Arrival of a header alone cannot establish suppression eligibility.
+Use [missing points](common.md#source-clocks-and-missing-points) for no new visibility by closure (`not_reached`, including an already covered duplicate), unavailable evidence (`not_exposed`) or an inapplicable path (`not_applicable`). Never copy another attempt's update. Visibility follows complete receipt and validation start and precedes or coincides with processing closure, on comparable clocks. It can occur during validation or survive a later pool failure. Header receipt and proof verification alone do not establish visibility.
+
+When `suppression` is observed, attach `wap_suppression` to the exact `pq.duty_completed` committee revision for each observed final decision. Record `checked` at the decisive lookup in the checking process and `decision` as `suppress` or `proceed`. An early positive check is decisive. If an early negative is rechecked, use the later decision. Include `covering_message` only for a known single decisive WOOF proof. A boolean cache hit supplies no proof ID. Proceeding can still end in publication failure. An absent check leaves the decision unknown.
+
+For the same node, vote and covering signer set, positive `checked − wap_suppression_ready` means coverage became visible before the check. A tie leaves order unresolved. Confirm coverage still applied at lookup and use [comparable clocks](common.md#source-clocks-and-missing-points). Never infer which proof won from timing alone.

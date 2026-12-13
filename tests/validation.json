@@ -1,8 +1,8 @@
 {
   "pq_lifecycle": "scoped outcomes, receipt gaps, publication states and version dispatch passed",
   "wap": {
-    "records": 6,
-    "invalid_cases_rejected": 32
+    "records": 7,
+    "invalid_cases_rejected": 45
   },
   "waggle": "canonical identity, effective policy, context coverage, readiness precision and receipt retries passed",
   "failure_excerpt_execution": "passed",
