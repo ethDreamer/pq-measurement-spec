@@ -335,6 +335,7 @@ def check_waggle(examples, validator, conformance):
     assert check_metadata_sequence([*reversed(records), received]) == {
         "message_keys": 1, "unresolved_receipts": 0,
         "unresolved_contexts": 0, "missing_receipt_ids": 0,
+        "unavailable_acceleration_duties": 0, "unresolved_acceleration_schedules": 0,
     }
     alternate_rule = copy.deepcopy(receiver)
     alternate_rule["data"]["aggregate_transports"]["waggle"]["identity_rule"] = "woof-aggregate-id-v2"

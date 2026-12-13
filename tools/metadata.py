@@ -1,5 +1,7 @@
 """Semantic checks beyond JSON Schema; no proof verification or committee inference."""
 
+from collections import defaultdict
+
 from lifecycle import check_summary
 from wap import check_wap
 
@@ -164,7 +166,9 @@ def check_metadata_sequence(records):
     Neither is forced equal across observers. Unresolved refs stay unresolved.
     """
     contexts, receipts, messages, logical_records = {}, {}, {}, {}
+    duty_schedules, duty_terminals = defaultdict(list), defaultdict(list)
     missing_receipt_ids = unresolved_receipts = 0
+    unavailable_acceleration_duties = unresolved_acceleration_schedules = 0
     for record in records:
         key = (record["process_id"], record["event_seq"])
         if key in logical_records:
@@ -175,6 +179,12 @@ def check_metadata_sequence(records):
             ckey = (record["process_id"], record["context_id"])
             require(ckey not in contexts or contexts[ckey] == record["data"], "context conflict")
             contexts[ckey] = record["data"]
+        if record["event_name"] in {"pq.duty_scheduled", "pq.duty_completed"}:
+            data = record["data"]
+            ref = data["duty"]
+            key = ref["process_id"], ref["id"], data["revision"]
+            index = duty_schedules if record["event_name"] == "pq.duty_scheduled" else duty_terminals
+            index[key].append(record)
 
     def resolve(record):
         return contexts.get((record["process_id"], record["context_id"]))
@@ -224,6 +234,23 @@ def check_metadata_sequence(records):
         event, data = record["event_name"], record["data"]
         context = resolve(record)
         check_wap(record, context)
+        if "wap_acceleration" in data:
+            acceleration = data["wap_acceleration"]
+            ref = acceleration["duty"]
+            if "missing" in ref:
+                unavailable_acceleration_duties += 1
+            else:
+                key = ref["process_id"], ref["id"], acceleration["duty_revision"]
+                schedules = duty_schedules.get(key, [])
+                unresolved_acceleration_schedules += not schedules
+                for duty in schedules + duty_terminals.get(key, []):
+                    details = duty["data"]
+                    require(duty["node_id"] == record["node_id"] and details["kind"] == "committee" and
+                            details["slot"] == data["message"]["slot"],
+                            "Acceleration duty conflicts with local node, kind or slot")
+                for schedule in schedules:
+                    require(schedule["data"]["committee_index"] == acceleration["committee_index"],
+                            "Acceleration duty conflicts with scheduled committee")
         if event == "pq.wap_service":
             aggregate_key(context, data["message"])
         if event == "pq.duty_completed":
@@ -266,4 +293,6 @@ def check_metadata_sequence(records):
                     f"conflicting immutable metadata: {'.'.join(field)}")
             previous[field] = value
     return {"message_keys": len(messages), "unresolved_receipts": unresolved_receipts,
-            "unresolved_contexts": unresolved_contexts, "missing_receipt_ids": missing_receipt_ids}
+            "unresolved_contexts": unresolved_contexts, "missing_receipt_ids": missing_receipt_ids,
+            "unavailable_acceleration_duties": unavailable_acceleration_duties,
+            "unresolved_acceleration_schedules": unresolved_acceleration_schedules}

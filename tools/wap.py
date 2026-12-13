@@ -43,6 +43,111 @@ def check_requests(data):
             require(req["timeouts"][i] <= req["retries"][i] + 1, "Too many timed-out attempts")
 
 
+def check_acceleration(data):
+    acceleration, requests = data["wap_acceleration"], data["wap_requests"]
+    require(requests["sample"] in {"duty", "both"}, "Acceleration requires a duty sample")
+    start = requests["started"]
+    eligible, ended = acceleration["eligible_at"], acceleration["ended_at"]
+    elapsed_us(start, eligible)
+    progress = data["waggle_progress"]
+    header = progress["header_ready"]
+    require(header.get("missing") != "not_reached", "Acceleration eligibility requires a verified header")
+    if "mono_ns" in header:
+        elapsed_us(header, eligible)
+    active = acceleration.get("activated_at", eligible)
+    elapsed_us(eligible, active)
+    elapsed_us(active, ended)
+    ready = data["reconstruction_ready"]
+    closure = data.get("received", data.get("terminal"))
+    for point in (ready, closure):
+        if point.get("process_id") == start["process_id"]:
+            elapsed_us(ended, point)
+    first_piece_ns = int(progress["first_valid_piece"].get("mono_ns", 0))
+    retained_lower_ns = [None if offset == NEVER else first_piece_ns + 1000 * offset
+                         for offset in progress["piece_offsets_us"]]
+
+    def check_remaining(point, remaining):
+        at = int(point["mono_ns"])
+        # Equal timestamps and the microsecond retention buckets leave event order unresolved.
+        definitely_missing = sum(lower is None or lower > at for lower in retained_lower_ns)
+        definitely_retained = sum(lower is not None and lower + 999 < at for lower in retained_lower_ns)
+        require(definitely_missing <= remaining <= 64 - definitely_retained,
+                "Missing piece snapshot conflicts with retained offsets")
+
+    final_lower_ns = None if None in retained_lower_ns else max(retained_lower_ns)
+    end_ns = int(ended["mono_ns"])
+    require(final_lower_ns is None or end_ns < final_lower_ns + 1000,
+            "Acceleration continued after final retention")
+    if acceleration["termination"] == "complete":
+        require(final_lower_ns is not None and end_ns >= final_lower_ns,
+                "Acceleration completion conflicts with final retention")
+        if "mono_ns" in ready:
+            require(ended == ready, "Acceleration completion must occur at final retention")
+    if acceleration["termination"] == "tracker_closed":
+        require("terminal" in data and ended == closure, "Tracker-closed acceleration requires incomplete closure")
+
+    coverage = acceleration["max_provider_coverage_at_eligibility"]
+    remaining = acceleration["pieces_remaining"]
+    check_remaining(eligible, remaining)
+    if isinstance(coverage, int):
+        require(coverage <= remaining, "Provider covers more than the missing pieces at eligibility")
+    if "activated_at" in acceleration:
+        active_remaining = acceleration["pieces_remaining_at_activation"]
+        require(active_remaining <= remaining, "Missing pieces increased after acceleration eligibility")
+        check_remaining(active, active_remaining)
+        coverage = acceleration["max_provider_coverage_at_activation"]
+        if isinstance(coverage, int):
+            require(coverage <= active_remaining, "Provider covers more than the missing pieces at activation")
+
+    def bitmap(field):
+        return int.from_bytes(bytes.fromhex(acceleration[field][2:]), "little")
+
+    accelerated = bitmap("accelerated_requests")
+    redundant = bitmap("redundant_requests")
+    require(accelerated.bit_count() <= acceleration.get("pieces_remaining_at_activation", 0),
+            "Accelerated bits exceed missing pieces at activation")
+    require(redundant & accelerated == redundant, "Redundancy must be an accelerated admission")
+    require(acceleration["strategy"] != "parallel" or redundant == 0, "Parallel admits no redundant requests")
+    providers = acceleration["distinct_providers_used"]
+    require(bool(providers) == bool(accelerated), "Accelerated admissions and provider count disagree")
+
+    first_batch = acceleration["first_request_batch_size"]
+    advertisers = acceleration["advertising_providers"]
+    capacity_eligible = requests["providers_at_request"]
+    retries = requests["retries"]
+    attempts = 0
+    active_offset = elapsed_us(start, active)
+    end_offset = elapsed_us(start, ended)
+    distinct_admissions = sum(offset != NEVER for offset in requests["first_request_us"])
+    for index, admitted in enumerate(requests["first_request_us"]):
+        bit = 1 << index
+        peak = acceleration["max_concurrent_requests"][index]
+        require(bool(peak) == (admitted != NEVER), "Concurrency conflicts with request admission")
+        if isinstance(first_batch, list):
+            require(bool(first_batch[index]) == (admitted != NEVER), "First batch conflicts with request admission")
+            require(first_batch[index] <= distinct_admissions, "First batch exceeds distinct admitted pieces")
+        if isinstance(advertisers, list):
+            require(admitted != NEVER or advertisers[index] == 0, "Advertiser count without first reservation")
+            if isinstance(capacity_eligible, list):
+                require(advertisers[index] >= capacity_eligible[index], "Advertisers fewer than capacity-eligible providers")
+        if isinstance(retries, list):
+            require(peak <= retries[index] + 1, "Concurrency exceeds all admitted attempts")
+        if accelerated & bit:
+            require(admitted != NEVER and admitted <= end_offset, "Accelerated bit lacks admission by episode end")
+            retained = retained_lower_ns[index]
+            # Only accelerated admissions target still-missing pieces. Ordinary requests may race retention.
+            earliest_ns = max(int(active["mono_ns"]), int(start["mono_ns"]) + admitted * 1000)
+            require(retained is None or retained + 999 >= earliest_ns,
+                    "Accelerated piece already retained before activation or first admission")
+            if isinstance(retries, list):
+                attempts += retries[index] + 1
+                require(retries[index] or admitted >= active_offset, "Only admission precedes acceleration")
+        if redundant & bit:
+            require(peak >= 2, "Redundant admission requires overlapping requests")
+    if isinstance(retries, list):
+        require(providers <= attempts, "Distinct providers exceed all attempts for accelerated bits")
+
+
 def check_wap(record, context=None):
     event, data = record["event_name"], record["data"]
     if event == "pq.context" and "wap" in data:
@@ -53,6 +158,9 @@ def check_wap(record, context=None):
                     "Request diagnostics require sampled progress and incomplete coverage")
         if data["wap"]["request_writes"]["coverage"] == "observed":
             require(data["wap"]["requests"]["coverage"] == "observed", "Writes require request admission")
+        acceleration = data["wap"].get("acceleration", {})
+        if acceleration.get("coverage") == "observed":
+            require(data["wap"]["requests"]["coverage"] == "observed", "Acceleration requires request admission")
         for key in ("service", "suppression_ready"):
             if data["wap"][key]["coverage"] == "observed":
                 require(transport, f"{key} requires Waggle transport")
@@ -61,6 +169,13 @@ def check_wap(record, context=None):
     if "wap_requests" in data:
         hook = "requests"
         check_requests(data)
+        if "wap_acceleration" in data:
+            check_acceleration(data)
+            if context is not None:
+                acceleration = profile.get("acceleration", {}) if profile else {}
+                require(acceleration.get("coverage") == "observed" and
+                        data["wap_acceleration"]["strategy"] in acceleration["strategies"],
+                        "Acceleration attachment conflicts with context")
         if profile:
             writes = data["wap_requests"].get("first_write_us")
             coverage = profile["request_writes"]["coverage"]

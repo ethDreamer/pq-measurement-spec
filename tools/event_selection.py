@@ -42,7 +42,8 @@ def select_pq_record(selectors, record):
     if "pq" not in selectors or record["event_name"] not in registered_events("schemas/pq.schema.json"):
         return False
     extra = record["event_name"] in WAP_EVENTS or any(
-        field in record["data"] for field in ("wap", "wap_requests", "wap_suppression_ready", "wap_suppression"))
+        field in record["data"] for field in ("wap", "wap_requests", "wap_acceleration", "wap_suppression_ready",
+                                             "wap_suppression"))
     return not extra or "wap" in selectors
 
 

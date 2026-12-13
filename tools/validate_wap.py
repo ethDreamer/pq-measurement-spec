@@ -6,6 +6,7 @@ from jsonschema import ValidationError
 from event_selection import select_pq_record
 from metadata import check_metadata, check_metadata_sequence
 from otlp import ExportLogsServiceRequest, decode, encode
+from validate_wap_acceleration import validate_wap_acceleration
 from wap import NEVER
 
 
@@ -207,4 +208,5 @@ def validate_wap(examples, validator):
         except ValueError:
             continue
         raise AssertionError(f"WAP context conflict accepted: {sequence[0]['event_name']}")
-    return {"records": len(rows), "invalid_cases_rejected": len(cases) + len(conflicts)}
+    return {"records": len(rows), "invalid_cases_rejected": len(cases) + len(conflicts),
+            "acceleration": validate_wap_acceleration(rows, verify)}

@@ -702,6 +702,12 @@ groups:
     stability: development
     note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
       Weaver's type check alone is insufficient.
+  - id: pq.wap_acceleration
+    type: any
+    brief: Optional duty-selected WAP acceleration eligibility, local admission and termination evidence.
+    stability: development
+    note: The JSON Schema and spec/pq.md define nested structure, enums, ranges and conditional/lifecycle constraints.
+      Weaver's type check alone is insufficient.
   - id: pq.wap_requests
     type: any
     brief: Sampled per-piece availability, request admission, stream write and provider diagnostics.
@@ -827,6 +833,8 @@ groups:
     requirement_level: opt_in
   - ref: pq.wap_requests
     requirement_level: opt_in
+  - ref: pq.wap_acceleration
+    requirement_level: opt_in
   note: See spec/pq.md for occurrence/timing and spec/common.md for severity. No structured Body. Optional/conditional
     nested attributes require schemas/pq.schema.json validation; conditions are not fully expressed by this registry
     projection.
@@ -859,6 +867,8 @@ groups:
   - ref: pq.waggle_progress
     requirement_level: opt_in
   - ref: pq.wap_requests
+    requirement_level: opt_in
+  - ref: pq.wap_acceleration
     requirement_level: opt_in
   - ref: error.type
     requirement_level:

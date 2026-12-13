@@ -67,6 +67,7 @@ FIELD_BRIEFS = {
     "tracking": "Process-qualified native receive tracker lifetime reference.",
     "reconstruction_ready": "First availability of the retained validated signed header and reconstruction inputs, or explicit gap.",
     "waggle_progress": "Optional sampled per-index validated retention offsets and header readiness.",
+    "wap_acceleration": "Optional duty-selected WAP acceleration eligibility, local admission and termination evidence.",
     "handoff_admission": "Observed disposition of the complete-object networking handoff queue.",
     "attempt": "Process-qualified validation attempt reference.",
     "receipt_attempt": "Original first-receipt attempt reference across deferred retries.",

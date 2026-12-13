@@ -255,6 +255,7 @@ Terminal native receive tracking without a complete application delivery.
 | `pq.terminal` | `any` | required | Actual terminal observation timestamp. |
 | `pq.tracking` | `any` | required | Process-qualified native receive tracker lifetime reference. |
 | `pq.waggle_progress` | `any` | opt_in | Optional sampled per-index validated retention offsets and header readiness. |
+| `pq.wap_acceleration` | `any` | opt_in | Optional duty-selected WAP acceleration eligibility, local admission and termination evidence. |
 | `pq.wap_requests` | `any` | opt_in | Sampled per-piece availability, request admission, stream write and provider diagnostics. |
 
 ## `pq.aggregate_received`
@@ -273,6 +274,7 @@ First complete aggregate delivery to full-object application processing.
 | `pq.reconstruction_ready` | `any` | opt_in | First availability of the retained validated signed header and reconstruction inputs, or explicit gap. |
 | `pq.tracking` | `any` | opt_in | Process-qualified native receive tracker lifetime reference. |
 | `pq.waggle_progress` | `any` | opt_in | Optional sampled per-index validated retention offsets and header readiness. |
+| `pq.wap_acceleration` | `any` | opt_in | Optional duty-selected WAP acceleration eligibility, local admission and termination evidence. |
 | `pq.wap_requests` | `any` | opt_in | Sampled per-piece availability, request admission, stream write and provider diagnostics. |
 
 ## `pq.aggregate_traffic`

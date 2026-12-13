@@ -36,3 +36,7 @@ The release pin distinguishes a legacy all-slot PTC context from a current emitt
 ## Registry 0.17.0
 
 [WAP diagnostics](../spec/wap.md) are opt-in within wire 0.6. Existing `pq` configurations emit the original records. Before adding `wap`, upgrade receivers for the new optional PQ attributes (including suppression readiness on processing summaries) and `pq.wap_service`. Registry 0.16.0 receivers can reject extended records.
+
+## Registry 0.18.0
+
+[Covering-proof acceleration](../spec/wap.md#covering-proof-acceleration) adds optional `pq.wap.acceleration` context capability and `pq.wap_acceleration` on both Waggle receive outcomes under wire 0.6. Upgrade strict schema validators, converters and storage before producers enable capture. Earlier 0.6 records remain valid. An earlier context establishes no acceleration coverage. Baseline controls that observe eligibility declare the capability and carry the attachment when eligible.

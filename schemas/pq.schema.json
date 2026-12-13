@@ -773,6 +773,9 @@
         },
         "wap_requests": {
           "$ref": "#/$defs/wap_requests"
+        },
+        "wap_acceleration": {
+          "$ref": "#/$defs/wap_acceleration"
         }
       },
       "required": [
@@ -826,6 +829,9 @@
       "dependentRequired": {
         "wap_requests": [
           "waggle_progress"
+        ],
+        "wap_acceleration": [
+          "wap_requests"
         ]
       }
     },
@@ -868,6 +874,9 @@
         },
         "wap_requests": {
           "$ref": "#/$defs/wap_requests"
+        },
+        "wap_acceleration": {
+          "$ref": "#/$defs/wap_acceleration"
         }
       },
       "required": [
@@ -975,6 +984,9 @@
       "dependentRequired": {
         "wap_requests": [
           "waggle_progress"
+        ],
+        "wap_acceleration": [
+          "wap_requests"
         ]
       }
     },
@@ -3968,6 +3980,9 @@
         },
         "service": {
           "$ref": "#/$defs/wap_hook"
+        },
+        "acceleration": {
+          "$ref": "#/$defs/wap_acceleration_hook"
         }
       },
       "required": [
@@ -4118,6 +4133,297 @@
           }
         }
       }
+    },
+    "wap_acceleration_strategy": {
+      "enum": [
+        "baseline",
+        "parallel",
+        "redundant",
+        "hedged"
+      ]
+    },
+    "wap_acceleration_hook": {
+      "type": "object",
+      "properties": {
+        "coverage": {
+          "enum": [
+            "observed",
+            "not_exposed",
+            "not_applicable",
+            "disabled"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "strategies": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/wap_acceleration_strategy"
+          }
+        }
+      },
+      "required": [
+        "coverage",
+        "description"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "coverage": {
+            "const": "observed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "strategies"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "strategies"
+          ]
+        }
+      }
+    },
+    "wap_piece_bitmap": {
+      "type": "string",
+      "pattern": "^0x[0-9a-f]{16}$",
+      "minLength": 18,
+      "maxLength": 18
+    },
+    "wap_acceleration": {
+      "type": "object",
+      "properties": {
+        "strategy": {
+          "$ref": "#/$defs/wap_acceleration_strategy"
+        },
+        "duty": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "const": {
+                "missing": "not_exposed"
+              }
+            }
+          ]
+        },
+        "duty_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "committee_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "eligible_at": {
+          "$ref": "#/$defs/time"
+        },
+        "activated_at": {
+          "$ref": "#/$defs/time"
+        },
+        "ended_at": {
+          "$ref": "#/$defs/time"
+        },
+        "termination": {
+          "enum": [
+            "complete",
+            "deadline",
+            "superseded",
+            "cancelled",
+            "ineligible",
+            "tracker_closed"
+          ]
+        },
+        "max_outstanding_per_peer": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "pieces_remaining": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "pieces_remaining_at_activation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "max_provider_coverage_at_eligibility": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 64
+            },
+            {
+              "const": {
+                "missing": "not_exposed"
+              }
+            }
+          ]
+        },
+        "max_provider_coverage_at_activation": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 64
+            },
+            {
+              "const": {
+                "missing": "not_exposed"
+              }
+            }
+          ]
+        },
+        "accelerated_requests": {
+          "$ref": "#/$defs/wap_piece_bitmap"
+        },
+        "redundant_requests": {
+          "$ref": "#/$defs/wap_piece_bitmap"
+        },
+        "distinct_providers_used": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "first_request_batch_size": {
+          "oneOf": [
+            {
+              "type": "array",
+              "minItems": 64,
+              "maxItems": 64,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              }
+            },
+            {
+              "const": {
+                "missing": "not_exposed"
+              }
+            }
+          ]
+        },
+        "advertising_providers": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/wap_counts"
+            },
+            {
+              "const": {
+                "missing": "not_exposed"
+              }
+            }
+          ]
+        },
+        "max_concurrent_requests": {
+          "$ref": "#/$defs/wap_counts"
+        }
+      },
+      "required": [
+        "strategy",
+        "duty",
+        "committee_index",
+        "eligible_at",
+        "ended_at",
+        "termination",
+        "max_outstanding_per_peer",
+        "pieces_remaining",
+        "max_provider_coverage_at_eligibility",
+        "accelerated_requests",
+        "redundant_requests",
+        "distinct_providers_used",
+        "first_request_batch_size",
+        "advertising_providers",
+        "max_concurrent_requests"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "duty": {
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "duty_revision"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "duty_revision"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "activated_at"
+            ]
+          },
+          "then": {
+            "required": [
+              "pieces_remaining_at_activation",
+              "max_provider_coverage_at_activation"
+            ],
+            "properties": {
+              "strategy": {
+                "not": {
+                  "const": "baseline"
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "accelerated_requests": {
+                "const": "0x0000000000000000"
+              },
+              "redundant_requests": {
+                "const": "0x0000000000000000"
+              },
+              "distinct_providers_used": {
+                "const": 0
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "pieces_remaining_at_activation"
+                  ]
+                },
+                {
+                  "required": [
+                    "max_provider_coverage_at_activation"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
     },
     "wap_suppression": {
       "type": "object",
