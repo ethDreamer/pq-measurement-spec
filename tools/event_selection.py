@@ -20,7 +20,7 @@ def parse_selectors(occurrences):
     selected = set()
     for value in occurrences:
         for item in value.split(","):
-            if item not in {"pq", "wap", "cl", "cl-ptc", "cl-attestation", "bandwidth"}:
+            if item not in {"pq", "wap", "orbit", "cl", "cl-ptc", "cl-attestation", "bandwidth"}:
                 raise ValueError("Unknown or empty selector")
             selected.add(item)
     if "wap" in selected and "pq" not in selected:
@@ -33,6 +33,7 @@ def select_events(occurrences):
     families = {"pq": registered_events("schemas/pq.schema.json") - WAP_EVENTS, "wap": WAP_EVENTS,
                 "cl": registered_events("schemas/cl.schema.json") - {ATTESTATION_SUBSCRIPTION},
                 "cl-ptc": PTC_EVENTS, "cl-attestation": ATTESTATION_EVENTS,
+                "orbit": registered_events("schemas/orbit.schema.json"),
                 "bandwidth": registered_events("schemas/bandwidth.schema.json")}
     return set().union(*(families[s] for s in parse_selectors(occurrences)))
 
@@ -104,6 +105,8 @@ def validate_selection():
     pq = registered_events("schemas/pq.schema.json") - WAP_EVENTS
     cl = registered_events("schemas/cl.schema.json") - {ATTESTATION_SUBSCRIPTION}
     bandwidth = registered_events("schemas/bandwidth.schema.json")
+    orbit = registered_events("schemas/orbit.schema.json")
+    assert len(orbit) == 5 and orbit.isdisjoint(pq | WAP_EVENTS | cl | ATTESTATION_EVENTS | bandwidth)
     assert bandwidth == {"eth.cl.traffic_context", "eth.cl.traffic_object_bytes"}
     assert bandwidth.isdisjoint(pq | cl | ATTESTATION_EVENTS)
     assert registered_events("schemas/cl.schema.json") == cl | ATTESTATION_EVENTS
@@ -119,11 +122,15 @@ def validate_selection():
     valid += [(["cl-attestation"], ATTESTATION_EVENTS),
               (["cl,cl-attestation"], cl | ATTESTATION_EVENTS),
               (["pq,cl,cl-ptc,cl-attestation,bandwidth"], pq | cl | ATTESTATION_EVENTS | bandwidth)]
+    valid += [(["orbit"], orbit), (["cl,orbit"], cl | orbit), (["orbit,pq"], orbit | pq),
+              (["orbit,cl-attestation,bandwidth"], orbit | ATTESTATION_EVENTS | bandwidth),
+              (["orbit,orbit"], orbit)]
     for occurrences, expected in valid:
         assert select_events(occurrences) == expected, occurrences
     invalid = [["wap"], ["cl,wap"], [""], [","], ["pq,"], [",cl"], ["pq,,cl"], ["pq, cl"],
                ["cl\n"], ["CL"], ["*"], ["unknown"], ["cl-readiness"],
                ["pq,cl-readiness"], ["pq", "cl"], ["cl", "cl"]]
+    invalid += [["Orbit"], ["orbit,wap"], ["orbit, cl"], ["orbit", "cl"]]
     invalid += [["Bandwidth"], ["bandwidth,"], ["bandwidth", "pq"], ["cl-attestation", "cl"]]
     for occurrences in invalid:
         try:
@@ -133,7 +140,7 @@ def validate_selection():
         else:
             raise AssertionError(f"Invalid selector accepted: {occurrences}")
     return {"valid_cases": len(valid), "invalid_cases_rejected": len(invalid),
-            "pq_events": len(pq), "cl_events": len(cl), "bandwidth_events": len(bandwidth),
+            "pq_events": len(pq), "cl_events": len(cl), "bandwidth_events": len(bandwidth), "orbit_events": len(orbit),
             "native_stages_selected_by_cl": True, "cl_ptc_event_names": len(PTC_EVENTS),
             "cl_attestation_event_names": len(ATTESTATION_EVENTS),
             "vote_slot_config_invalid_cases_rejected": validate_vote_slot_selection()}

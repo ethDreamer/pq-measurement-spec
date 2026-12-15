@@ -70,13 +70,14 @@ Use a case-sensitive, comma-separated list of registered selectors with no white
 | Selector | Measurements |
 | --- | --- |
 | `pq` | All applicable [base PQ events](pq.md). |
+| `orbit` | [Orbit proposal duties, packing and block signature verification](orbit.md). Independent of PQ and CL. |
 | `wap` | [Waggle request, provider and suppression timing](wap.md). Requires `pq` in the same list. |
 | `cl` | All five [CL object events](cl.md), including [native stage results](cl-stages.md). |
 | `cl-ptc` | [PTC vote context, publication and receipt](cl-ptc.md). |
 | `cl-attestation` | [Individual attestation timing and effective subnet history](cl-attestation.md). |
 | `bandwidth` | The [traffic context and enabled optional bandwidth signals](bandwidth.md). |
 
-Use `pq,cl,bandwidth` to enable those three profiles and add `cl-ptc` for PTC timing or `cl-attestation` for individual attestation timing and subnet history. Omission disables the measurement hooks and export. Specify the option at most once. Duplicate option occurrences, empty values/items, unknown selectors and wildcards are startup configuration errors. Repeated selectors in one list are idempotent. Each supported measurement requires explicit enablement. Future registered families can reuse the envelope.
+Use `cl,orbit` for Orbit and native CL object timing. Use `pq,cl,bandwidth` to enable those three profiles and add `cl-ptc` for PTC timing or `cl-attestation` for individual attestation timing and subnet history. Omission disables the measurement hooks and export. Specify the option at most once. Duplicate option occurrences, empty values/items, unknown selectors and wildcards are startup configuration errors. Repeated selectors in one list are idempotent. Each supported measurement requires explicit enablement. Future registered families can reuse the envelope.
 
 The two optional CL vote profiles also accept [explicit lists of slots within an epoch](cl.md#vote-slot-sampling). An enabled vote profile captures all slots by default.
 
@@ -137,6 +138,7 @@ Dispatch by exact event name and wire version to the matching schema before acce
 | Registered records | Payload prefix | Schema |
 | --- | --- | --- |
 | Registered PQ events | `pq.` | [PQ](../schemas/pq.schema.json) |
+| Orbit proposer and verifier events | `eth.orbit.` | [Orbit](../schemas/orbit.schema.json) |
 | CL object lifecycle and native stages | `eth.cl.` | [CL](../schemas/cl.schema.json) |
 | `eth.cl.traffic_context`, `eth.cl.traffic_object_bytes` | `eth.cl.traffic.` | [Bandwidth](../schemas/bandwidth.schema.json) |
 
@@ -148,13 +150,16 @@ Export the first matching actual failure as `error.type` outside normalized data
 
 <!-- BEGIN GENERATED OTLP ERROR TYPE -->
 
-Tested reference decision [`PROCESSING_FAILURES`](../tools/otlp.py#L28) and [`FAILURES`](../tools/otlp.py#L29) and [`error_type`](../tools/otlp.py#L49).
+Tested reference decision [`PROCESSING_FAILURES`](../tools/otlp.py#L33) and [`FAILURES`](../tools/otlp.py#L34) and [`error_type`](../tools/otlp.py#L57).
 
 ```python
 PROCESSING_FAILURES = {"rejected", "error", "dropped", "decode_error"}
 
 
 FAILURES = {
+    "eth.orbit.duty_completed": ((None, "outcome", {"failed", "missed_deadline"}, "reason"),),
+    "eth.orbit.proposal_attempt": ((None, "outcome", {"failed"}, "reason"),),
+    "eth.orbit.block_verification": ((None, "outcome", {"invalid", "failed"}, "reason"),),
     "eth.cl.object_stage": ((None, "outcome", {"invalid", "error"}, "reason"),),
     "eth.cl.object_publication": (("result", "outcome", {"failed"}, "reason"),),
     "pq.aggregate_receive_incomplete": ((None, "outcome", {"failed", "expired"}, "reason"),),
@@ -197,6 +202,6 @@ The router reconstructs the normalized record before JSON Schema and lifecycle v
 
 ## Registry and family validation
 
-The [Weaver registry](../registry/) defines shared metadata/resources, PQ and CL events, the bandwidth context event and metrics. It is an experimental community registry. Its version is separate from the event wire version.
+The [Weaver registry](../registry/) defines shared metadata/resources, PQ, Orbit and CL events, the bandwidth context event and metrics. It is an experimental community registry. Its version is separate from the event wire version.
 
 Scalar types and event-attribute requirements are registered. Maps and arrays use `any` in Weaver 0.28. The matching JSON Schema and family rules remain required for nested structure, conditional fields, ranges and lifecycle checks. See [tooling](../guides/tooling.md) for registry checks, generation and live OTLP fixture checks. See the [wire 0.6 migration guide](../guides/migrating-to-wire-0.6.md) for versioned intake.

@@ -94,6 +94,14 @@ Apply the CL rollout and exact routing above to [`eth.cl.object_stage`](../spec/
 
 Store valid stages even when related context, receipt or attempt rows are absent or arrive later. Preserve unresolved references, conflicting identities and later actual outcomes. A late stage is not a receipt retry; the processing summary's two-slot limit does not apply. Use bounded context lookup or durable storage, and the [stage analysis rules](../spec/cl-stages.md#analysis-and-collection-acceptance) when reconciling observed and censored stages.
 
+## Orbit proposer and verifier profile
+
+Deploy exact-name routes for `eth.orbit.context`, `eth.orbit.duty_scheduled`, `eth.orbit.duty_completed`, `eth.orbit.proposal_attempt` and `eth.orbit.block_verification`. Strip `eth.orbit.` from each top-level payload attribute once and validate the [Orbit schema](../schemas/orbit.schema.json) and [lifecycle rules](../spec/orbit.md). Keep typed nested fields and missing-value reasons. Existing PQ or CL routes do not establish Orbit coverage. The emitter may select Orbit alone. Deploy matching converters, event allowlists and storage before enabling the new producer routes.
+
+Persist source points, modes, immutable contexts and the effective limits, the process-qualified duty revision and both attempt identities. Preserve nominal publication target, actual deadline, packing timing and outcome, assessed eligibility scope, selected counts, slashing reservation and selection, ordinary limit, signed and candidate roots, verification counters with coverage and CL references. Reassemble from exact context, duty revision and attempt keys after out-of-order export. Do not merge concurrent builds or receiver reprocessing by block root. An unexposed reference, a missing referenced row, an ambiguous alias and a real zero have separate representations.
+
+For acceptance, persist a published duty with a matching CL publication, a failed signing after successful packing, a superseded revision and a miss with a different abandonment cutoff. Verify a fully counted receiver and a partial/invalid verification followed by a retry for the same root. Cross-check existing CL publication and processing references against the original object and node, and confirm `orbit` accepts no legacy PQ dependency and adds no duplicate CL events. Follow the shared health checks during independent Orbit route rollout.
+
 ## Optional bandwidth profile
 
 Dispatch `eth.cl.traffic_context` and `eth.cl.traffic_object_bytes` by their exact names to [bandwidth.schema.json](../schemas/bandwidth.schema.json), with payload prefix `eth.cl.traffic.`. Receive the fixed [bandwidth metric names](../registry/bandwidth_metrics.yaml) over OTLP metrics. Do not route by the broader `eth.cl.` prefix alone. `--telemetry-events=bandwidth` is independent of PQ and CL lifecycle selectors. See [the bandwidth specification](../spec/bandwidth.md) for the authoritative contract.

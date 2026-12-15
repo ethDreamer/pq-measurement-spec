@@ -10,6 +10,9 @@ PQ_EVENTS = {"pq." + n for n in (
     "validation_batch", "operation_admitted", "operation_completed", "duty_scheduled",
     "duty_completed", "aggregate_traffic", "wap_service",
 )}
+ORBIT_EVENTS = {"eth.orbit." + n for n in (
+    "context", "duty_scheduled", "duty_completed", "proposal_attempt", "block_verification",
+)}
 BANDWIDTH_EVENTS = {"eth.cl.traffic_context", "eth.cl.traffic_object_bytes"}
 
 def payload_prefix(name):
@@ -17,6 +20,8 @@ def payload_prefix(name):
         return "eth.cl.traffic."
     if name in CL_EVENTS:
         return "eth.cl."
+    if name in ORBIT_EVENTS:
+        return "eth.orbit."
     if name in PQ_EVENTS:
         return "pq."
     raise ValueError("Unknown event family for this reference mapper")
@@ -27,6 +32,9 @@ RESOURCE = {"node_id": "eth.node.id", "service_name": "service.name",
             "process_id": "service.instance.id"}
 PROCESSING_FAILURES = {"rejected", "error", "dropped", "decode_error"}
 FAILURES = {
+    "eth.orbit.duty_completed": ((None, "outcome", {"failed", "missed_deadline"}, "reason"),),
+    "eth.orbit.proposal_attempt": ((None, "outcome", {"failed"}, "reason"),),
+    "eth.orbit.block_verification": ((None, "outcome", {"invalid", "failed"}, "reason"),),
     "eth.cl.object_stage": ((None, "outcome", {"invalid", "error"}, "reason"),),
     "eth.cl.object_publication": (("result", "outcome", {"failed"}, "reason"),),
     "pq.aggregate_receive_incomplete": ((None, "outcome", {"failed", "expired"}, "reason"),),
@@ -142,6 +150,10 @@ def decode(request):
                 prefix = payload_prefix(log.event_name)
                 if prefix.startswith("eth.cl.") and any(k.startswith("pq.") for k in attrs):
                     raise ValueError("PQ payload on a CL record")
+                if prefix == "eth.orbit." and any(k.startswith(("pq.", "eth.cl.")) for k in attrs):
+                    raise ValueError("Foreign telemetry family payload on an Orbit record")
+                if prefix != "eth.orbit." and any(k.startswith("eth.orbit.") for k in attrs):
+                    raise ValueError("Orbit payload on a different event family")
                 record = {key: res[wire] for key, wire in RESOURCE.items()}
                 record.update({key: attrs[wire] for key, wire in META.items()})
                 record.update(event_name=log.event_name, timestamp_unix_ns=str(log.time_unix_nano),

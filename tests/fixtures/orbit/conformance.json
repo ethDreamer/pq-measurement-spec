@@ -1,0 +1,308 @@
+{
+  "schema_version": "eth.telemetry/0.6",
+  "joined": {
+    "unresolved_contexts": 0,
+    "unresolved_schedules": 1,
+    "missing_terminals": 1,
+    "offsets": [
+      [
+        "7c777777-7777-4777-8777-777777777777",
+        "success-duty",
+        0,
+        61000000
+      ]
+    ],
+    "matched_attempts": 2,
+    "matched_cl": 2,
+    "unresolved_attempts": 1,
+    "unresolved_cl": 1
+  },
+  "publish_offsets": [
+    [
+      "1800000000061000000",
+      0
+    ],
+    [
+      "1800000000066000000",
+      -5000000
+    ]
+  ],
+  "errors": {
+    "failed_signing": "signing",
+    "missed": "deadline",
+    "partial_invalid": "invalid_signature",
+    "cancelled": null,
+    "worker_cancelled": null,
+    "published": null,
+    "missing_schedule": null,
+    "empty": null
+  },
+  "invalid": [
+    {
+      "name": "wrong version",
+      "edits": {
+        "packed": {
+          "schema_version": "eth.telemetry/0.5"
+        }
+      }
+    },
+    {
+      "name": "unknown payload field",
+      "edits": {
+        "packed": {
+          "data.proof": {}
+        }
+      }
+    },
+    {
+      "name": "number instead of decimal target",
+      "edits": {
+        "success_schedule": {
+          "data.scheduled_publish_unix_ns": 1800000000000000000
+        }
+      }
+    },
+    {
+      "name": "missing actual abandonment cutoff",
+      "edits": {
+        "missed": {
+          "data.deadline_unix_ns": null
+        }
+      }
+    },
+    {
+      "name": "unexpected cutoff on a success",
+      "edits": {
+        "published": {
+          "data.deadline_unix_ns": "1800000000000000000"
+        }
+      }
+    },
+    {
+      "name": "false publication timestamp after signing failure",
+      "edits": {
+        "failed_signing": {
+          "data.published_at": {
+            "process_id": "8b888888-8888-4888-8888-888888888888",
+            "unix_ns": "1800000000060000000",
+            "mono_ns": "200060000000"
+          }
+        }
+      }
+    },
+    {
+      "name": "success with uncreated signed root",
+      "edits": {
+        "published": {
+          "data.block_root": {
+            "missing": "not_reached"
+          }
+        }
+      }
+    },
+    {
+      "name": "failure without distinct phase",
+      "edits": {
+        "failed_signing": {
+          "data.reason": "none"
+        }
+      }
+    },
+    {
+      "name": "unknown duty closed as a resolved result",
+      "edits": {
+        "missing_schedule": {
+          "data.closed.cause": "resolved"
+        }
+      }
+    },
+    {
+      "name": "pack count exceeds assessed population",
+      "edits": {
+        "packed": {
+          "data.packing.selected.core": 226
+        }
+      }
+    },
+    {
+      "name": "pack timestamps mixed across processes",
+      "edits": {
+        "packed": {
+          "data.packing.finished.process_id": "7c777777-7777-4777-8777-777777777777"
+        }
+      }
+    },
+    {
+      "name": "reverse pack interval",
+      "edits": {
+        "packed": {
+          "data.packing.finished.mono_ns": "1"
+        }
+      }
+    },
+    {
+      "name": "inapplicable cut after actual packing closed",
+      "edits": {
+        "packed": {
+          "data.packing.selection_cut": {
+            "process_id": "8b888888-8888-4888-8888-888888888888",
+            "unix_ns": "1800000000050000000",
+            "mono_ns": "200050000000"
+          }
+        }
+      }
+    },
+    {
+      "name": "known missing candidate counts use no scope",
+      "edits": {
+        "packed": {
+          "data.packing.eligible.scope": "not_reached"
+        }
+      }
+    },
+    {
+      "name": "missing local attempt process",
+      "edits": {
+        "partial_invalid": {
+          "data.attempt.process_id": "8b888888-8888-4888-8888-888888888888"
+        }
+      }
+    },
+    {
+      "name": "unreached verification falsely adds zero",
+      "edits": {
+        "not_reached": {
+          "data.fresh_verifications": 0
+        }
+      }
+    },
+    {
+      "name": "complete verification with unknown hit count",
+      "edits": {
+        "valid_retry": {
+          "data.cache_hits": {
+            "missing": "not_exposed"
+          }
+        }
+      }
+    },
+    {
+      "name": "partial counters without any attributable work",
+      "edits": {
+        "shared_batch": {
+          "data.fresh_verifications": {
+            "missing": "not_exposed"
+          }
+        }
+      }
+    },
+    {
+      "name": "verification exceeds block count",
+      "edits": {
+        "valid_retry": {
+          "data.cache_hits": 230
+        }
+      }
+    },
+    {
+      "name": "complete valid outcome leaves positions uncovered",
+      "edits": {
+        "valid_retry": {
+          "data.cache_hits": 220
+        }
+      }
+    },
+    {
+      "name": "invalid signature reported as timeout",
+      "edits": {
+        "partial_invalid": {
+          "data.reason": "backend_error"
+        }
+      }
+    },
+    {
+      "name": "verification finish has a foreign monotonic clock",
+      "edits": {
+        "valid_retry": {
+          "data.finished.process_id": "7c777777-7777-4777-8777-777777777777"
+        }
+      }
+    },
+    {
+      "name": "verification source timestamp differs from closure",
+      "edits": {
+        "valid_retry": {
+          "timestamp_unix_ns": "1800000000000000000"
+        }
+      }
+    },
+    {
+      "name": "signed root mismatches referenced attempt",
+      "edits": {
+        "published": {
+          "data.block_root": "0x0303030303030303030303030303030303030303030303030303030303030303"
+        }
+      }
+    },
+    {
+      "name": "packed attempt bound to wrong revision",
+      "edits": {
+        "packed": {
+          "data.duty.revision": 2
+        }
+      }
+    },
+    {
+      "name": "recorded revised duty has no superseded disposition",
+      "edits": {
+        "superseded": {
+          "data.outcome": "cancelled",
+          "data.reason": "shutdown"
+        }
+      }
+    },
+    {
+      "name": "cross-fork context correlation",
+      "edits": {
+        "bn_context": {
+          "data.fork_digest": "0x00000002"
+        }
+      }
+    },
+    {
+      "name": "wrong scope on native block processing alias",
+      "edits": {
+        "valid_retry": {
+          "node_id": "other-node"
+        }
+      }
+    },
+    {
+      "name": "different observed native root on processing attempt",
+      "edits": {
+        "valid_retry": {
+          "data.block_root": "0x0303030303030303030303030303030303030303030303030303030303030303"
+        }
+      }
+    },
+    {
+      "name": "conflicting export retry",
+      "edits": {
+        "first_attempt": {
+          "event_seq": 4
+        }
+      }
+    },
+    {
+      "name": "duplicate processing closure",
+      "edits": {
+        "partial_invalid": {
+          "data.attempt": {
+            "process_id": "9c999999-9999-4999-8999-999999999999",
+            "id": "valid_retry"
+          }
+        }
+      }
+    }
+  ]
+}

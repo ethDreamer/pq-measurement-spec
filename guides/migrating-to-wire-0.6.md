@@ -40,3 +40,8 @@ The release pin distinguishes a legacy all-slot PTC context from a current emitt
 ## Registry 0.18.0
 
 [Covering-proof acceleration](../spec/wap.md#covering-proof-acceleration) adds optional `pq.wap.acceleration` context capability and `pq.wap_acceleration` on both Waggle receive outcomes under wire 0.6. Upgrade strict schema validators, converters and storage before producers enable capture. Earlier 0.6 records remain valid. An earlier context establishes no acceleration coverage. Baseline controls that observe eligibility declare the capability and carry the attachment when eligible.
+
+
+## Registry 0.19.0
+
+The [Orbit profile](../spec/orbit.md) adds five independently selectable events under wire 0.6. Existing profile event schemas and selector behavior are preserved. Older exact-name receivers do not recognize Orbit names. Deploy the new [ingestion routes](ingestion.md#orbit-proposer-and-verifier-profile) and verify a persisted duty and verification sequence before enabling `orbit` or `cl,orbit`. Clients can leave the new selector disabled during a mixed-revision rollout.

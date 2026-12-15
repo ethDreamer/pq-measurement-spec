@@ -8,6 +8,14 @@
       "invalid_cases_rejected": 44
     }
   },
+  "orbit": {
+    "orbit_and_cl_fixture_records": 26,
+    "protobuf_roundtrip_records": 26,
+    "invalid_cases_rejected": 31,
+    "matched_attempts": 2,
+    "matched_cl": 2,
+    "out_of_order_and_explicit_gaps": "passed"
+  },
   "waggle": "canonical identity, effective policy, context coverage, readiness precision and receipt retries passed",
   "failure_excerpt_execution": "passed",
   "duty_timing": {
@@ -35,11 +43,12 @@
     "note": "Fixture checks do not certify client hook placement or measured overhead."
   },
   "selector_contract": {
-    "valid_cases": 19,
-    "invalid_cases_rejected": 20,
+    "valid_cases": 24,
+    "invalid_cases_rejected": 24,
     "pq_events": 11,
     "cl_events": 5,
     "bandwidth_events": 2,
+    "orbit_events": 5,
     "native_stages_selected_by_cl": true,
     "cl_ptc_event_names": 3,
     "cl_attestation_event_names": 4,

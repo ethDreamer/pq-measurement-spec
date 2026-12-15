@@ -20,6 +20,7 @@ from otlp import encode, attributes
 from validate import read, validate
 from validate_bandwidth import protocol_fixture
 from validate_wap import wap_examples
+from validate_orbit import load_examples as orbit_examples
 from validate_wap_acceleration import wap_acceleration_examples
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +28,7 @@ NEGATIVE_LOG_TARGETS = {
     "pq": ("pq.context", "eth.telemetry.event_seq"),
     "wap-service": ("pq.wap_service", "pq.requested_indices"),
     "pq-incomplete-receive": ("pq.aggregate_receive_incomplete", "pq.tracking"),
+    "orbit-verification": ("eth.orbit.block_verification", "eth.orbit.fresh_verifications"),
     "duty-schedule": ("pq.duty_scheduled", "pq.scheduled_publish_unix_ns"),
     "cl-receipt": ("eth.cl.object_received", "eth.cl.received"),
     "cl-stage": ("eth.cl.object_stage", "eth.cl.observed"),
@@ -102,6 +104,7 @@ def main():
     records += list(read("tests/fixtures/cl/lifecycle.json").values())
     records += read("tests/fixtures/cl-ptc/examples.json")
     records += read("tests/fixtures/cl-attestation/examples.json")
+    records += list(orbit_examples().values())
     bandwidth = read("tests/fixtures/bandwidth/examples.json")
     base = next(r for r in bandwidth if {"rpc_io", "waggle_io"} <= r["data"].keys())
     bandwidth_record, protocol = protocol_fixture(base)

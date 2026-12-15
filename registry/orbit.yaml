@@ -1,0 +1,333 @@
+groups:
+- id: registry.eth_orbit
+  type: attribute_group
+  brief: Orbit telemetry payload attributes.
+  stability: development
+  attributes:
+  - id: eth.orbit.chain
+    type: any
+    brief: Genesis validators root, genesis UTC time and slot duration.
+    stability: development
+  - id: eth.orbit.fork_digest
+    type: string
+    brief: Effective fork digest for this immutable context.
+    stability: development
+    examples:
+    - example
+  - id: eth.orbit.client_revision
+    type: string
+    brief: Revision of the emitting client build.
+    stability: development
+    examples:
+    - example
+  - id: eth.orbit.instrumentation_revision
+    type: string
+    brief: Revision of its Orbit instrumentation.
+    stability: development
+    examples:
+    - example
+  - id: eth.orbit.deployment_ref
+    type: string
+    brief: Operator-provided deployment reference.
+    stability: development
+    examples:
+    - example
+  - id: eth.orbit.clock
+    type: any
+    brief: Source clock identity and UTC and monotonic resolution.
+    stability: development
+  - id: eth.orbit.hooks
+    type: any
+    brief: Actual duty, packing and verification boundaries and their availability.
+    stability: development
+  - id: eth.orbit.signature_limits
+    type: any
+    brief: Effective signature caps and XMSS bytes per signature.
+    stability: development
+  - id: eth.orbit.duty
+    type: any
+    brief: Owning duty reference and, on a construction record, its exact revision.
+    stability: development
+  - id: eth.orbit.revision
+    type: int
+    brief: Zero-based revision of the scheduled duty.
+    stability: development
+  - id: eth.orbit.slot
+    type: int
+    brief: Slot of the proposal duty or decoded block.
+    stability: development
+  - id: eth.orbit.proposer_index
+    type: int
+    brief: Validator index assigned to propose in the recorded slot.
+    stability: development
+  - id: eth.orbit.known
+    type: any
+    brief: Actual schedule discovery point.
+    stability: development
+  - id: eth.orbit.scheduled_publish_unix_ns
+    type: string
+    brief: Nominal publication target for this duty revision.
+    stability: development
+    examples:
+    - example
+  - id: eth.orbit.closed
+    type: any
+    brief: Actual summary closure point and cause.
+    stability: development
+  - id: eth.orbit.outcome
+    type: string
+    brief: Event-specific duty, construction or verification outcome.
+    stability: development
+    examples:
+    - valid
+  - id: eth.orbit.reason
+    type: string
+    brief: Bounded reason for this outcome.
+    stability: development
+    examples:
+    - none
+  - id: eth.orbit.proposal_attempt
+    type: any
+    brief: Selected or terminal construction attempt reference, when exposed.
+    stability: development
+  - id: eth.orbit.block_root
+    type: any
+    brief: Beacon message root of the signed or received block, when exposed.
+    stability: development
+  - id: eth.orbit.cl_publication
+    type: any
+    brief: Corresponding CL block publication-attempt reference, when exposed.
+    stability: development
+  - id: eth.orbit.published_at
+    type: any
+    brief: Whole-object publication invocation with known accepted outcome, or a timing gap.
+    stability: development
+  - id: eth.orbit.deadline_unix_ns
+    type: string
+    brief: Actual abandonment cutoff for a missed proposal duty.
+    stability: development
+    examples:
+    - example
+  - id: eth.orbit.attempt
+    type: any
+    brief: Local reference to one actual construction or block validation attempt.
+    stability: development
+  - id: eth.orbit.candidate_root
+    type: any
+    brief: Beacon message root of the constructed unsigned candidate, when exposed.
+    stability: development
+  - id: eth.orbit.packing
+    type: any
+    brief: Pack timing, eligibility, selected signatures and observed slashing budget.
+    stability: development
+  - id: eth.orbit.cl_processing
+    type: any
+    brief: Causal CL block processing-attempt reference, when exposed.
+    stability: development
+  - id: eth.orbit.started
+    type: any
+    brief: Beginning of the block-specific ordinary signature verification interval, or a gap.
+    stability: development
+  - id: eth.orbit.finished
+    type: any
+    brief: Resolution of the block-specific ordinary signature verification interval, or a gap.
+    stability: development
+  - id: eth.orbit.counts_coverage
+    type: string
+    brief: Completeness of attributed verification counters.
+    stability: development
+    examples:
+    - complete
+  - id: eth.orbit.input_signatures
+    type: any
+    brief: Number of ordinary attestation signature positions in the decoded block, or a gap.
+    stability: development
+  - id: eth.orbit.fresh_verifications
+    type: any
+    brief: Actually started fresh XMSS checks, counted by signature position, or a gap.
+    stability: development
+  - id: eth.orbit.cache_hits
+    type: any
+    brief: Signature positions satisfied by a known previous valid result, or a gap.
+    stability: development
+- id: event.eth.orbit.context
+  type: event
+  name: eth.orbit.context
+  brief: Effective chain, limits, clock and Orbit measurement hooks for one process.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.orbit.chain
+    requirement_level: required
+  - ref: eth.orbit.fork_digest
+    requirement_level: required
+  - ref: eth.orbit.client_revision
+    requirement_level: required
+  - ref: eth.orbit.instrumentation_revision
+    requirement_level: required
+  - ref: eth.orbit.deployment_ref
+    requirement_level: required
+  - ref: eth.orbit.clock
+    requirement_level: required
+  - ref: eth.orbit.hooks
+    requirement_level: required
+  - ref: eth.orbit.signature_limits
+    requirement_level: required
+  note: No structured Body. Validate nested shape with schemas/orbit.schema.json and apply spec/orbit.md.
+- id: event.eth.orbit.duty_scheduled
+  type: event
+  name: eth.orbit.duty_scheduled
+  brief: Discovery or revised scheduling of one actual Orbit proposal duty.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.orbit.duty
+    requirement_level: required
+  - ref: eth.orbit.revision
+    requirement_level: required
+  - ref: eth.orbit.slot
+    requirement_level: required
+  - ref: eth.orbit.proposer_index
+    requirement_level: required
+  - ref: eth.orbit.known
+    requirement_level: required
+  - ref: eth.orbit.scheduled_publish_unix_ns
+    requirement_level: required
+  note: No structured Body. Validate nested shape with schemas/orbit.schema.json and apply spec/orbit.md.
+- id: event.eth.orbit.duty_completed
+  type: event
+  name: eth.orbit.duty_completed
+  brief: Terminal closure of a scheduled Orbit proposal duty revision.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.orbit.duty
+    requirement_level: required
+  - ref: eth.orbit.revision
+    requirement_level: required
+  - ref: eth.orbit.slot
+    requirement_level: required
+  - ref: eth.orbit.proposer_index
+    requirement_level: required
+  - ref: eth.orbit.closed
+    requirement_level: required
+  - ref: eth.orbit.outcome
+    requirement_level: required
+  - ref: eth.orbit.reason
+    requirement_level: required
+  - ref: eth.orbit.proposal_attempt
+    requirement_level: required
+  - ref: eth.orbit.block_root
+    requirement_level: required
+  - ref: eth.orbit.cl_publication
+    requirement_level: required
+  - ref: eth.orbit.published_at
+    requirement_level: required
+  - ref: eth.orbit.deadline_unix_ns
+    requirement_level:
+      conditionally_required: When an actual cutoff causes a missed_deadline outcome.
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in spec/orbit.md.
+  note: No structured Body. Validate nested shape with schemas/orbit.schema.json and apply spec/orbit.md.
+- id: event.eth.orbit.proposal_attempt
+  type: event
+  name: eth.orbit.proposal_attempt
+  brief: One proposal construction attempt and its actual signature packing observations.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.orbit.attempt
+    requirement_level: required
+  - ref: eth.orbit.duty
+    requirement_level: required
+  - ref: eth.orbit.slot
+    requirement_level: required
+  - ref: eth.orbit.proposer_index
+    requirement_level: required
+  - ref: eth.orbit.closed
+    requirement_level: required
+  - ref: eth.orbit.outcome
+    requirement_level: required
+  - ref: eth.orbit.reason
+    requirement_level: required
+  - ref: eth.orbit.candidate_root
+    requirement_level: required
+  - ref: eth.orbit.packing
+    requirement_level: required
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in spec/orbit.md.
+  note: No structured Body. Validate nested shape with schemas/orbit.schema.json and apply spec/orbit.md.
+- id: event.eth.orbit.block_verification
+  type: event
+  name: eth.orbit.block_verification
+  brief: Ordinary attestation signature verification in one decoded block validation attempt.
+  stability: development
+  attributes:
+  - ref: eth.telemetry.schema_version
+    requirement_level: required
+  - ref: eth.telemetry.event_seq
+    requirement_level: required
+  - ref: eth.telemetry.context_id
+    requirement_level: required
+  - ref: eth.telemetry.mode
+    requirement_level: required
+  - ref: eth.orbit.attempt
+    requirement_level: required
+  - ref: eth.orbit.slot
+    requirement_level: required
+  - ref: eth.orbit.block_root
+    requirement_level: required
+  - ref: eth.orbit.cl_processing
+    requirement_level: required
+  - ref: eth.orbit.closed
+    requirement_level: required
+  - ref: eth.orbit.outcome
+    requirement_level: required
+  - ref: eth.orbit.reason
+    requirement_level: required
+  - ref: eth.orbit.started
+    requirement_level: required
+  - ref: eth.orbit.finished
+    requirement_level: required
+  - ref: eth.orbit.counts_coverage
+    requirement_level: required
+  - ref: eth.orbit.input_signatures
+    requirement_level: required
+  - ref: eth.orbit.fresh_verifications
+    requirement_level: required
+  - ref: eth.orbit.cache_hits
+    requirement_level: required
+  - ref: error.type
+    requirement_level:
+      conditionally_required: When the event reports a failure outcome defined in spec/orbit.md.
+  note: No structured Body. Validate nested shape with schemas/orbit.schema.json and apply spec/orbit.md.

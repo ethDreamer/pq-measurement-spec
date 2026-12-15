@@ -18,6 +18,7 @@ from validate_bandwidth import validate_bandwidth
 from event_selection import validate_selection
 from validate_duties import validate_duties
 from validate_wap import validate_wap
+from validate_orbit import load_examples as orbit_examples, validate_orbit
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -131,7 +132,7 @@ def validate():
     excerpt = (ROOT / "spec/common.md").read_text().split("<!-- BEGIN GENERATED OTLP ERROR TYPE -->")[1]
     namespace = {}
     exec(excerpt.split("```python\n")[1].split("```")[0], namespace)
-    for record in [*records, *read("tests/fixtures/cl/lifecycle.json").values()]:
+    for record in [*records, *read("tests/fixtures/cl/lifecycle.json").values(), *orbit_examples().values()]:
         assert namespace["error_type"](record) == error_type(record)
     assert PQ_EVENTS == set(schema["properties"]["event_name"]["enum"])
     for family, events in (("cl", CL_EVENTS), ("bandwidth", BANDWIDTH_EVENTS)):
@@ -144,6 +145,7 @@ def validate():
     return {
             "pq_lifecycle": lifecycle_cases,
             "wap": validate_wap(examples, validator),
+            "orbit": validate_orbit(),
             "waggle": check_waggle(examples, validator, conformance),
             "failure_excerpt_execution": "passed",
             "duty_timing": validate_duties(),
