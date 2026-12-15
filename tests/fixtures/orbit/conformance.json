@@ -303,6 +303,30 @@
           }
         }
       }
+    },
+    {
+      "name": "unselected attempt links to a duty with a different slot",
+      "edits": {
+        "first_attempt": {
+          "data.slot": 99
+        }
+      }
+    },
+    {
+      "name": "linked invocation disagrees with publication time",
+      "edits": {
+        "cl_publication": {
+          "data.invoked.unix_ns": "1800000000060000000"
+        }
+      }
+    },
+    {
+      "name": "malformed parent root",
+      "edits": {
+        "packed": {
+          "data.parent_root": "0x12"
+        }
+      }
     }
   ]
 }

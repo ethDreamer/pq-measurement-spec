@@ -37,6 +37,7 @@ FIELDS = {
     'proposal_attempt': 'Selected or terminal construction attempt reference, when exposed.',
     'started': 'Beginning of the block-specific ordinary signature verification interval, or a gap.',
     'finished': 'Resolution of the block-specific ordinary signature verification interval, or a gap.',
+    'parent_root': 'Parent beacon block root chosen for this construction attempt, or a gap.',
     'candidate_root': 'Beacon message root of the constructed unsigned candidate, when exposed.',
     'block_root': 'Beacon message root of the signed or received block, when exposed.',
     'packing': 'Pack timing, eligibility, selected signatures and observed slashing budget.',

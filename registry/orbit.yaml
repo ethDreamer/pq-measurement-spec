@@ -120,6 +120,10 @@ groups:
     type: any
     brief: Pack timing, eligibility, selected signatures and observed slashing budget.
     stability: development
+  - id: eth.orbit.parent_root
+    type: any
+    brief: Parent beacon block root chosen for this construction attempt, or a gap.
+    stability: development
   - id: eth.orbit.cl_processing
     type: any
     brief: Causal CL block processing-attempt reference, when exposed.
@@ -282,6 +286,8 @@ groups:
   - ref: eth.orbit.candidate_root
     requirement_level: required
   - ref: eth.orbit.packing
+    requirement_level: required
+  - ref: eth.orbit.parent_root
     requirement_level: required
   - ref: error.type
     requirement_level:

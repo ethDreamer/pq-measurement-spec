@@ -235,6 +235,9 @@
           "selected": 2
         },
         "ordinary_limit": 1020
+      },
+      "parent_root": {
+        "missing": "not_exposed"
       }
     }
   },
@@ -377,7 +380,8 @@
         "ordinary_limit": {
           "missing": "not_applicable"
         }
-      }
+      },
+      "parent_root": "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
     }
   },
   "packed": {
@@ -446,7 +450,8 @@
           "selected": 2
         },
         "ordinary_limit": 1020
-      }
+      },
+      "parent_root": "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
     }
   },
   "published": {

@@ -130,7 +130,7 @@ def check_sequence(records):
         family = record['event_name'].rsplit('.', 1)[0]
         return contexts.get((family + '.context', record['process_id'], record['context_id']))
 
-    def check_related(source, target, source_root=None, target_root=None):
+    def check_related(source, target, source_root=None, target_root=None, *, allow_remote_bn=False):
         left, right = source['data'], target['data']
         source_context, target_context = context(source), context(target)
         if source_context is not None and target_context is not None:
@@ -138,8 +138,9 @@ def check_sequence(records):
             if 'fork_digest' in source_context and 'fork_digest' in target_context:
                 require(source_context['fork_digest'] == target_context['fork_digest'],
                         'Related records have incompatible fork digests')
-        require(source['mode'] == target['mode'] and source['node_id'] == target['node_id'],
-                'Related records have incompatible modes or nodes')
+        require(source['mode'] == target['mode'], 'Related records have incompatible modes')
+        if not allow_remote_bn or source['process_id'] == target['process_id']:
+            require(source['node_id'] == target['node_id'], 'Related records have incompatible nodes')
         for field in ('slot', 'proposer_index'):
             require(field not in left or field not in right or left[field] == right[field],
                     f'Related records disagree on {field}')
@@ -175,12 +176,18 @@ def check_sequence(records):
             pack = lookup(NAMESPACE + 'proposal_attempt', pack_ref)
             unresolved_attempts += pack_ref is not None and pack is None
             if pack is not None:
-                check_related(record, pack, data['block_root'], pack['data']['candidate_root'])
+                check_related(record, pack, data['block_root'], pack['data']['candidate_root'], allow_remote_bn=True)
                 if is_known(pack['data']['duty']):
                     require(duty_key(pack['data']['duty']) == key, 'Pack points to a different duty revision')
                 matched_attempts += 1
             cl_ref = reference(data['cl_publication'])
             cl_name = 'eth.cl.object_publication'
+        elif name == NAMESPACE + 'proposal_attempt':
+            if is_known(data['duty']):
+                schedule = lookup(NAMESPACE + 'duty_scheduled', duty_key(data['duty']))
+                if schedule is not None:
+                    check_related(record, schedule, allow_remote_bn=True)
+            continue
         elif name == NAMESPACE + 'block_verification':
             cl_ref = reference(data['cl_processing'])
             cl_name = 'eth.cl.object_processed'
@@ -196,8 +203,11 @@ def check_sequence(records):
             require(cl_data['object_kind'] == 'beacon_block', 'Orbit link targets a nonblock CL event')
             cl_object = cl_data['object']
             check_related(record, {**cl_record, 'data': cl_object},
-                          data['block_root'], cl_object.get('beacon_block_root'))
+                          data['block_root'], cl_object.get('beacon_block_root'),
+                          allow_remote_bn=cl_name == 'eth.cl.object_publication')
             if name == NAMESPACE + 'duty_completed' and data['outcome'] == 'published':
+                if is_known(data['published_at']) and is_known(cl_data['invoked']):
+                    require(data['published_at'] == cl_data['invoked'], 'Linked publication invocation differs')
                 result = cl_data['result']
                 require(result['outcome'] in ('accepted', 'unknown', 'pending')
                         and result.get('reason') != 'accepted_zero_recipients',
@@ -260,6 +270,11 @@ def validate_orbit():
         **expected, 'offsets': {(process, duty, revision): offset
                                 for process, duty, revision, offset in expected['offsets']},
     }
+    remote_bn = deepcopy(records)
+    for record in remote_bn:
+        if record['process_id'] == examples['bn_context']['process_id']:
+            record['node_id'] = 'separate-beacon-node'
+    assert check_sequence(remote_bn) == joined
     for target, expected_offset in cases['publish_offsets']:
         modified = mutate(examples, {'success_schedule': {'data.scheduled_publish_unix_ns': target}})
         schedule = modified['success_schedule']
@@ -274,8 +289,11 @@ def validate_orbit():
         try:
             for name in case['edits']:
                 record = modified[name]
-                validator.validate(record)
-                check_record(record)
+                if record['event_name'] in ORBIT_EVENTS:
+                    validator.validate(record)
+                    check_record(record)
+                else:
+                    cl_validator.validate(record)
             check_sequence(list(modified.values()))
         except (ValueError, ValidationError):
             pass

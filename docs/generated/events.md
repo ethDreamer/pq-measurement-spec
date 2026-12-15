@@ -275,6 +275,7 @@ One proposal construction attempt and its actual signature packing observations.
 | `eth.orbit.duty` | `any` | required | Owning duty reference and, on a construction record, its exact revision. |
 | `eth.orbit.outcome` | `string` | required | Event-specific duty, construction or verification outcome. |
 | `eth.orbit.packing` | `any` | required | Pack timing, eligibility, selected signatures and observed slashing budget. |
+| `eth.orbit.parent_root` | `any` | required | Parent beacon block root chosen for this construction attempt, or a gap. |
 | `eth.orbit.proposer_index` | `int` | required | Validator index assigned to propose in the recorded slot. |
 | `eth.orbit.reason` | `string` | required | Bounded reason for this outcome. |
 | `eth.orbit.slot` | `int` | required | Slot of the proposal duty or decoded block. |

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Ethereum telemetry 0.6 — Orbit event family",
+  "title": "Ethereum telemetry 0.6 \u2014 Orbit event family",
   "type": "object",
   "properties": {
     "schema_version": {
@@ -1047,6 +1047,9 @@
         },
         "packing": {
           "$ref": "#/$defs/packing"
+        },
+        "parent_root": {
+          "$ref": "#/$defs/root_or_gap"
         }
       },
       "required": [
@@ -1058,7 +1061,8 @@
         "outcome",
         "reason",
         "candidate_root",
-        "packing"
+        "packing",
+        "parent_root"
       ],
       "additionalProperties": false,
       "allOf": [

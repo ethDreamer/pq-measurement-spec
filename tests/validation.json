@@ -11,7 +11,7 @@
   "orbit": {
     "orbit_and_cl_fixture_records": 26,
     "protobuf_roundtrip_records": 26,
-    "invalid_cases_rejected": 31,
+    "invalid_cases_rejected": 34,
     "matched_attempts": 2,
     "matched_cl": 2,
     "out_of_order_and_explicit_gaps": "passed"
